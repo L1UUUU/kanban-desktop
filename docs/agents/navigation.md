@@ -30,6 +30,7 @@
 | `docs/cli-compatibility-matrix.md` | CLI 兼容矩阵 |
 | `docs/poc-results.md` | T0 PoC 结论（含 POC 验证时凭据/版本前提） |
 | `docs/prototypes/stage*.prototype.html` | 四个阶段的 UI 原型（验收依据，已入库） |
+| `docs/specs/requirement-centric-workbench.spec.md` + `.tickets.md` | 需求中枢工作台（方案 B）spec 与拆票；设计契约来源 `kanban-requirement-centric.vetd/` |
 | `docs/acceptance/stage*/`、`docs/acceptance/logging/` | 各阶段验收报告与归档截图 |
 | `GLOSSARY.md`、`docs/agents/domain.md` | 领域术语与 domain docs 布局 |
 | `.out-of-scope/README.md` | 范围外决策账本（优先级声明 + 条目模板；"不做的决策"记这里，与 ADR 互补） |
