@@ -1,0 +1,215 @@
+/* 设计 token（Linear）：值取自 design-resources/linear/theme.css，另补少量派生阶 */
+:root {
+  --primary: #5e6ad2;
+  --primary-hi: #6b76d8;
+  --primary-fg: #f7f8f8; /* 主按钮文字不用纯白（DESIGN.md） */
+  --surface: #08090a;
+  --surface-raised: #131416;
+  --surface-hover: #191a1d;
+  --surface-active: #1c1e22;
+  --surface-fg: #f7f8f8;
+  --muted: #8a8f98;
+  --muted-dim: #5c6068;
+  --accent: #26b5ce; /* 青：每屏至多一处（运行中指示 / 链接） */
+  --danger: #eb5757;
+  --warn: #f2c94c;
+  --ok: #4cb782;
+  --border: #26282d;
+  --border-strong: #34373d;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-xl: 12px;
+  --shadow-pop: 0 16px 48px rgb(0 0 0 / 0.6);
+  --mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  /* CLI 身份色：产品既有语义（会话来源），沿用原饱和度，只作 6px 色点使用 */
+  --codex: #3fb27f;
+  --claude: #d97757;
+  --opencode: #8b7cf6;
+  --pty: #d4a72c;
+  /* diff 行级配色 */
+  --diff-add: #11211a;
+  --diff-add-fg: #7ee2a8;
+  --diff-del: #2a1717;
+  --diff-del-fg: #f09090;
+  --diff-hunk: #14161a;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--surface-fg);
+  font: 13px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+::selection {
+  background: rgb(94 106 210 / 0.4);
+}
+h1,
+h2,
+h3,
+h4,
+h5 {
+  margin: 0;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+p {
+  margin: 0;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+code,
+kbd,
+.mono {
+  font-family: var(--mono);
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 2px solid var(--surface);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ── 通用控件 ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--border);
+  color: var(--surface-fg);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.btn:hover {
+  background: var(--surface-raised);
+}
+.btn:focus-visible {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgb(94 106 210 / 0.35);
+}
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-fg);
+}
+.btn-primary:hover {
+  background: var(--primary-hi);
+}
+.btn-ghost {
+  border-color: transparent;
+  color: var(--muted);
+}
+.btn-ghost:hover {
+  color: var(--surface-fg);
+}
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #08090a;
+  font-weight: 600;
+}
+.btn-sm {
+  height: 26px;
+  padding: 0 9px;
+  font-size: 12px;
+}
+.btn:disabled {
+  cursor: not-allowed;
+  color: #4b4f57;
+  border-color: #1c1e22;
+  background: transparent;
+}
+kbd.key {
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 18px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: inline-block;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  color: var(--muted);
+}
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon.sm {
+  width: 14px;
+  height: 14px;
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: currentColor;
+  opacity: 0.55;
+}
+.dot.codex { background: var(--codex); opacity: 1; }
+.dot.claude { background: var(--claude); opacity: 1; }
+.dot.opencode { background: var(--opencode); opacity: 1; }
+.dot.pty { background: var(--pty); opacity: 1; }
+.dot.none { background: var(--muted-dim); opacity: 1; }
+.muted {
+  color: var(--muted);
+}
+.dim {
+  color: var(--muted-dim);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,284 @@
+<!-- 聊天：主屏（运行中，含工具卡、审批卡、断开恢复条的错误态在下方备用屏） -->
+<section class="view chat on" data-screen="chat">
+  <header class="viewhead">
+    <span class="dot codex"></span>
+    <h1 class="truncate">侧栏宽度拖拽与偏好持久化</h1>
+    <span class="status running">运行中</span>
+    <span class="req">REQ-021</span>
+    <span class="sp"></span>
+    <span class="k">Codex · gpt-5.6-luna</span>
+    <button class="icon-btn" title="归档会话"><svg class="icon"><use href="#i-archive"/></svg></button>
+    <button class="icon-btn" title="删除会话" data-open="delete"><svg class="icon"><use href="#i-trash"/></svg></button>
+  </header>
+  <div class="scroll">
+    <div class="col">
+      <div class="msg user">
+        <div class="who">你<span class="t">14:02</span></div>
+        <div class="bubble">侧栏拖拽到窗口右缘后，重启应用宽度会回到 240。确认一下偏好是否真的写进了 localStorage，再补上视口缩小时的宽度钳制。</div>
+      </div>
+
+      <div class="msg assistant">
+        <div class="who"><span class="dot codex"></span>Codex<span class="t">14:02</span></div>
+        <div class="body">先看宽度偏好的读写链路：拖拽结束时由 <code>use-panel-size</code> 提交，落盘走 <code>localStorage</code>，启动时由 <code>usePanelSize</code> 读取初值。</div>
+      </div>
+
+      <div class="tool">
+        <div class="head">
+          <span class="tick">✓</span>
+          <span class="name">read_file</span>
+          <span class="args">apps/desktop/src/lib/use-panel-size.ts</span>
+          <span class="dur">完成 · 0.2s</span>
+        </div>
+        <div class="out">const stored = readSize(key);
+if (stored === null) return defaultSize;
+return clampToBounds(stored, bounds);</div>
+      </div>
+
+      <div class="msg assistant">
+        <div class="who"><span class="dot codex"></span>Codex<span class="t">14:03</span></div>
+        <div class="body">问题在启动时序：初值读取发生在 <code>bounds</code> 就绪之前，已存的 412px 被 <code>clampToBounds</code> 用临时上限（视口宽 0）夹回了默认值，随后这个结果又覆盖写回存储。修复是读取阶段只做数值合法性校验，钳制推迟到首次 layout effect。</div>
+      </div>
+
+      <div class="tool">
+        <div class="head">
+          <span class="spin"></span>
+          <span class="name">apply_patch</span>
+          <span class="args">apps/desktop/src/lib/use-panel-size.ts</span>
+          <span class="dur">运行中</span>
+        </div>
+      </div>
+
+      <div class="msg assistant">
+        <div class="who"><span class="dot codex"></span>Codex<span class="t">14:04</span></div>
+        <div class="body">改动已落到读取逻辑，接下来跑一遍面板尺寸的单测<span class="stream"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="composer">
+    <div class="box">
+      <div class="text"><span class="ph">本轮执行中，输入将在下一轮发送…</span></div>
+      <div class="bar">
+        <button class="chip auto"><svg class="icon"><use href="#i-bolt"/></svg>自动</button>
+        <button class="chip">gpt-5.6-luna<svg class="icon sm"><use href="#i-chev-d"/></svg></button>
+        <button class="btn stop"><svg class="icon"><use href="#i-stop"/></svg>停止输出</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 聊天：等待审批 -->
+<section class="view chat" data-screen="approval">
+  <header class="viewhead">
+    <span class="dot opencode"></span>
+    <h1 class="truncate">模型列表加载失败的手输兜底</h1>
+    <span class="status waiting">等待审批</span>
+    <span class="sp"></span>
+    <span class="k">OpenCode · opus-4.5</span>
+    <button class="icon-btn" title="归档会话"><svg class="icon"><use href="#i-archive"/></svg></button>
+    <button class="icon-btn" title="删除会话" data-open="delete"><svg class="icon"><use href="#i-trash"/></svg></button>
+  </header>
+  <div class="scroll">
+    <div class="col">
+      <div class="msg user">
+        <div class="who">你<span class="t">14:31</span></div>
+        <div class="bubble">把 model-catalog 里拉取失败的分支补一个手输兜底，顺便看看现有的 e2e 夹具能不能复用。</div>
+      </div>
+      <div class="tool">
+        <div class="head">
+          <span class="tick">✓</span>
+          <span class="name">grep</span>
+          <span class="args">"模型列表获取失败" apps/desktop/src apps/desktop/e2e</span>
+          <span class="dur">完成 · 0.1s</span>
+        </div>
+      </div>
+      <div class="msg assistant">
+        <div class="who"><span class="dot opencode"></span>OpenCode<span class="t">14:31</span></div>
+        <div class="body">命中 2 处，都在 ModelCombobox。我想先在仓库里跑一次真实的模型目录探测，拿到失败时的原始响应再写兜底。</div>
+      </div>
+      <div class="approval">
+        <div class="head"><svg class="icon"><use href="#i-alert"/></svg>需要审批<span class="cmd">pnpm opencode models --json</span></div>
+        <div class="hint">建议：<b>仅本次</b> 工作目录内命令 · <b>总是允许</b> pnpm 开头的命令</div>
+        <div class="acts">
+          <button class="btn btn-sm allow">允许一次</button>
+          <button class="btn btn-sm allow">总是允许</button>
+          <button class="btn btn-sm deny">拒绝</button>
+          <span class="k"><kbd class="key">1</kbd> <kbd class="key">2</kbd> <kbd class="key">3</kbd></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="composer">
+    <div class="box">
+      <div class="text"><span class="ph">输入消息，/ 开头触发 Skill…</span></div>
+      <div class="bar">
+        <button class="chip auto"><svg class="icon"><use href="#i-bolt"/></svg>自动</button>
+        <button class="chip">opus-4.5<svg class="icon sm"><use href="#i-chev-d"/></svg></button>
+        <button class="btn stop" disabled><svg class="icon"><use href="#i-stop"/></svg>停止输出</button>
+      </div>
+      <p class="note-under">OpenCode 权限档位为 server 级（同项目下会话共享）；切换后新会话生效</p>
+    </div>
+  </div>
+</section>
+
+<!-- 聊天：断开会话（恢复引导条 + 错误卡 + 空闲 composer） -->
+<section class="view chat" data-screen="disconnected">
+  <header class="viewhead">
+    <span class="dot codex"></span>
+    <h1 class="truncate">看板卡片行内重命名</h1>
+    <span class="status disconnected">已断开</span>
+    <span class="sp"></span>
+    <span class="k">Codex · gpt-5.6-luna</span>
+    <button class="icon-btn" title="归档会话"><svg class="icon"><use href="#i-archive"/></svg></button>
+    <button class="icon-btn" title="删除会话" data-open="delete"><svg class="icon"><use href="#i-trash"/></svg></button>
+  </header>
+  <div class="sessionbar">
+    <svg class="icon sm"><use href="#i-refresh"/></svg>
+    <span class="truncate">会话「看板卡片行内重命名」来自上次运行（CLI 已退出）。缓存消息不替代原生历史。</span>
+    <span class="acts"><button class="btn">读取原生历史并恢复</button></span>
+  </div>
+  <div class="scroll">
+    <div class="col">
+      <div class="msg user">
+        <div class="who">你<span class="t">昨天 18:40</span></div>
+        <div class="bubble">卡片标题现在只能进详情面板改，加一个悬浮铅笔做行内重命名，Enter 提交 Esc 还原。</div>
+      </div>
+      <div class="msg assistant">
+        <div class="who"><span class="dot codex"></span>Codex<span class="t">昨天 18:41</span></div>
+        <div class="body">可以复用侧栏会话行的 <code>useInlineRename</code>，卡片只需要接 <code>editing</code> 上升沿和提交回调。先改 RequirementCard。</div>
+      </div>
+      <div class="errcard">
+        <div class="head"><svg class="icon"><use href="#i-alert"/></svg>CLI 进程异常退出<code>CLI_EXIT</code></div>
+        <div class="bodyp">
+          会话「看板卡片行内重命名」的 CLI 进程已退出，会话已断开。已产生的对话与文件修改不受影响。
+          <p class="why">原始信息：exit code 137。常见原因：CLI 自身崩溃、被系统终止、或机器资源不足。不会自动重放任何未完成的操作。</p>
+        </div>
+        <div class="acts">
+          <button class="btn">知道了</button>
+          <button class="btn">读取原生历史并恢复</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="composer">
+    <div class="box">
+      <div class="text"><span class="ph">输入消息，/ 开头触发 Skill…</span></div>
+      <div class="bar">
+        <button class="chip ask"><svg class="icon"><use href="#i-lock"/></svg>请求</button>
+        <button class="chip">gpt-5.6-luna<svg class="icon sm"><use href="#i-chev-d"/></svg></button>
+        <button class="btn btn-primary send" disabled>发送<svg class="icon"><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 聊天：主仓库并行冲突 + 同名 skill 提示 -->
+<section class="view chat" data-screen="conflict">
+  <header class="viewhead">
+    <span class="dot claude"></span>
+    <h1 class="truncate">梳理 Diff 视图的截断保护</h1>
+    <span class="status running">运行中</span>
+    <span class="tag wt">worktree: diff-guard</span>
+    <span class="sp"></span>
+    <span class="k">Claude · sonnet-4.8</span>
+    <button class="icon-btn" title="归档会话"><svg class="icon"><use href="#i-archive"/></svg></button>
+    <button class="icon-btn" title="删除会话" data-open="delete"><svg class="icon"><use href="#i-trash"/></svg></button>
+  </header>
+  <div class="sessionbar warn">
+    <svg class="icon sm"><use href="#i-alert"/></svg>
+    <span class="truncate">主仓库并行会话（2 个）：模型列表加载失败的手输兜底 正在同一目录运行，注意文件冲突</span>
+    <button class="x" title="知道了">✕</button>
+  </div>
+  <div class="sessionbar warn">
+    <svg class="icon sm"><use href="#i-alert"/></svg>
+    <span class="truncate">检测到同名 skill：implement-spec（项目级与用户级同名，项目级将优先生效；同名可能使模型行为不稳定）</span>
+    <button class="x" title="知道了">知道了</button>
+  </div>
+  <div class="scroll">
+    <div class="col">
+      <div class="msg user">
+        <div class="who">你<span class="t">15:10</span></div>
+        <div class="bubble">Diff 超出 maxFiles 之后只列文件名，用户看不出是被截断了。看看 #47 当时的处理。</div>
+      </div>
+      <div class="tool">
+        <div class="head">
+          <span class="tick">✓</span>
+          <span class="name">read_file</span>
+          <span class="args">apps/desktop/src/features/diff/DiffWorkspace.tsx</span>
+          <span class="dur">完成 · 0.1s</span>
+        </div>
+        <div class="out">{state.status === "ok" &amp;&amp; state.truncated ? (
+  &lt;div data-testid="diff-truncated" ...&gt;⚠ 已截断：变更超出展示上限&lt;/div&gt;
+) : null}</div>
+      </div>
+      <div class="msg assistant">
+        <div class="who"><span class="dot claude"></span>Claude<span class="t">15:11</span></div>
+        <div class="body">已有 <code>truncated</code> 提示条，但没有说明是哪一类上限触发的。主进程返回体里带了 <code>truncatedKind</code> 吗？我去 main 侧确认一下<span class="stream"></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="composer">
+    <div class="box">
+      <div class="text"><span class="ph">本轮执行中，输入将在下一轮发送…</span></div>
+      <div class="bar">
+        <button class="chip auto"><svg class="icon"><use href="#i-bolt"/></svg>自动</button>
+        <button class="chip">sonnet-4.8<svg class="icon sm"><use href="#i-chev-d"/></svg></button>
+        <button class="btn stop"><svg class="icon"><use href="#i-stop"/></svg>停止输出</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 聊天：新会话草稿（首条消息前不落库） -->
+<section class="view chat" data-screen="draft">
+  <header class="viewhead">
+    <span class="dot claude"></span>
+    <h1 class="truncate">新会话 · Claude</h1>
+    <span class="sub">草稿</span>
+    <span class="sp"></span>
+    <span class="k">kanban-desktop</span>
+  </header>
+  <div class="drafthint"><svg class="icon sm"><use href="#i-edit"/></svg><span>草稿 · <b>新会话 · Claude</b> — 尚未保存、未启动 CLI，发出第一条消息后才创建会话</span></div>
+  <div class="scroll">
+    <div class="col">
+      <div class="blank">
+        <h3>发第一条消息开始</h3>
+        <p>会话在首条消息发出后创建，并归属项目 kanban-desktop</p>
+      </div>
+    </div>
+  </div>
+  <div class="composer">
+    <div class="box">
+      <div class="text">帮我看一下 docs/acceptance 下哪些归档截图在这次侧栏改动后会失效，先列清单不要动文件</div>
+      <div class="bar">
+        <button class="chip auto"><svg class="icon"><use href="#i-bolt"/></svg>自动</button>
+        <button class="chip">sonnet-4.8<svg class="icon sm"><use href="#i-chev-d"/></svg></button>
+        <button class="btn btn-primary send">发送<svg class="icon"><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 聊天：无会话空态 -->
+<section class="view chat" data-screen="blank">
+  <header class="viewhead">
+    <h1>聊天</h1>
+    <span class="sp"></span>
+    <span class="k">未选择会话</span>
+  </header>
+  <div class="blank">
+    <svg class="icon" style="width:28px;height:28px;color:var(--muted-dim)"><use href="#i-chat"/></svg>
+    <h3>暂无会话</h3>
+    <p>在左侧项目行点「＋」选择 CLI 新建会话，或从会话列表选择已有会话</p>
+    <button class="btn">＋ 新建会话</button>
+  </div>
+  <div class="composer">
+    <div class="box">
+      <div class="text"><span class="ph">输入消息，/ 开头触发 Skill…</span></div>
+      <div class="bar">
+        <button class="chip" disabled><svg class="icon"><use href="#i-bolt"/></svg>自动</button>
+        <button class="chip" disabled>选择模型</button>
+        <button class="btn send" disabled>发送<svg class="icon"><use href="#i-send"/></svg></button>
+      </div>
+    </div>
+  </div>
+</section>
