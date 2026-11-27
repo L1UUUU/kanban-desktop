@@ -1,0 +1,57 @@
+/* 需求工作台 — 冷灰蓝黑底、苔绿「进行中」、琥珀「需人处理」。
+ * 结构靠 28–32px 行距与 1px 缝，不靠框；数字/ID/时间/路径一律等宽。 */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/schibsted-grotesk";
+
+@theme {
+	--font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+	--font-display: "Schibsted Grotesk Variable", "Inter Variable", -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+	--font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Cascadia Mono", monospace;
+
+	--color-ground: #0a0c10;
+	--color-panel: #0e1116;
+	--color-raised: #11141a;
+	--color-hover: #141820;
+	--color-active: #181d26;
+	--color-ink: #e6e8ea;
+	--color-ink-2: #9aa3ad;
+	--color-ink-3: #5f6873;
+	--color-seam: #1a1f27;
+	--color-seam-2: #242a34;
+
+	--color-moss: #7fc48a;
+	--color-moss-dim: #3e6a46;
+	--color-amber: #e0a44a;
+	--color-amber-dim: #6b5226;
+	--color-rose: #e5696a;
+	--color-sky: #6fb3d6;
+
+	/* 阶段轨道色：一条 2px 竖轨贯穿列表 / 时间线 / 抽屉 */
+	--color-stage-none: #3a414b;
+	--color-stage-design: #6fb3d6;
+	--color-stage-implement: #7fc48a;
+	--color-stage-pr: #b89ce0;
+	--color-stage-retro: #e0a44a;
+
+	/* CLI 身份：只作 1px 时间线竖条与 6px 色点 */
+	--color-codex: #7fc48a;
+	--color-claude: #e0865a;
+	--color-opencode: #9b8cf0;
+	--color-pty: #d4a72c;
+
+	--color-diff-add: #0f1f17;
+	--color-diff-add-fg: #8fd8a2;
+	--color-diff-del: #271616;
+	--color-diff-del-fg: #f09090;
+	--color-diff-hunk: #12161c;
+	--color-term: #07090c;
+
+	--radius-xs: 3px;
+	--radius-sm: 4px;
+	--radius-md: 6px;
+	--radius-lg: 8px;
+	--radius-xl: 12px;
+
+	--shadow-float: 0 24px 64px rgb(0 0 0 / 0.65);
+	--shadow-focus: 0 0 0 2px rgb(127 196 138 / 0.35);
+}
