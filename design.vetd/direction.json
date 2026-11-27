@@ -1,0 +1,141 @@
+{
+	"version": 1,
+	"mode": "app",
+	"input": {
+		"brief": "",
+		"screens": [],
+		"keep": [
+			"palette",
+			"type"
+		],
+		"avoid": []
+	},
+	"seed": 604933138,
+	"at": "2026-11-26T10:44:39.486Z",
+	"options": [
+		"requirement-desk",
+		"event-ledger",
+		"stage-spine"
+	],
+	"choice": {
+		"proposalId": "requirement-desk"
+	},
+	"allow": [
+		"tell-gradient",
+		"tell-gradient-text",
+		"tell-shadow",
+		"tell-glass",
+		"tell-font-count",
+		"tell-mono"
+	],
+	"intent": {
+		"stated": {
+			"preferences": [
+				{
+					"question": "新方案的主结构，你倾向哪一种？",
+					"answer": "需求为中心"
+				},
+				{
+					"question": "视觉密度与气质，相对上一版 Linear 风格怎么走？",
+					"answer": "同样克制但更密"
+				},
+				{
+					"question": "浅色主题要不要做？",
+					"answer": "继续只做深色"
+				}
+			]
+		},
+		"questions": [
+			{
+				"id": "direction",
+				"question": "Which of these looks closest to what you want?",
+				"header": "Look",
+				"options": [
+					{
+						"value": "requirement-desk",
+						"label": "需求工作台 (dark)",
+						"description": "Dark · Three zones: a 260px requirement list grouped by stage with a 2px stage rail on its left edge;. On these screens, the stage a requirement has reached becomes a thin left rail that runs through the list, the timeline and the drawer — one glance reads how far the work has moved without reading a word"
+					},
+					{
+						"value": "event-ledger",
+						"label": "事件账本 (dark)",
+						"description": "Dark · Full-width ruled table metaphor: a 56px time gutter, then the event, then its actor (CLI) and duration right-aligned.. On these screens, every tool call, stage change and extraction becomes a ruled ledger row with a left time column — the product's own event stream becomes the typography of the screen"
+					},
+					{
+						"value": "stage-spine",
+						"label": "阶段脊柱 (dark)",
+						"description": "Dark · Left 220px spine of five stacked stage segments, each with its requirement rows;. On these screens, the five stages become a vertical spine the eye walks down — requirements hang off their stage like tags on a rail, and the timeline grows out of the rail"
+					}
+				]
+			}
+		],
+		"answers": {
+			"direction": "requirement-desk"
+		}
+	},
+	"obvious": "Indigo-on-slate dark dashboard: left sidebar with coloured active pill, five equal kanban columns, 860px centred chat column with rounded cards for every tool call, Inter at 14px everywhere, accent on every button and tab",
+	"proposals": [
+		{
+			"id": "requirement-desk",
+			"name": "需求工作台",
+			"idea": "On these screens, the stage a requirement has reached becomes a thin left rail that runs through the list, the timeline and the drawer — one glance reads how far the work has moved without reading a word",
+			"departs": "The five columns collapse into one stage-grouped list; the chat becomes a merged timeline inside a requirement workspace; indigo and pills are gone, replaced by moss-green 'active' and amber 'needs you' working colours; every number, id, time and path is monospace for density",
+			"theme": "dark",
+			"colours": null,
+			"type": null,
+			"layout": "Three zones: a 260px requirement list grouped by stage with a 2px stage rail on its left edge; a timeline that merges every session under the selected requirement into one stream, each session a coloured 1px gutter stripe; a composer pinned at the bottom. No drawer by default",
+			"radius": 6,
+			"shell": "sidebar",
+			"breaks": "Sidebar sits on the same ground as the content with no border and no tinted active pill — only a 1px seam and a neutral lighter selected row; structure comes from the 28px row grid and mono metadata, not from lines",
+			"devices": [
+				{
+					"device": "mono",
+					"reason": "Ids, durations, paths and counts are monospace — this is the density device of the brief, not decoration"
+				}
+			]
+		},
+		{
+			"id": "event-ledger",
+			"name": "事件账本",
+			"idea": "On these screens, every tool call, stage change and extraction becomes a ruled ledger row with a left time column — the product's own event stream becomes the typography of the screen",
+			"departs": "Instead of a workspace with a timeline, the whole product is one ledger: requirements on the left, the selected one's events in the middle as ruled rows, knowledge and changes as further columns on the right — closer to a trading blotter than a chat app",
+			"theme": "dark",
+			"colours": null,
+			"type": null,
+			"layout": "Full-width ruled table metaphor: a 56px time gutter, then the event, then its actor (CLI) and duration right-aligned. Requirements are the first column of the same grid, not a separate panel",
+			"radius": 4,
+			"shell": "split",
+			"breaks": "Nothing is boxed: requirements are a continuous ledger of rows with hairlines only between stage groups, and the detail is a right-hand ledger column rather than a panel — hierarchy is carried entirely by column alignment and type weight",
+			"devices": [
+				{
+					"device": "mono",
+					"reason": "A ledger reads by column; mono digits keep every count and timestamp aligned"
+				}
+			]
+		},
+		{
+			"id": "stage-spine",
+			"name": "阶段脊柱",
+			"idea": "On these screens, the five stages become a vertical spine the eye walks down — requirements hang off their stage like tags on a rail, and the timeline grows out of the rail",
+			"departs": "Drops the left list entirely: stages stack as a 220px spine, each segment lists its requirements as compact rows inside it, and the workspace opens beside the segment it belongs to. Earth palette instead of grey-blue, serif-text display for a calmer, editorial voice",
+			"theme": "dark",
+			"colours": null,
+			"type": null,
+			"layout": "Left 220px spine of five stacked stage segments, each with its requirement rows; right of it the timeline. Composer is a quiet bar at the foot of the spine",
+			"radius": 8,
+			"shell": "rail",
+			"breaks": "No sidebar and no list — the screen is a vertical spine of stage segments, and the selected requirement's timeline flows out of its segment to the right; navigation is the spine itself, not chrome",
+			"devices": [
+				{
+					"device": "mono",
+					"reason": "Mono only for ids and durations, so the serif text keeps the voice"
+				},
+				{
+					"device": "third-face",
+					"reason": "Literata gives the workspace an editorial calm that distinguishes it from every IDE-style competitor"
+				}
+			]
+		}
+	],
+	"redraws": []
+}

@@ -1,0 +1,221 @@
+{
+	"version": 1,
+	"type": "vetta-design",
+	"canvas": {
+		"x": -2586.517623671125,
+		"y": 213.39695375610938,
+		"zoom": 0.2790816472336535
+	},
+	"frames": [
+		{
+			"id": "chat-approval",
+			"file": "frames/chat-approval.tsx",
+			"x": 0,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "聊天 · 等待审批",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "聊天 · 等待审批"
+			}
+		},
+		{
+			"id": "chat-blank",
+			"file": "frames/chat-blank.tsx",
+			"x": 1520,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "聊天 · 空态",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "聊天 · 空态"
+			}
+		},
+		{
+			"id": "chat-conflict",
+			"file": "frames/chat-conflict.tsx",
+			"x": 3040,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "聊天 · 并行冲突",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "聊天 · 并行冲突"
+			}
+		},
+		{
+			"id": "chat-disconnected",
+			"file": "frames/chat-disconnected.tsx",
+			"x": 4560,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "聊天 · 已断开",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "聊天 · 已断开"
+			}
+		},
+		{
+			"id": "chat-draft",
+			"file": "frames/chat-draft.tsx",
+			"x": 6080,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "聊天 · 新会话草稿",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "聊天 · 新会话草稿"
+			}
+		},
+		{
+			"id": "confirm-delete",
+			"file": "frames/confirm-delete.tsx",
+			"x": 15200,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "删除确认",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "删除确认"
+			}
+		},
+		{
+			"id": "diff",
+			"file": "frames/diff.tsx",
+			"x": 16720,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "Diff",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "Diff"
+			}
+		},
+		{
+			"id": "index",
+			"file": "frames/index.tsx",
+			"x": 7600,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "聊天 · 运行中",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "聊天 · 运行中"
+			}
+		},
+		{
+			"id": "kanban-detail",
+			"file": "frames/kanban-detail.tsx",
+			"x": 9120,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "看板 · 需求详情",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "看板 · 需求详情"
+			}
+		},
+		{
+			"id": "kanban",
+			"file": "frames/kanban.tsx",
+			"x": 10640,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "看板",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "看板"
+			}
+		},
+		{
+			"id": "memory-dialogs",
+			"file": "frames/memory-dialogs.tsx",
+			"x": 12160,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "记忆 · 弹层",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "记忆 · 弹层"
+			}
+		},
+		{
+			"id": "memory",
+			"file": "frames/memory.tsx",
+			"x": 13680,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "记忆",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "记忆"
+			}
+		},
+		{
+			"id": "residue",
+			"file": "frames/residue.tsx",
+			"x": 18240,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "残留进程",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "残留进程"
+			}
+		},
+		{
+			"id": "settings",
+			"file": "frames/settings.tsx",
+			"x": 19760,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "设置",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "设置"
+			}
+		},
+		{
+			"id": "terminal",
+			"file": "frames/terminal.tsx",
+			"x": 21280,
+			"y": 0,
+			"width": 1440,
+			"height": 900,
+			"title": "终端",
+			"meta": {
+				"width": 1440,
+				"height": 900,
+				"title": "终端"
+			}
+		}
+	]
+}

@@ -1,0 +1,53 @@
+/* Linear — dark, dense, engineered calm. Palette derived from awesome-design-md (MIT).
+ * 结构靠 1px 发丝线，不靠阴影；shadow-lg 只给弹层。最亮文字 #f7f8f8，任何地方不用纯白。 */
+@theme {
+	--color-primary: #5e6ad2;
+	--color-primary-hover: #6b76d8;
+	--color-primary-soft: #b3b9ee;
+	--color-primary-foreground: #f7f8f8;
+	--color-surface: #08090a;
+	--color-surface-foreground: #f7f8f8;
+	--color-surface-raised: #131416;
+	--color-surface-hover: #191a1d;
+	--color-surface-active: #1c1e22;
+	--color-muted: #8a8f98;
+	--color-muted-dim: #5c6068;
+	--color-accent: #26b5ce;
+	--color-danger: #eb5757;
+	--color-border: #26282d;
+	--color-border-strong: #34373d;
+
+	/* 状态语义色（等待/警示黄、通过绿）—— 沿用产品既有语义，仅用于状态环/徽标/提示条 */
+	--color-warn: #f2c94c;
+	--color-ok: #4cb782;
+
+	/* CLI 身份色：只作 6px 色点（codex 绿 / claude 橙 / opencode 紫 / PTY 黄） */
+	--color-codex: #3fb27f;
+	--color-claude: #d97757;
+	--color-opencode: #8b7cf6;
+	--color-pty: #d4a72c;
+
+	/* diff 行级底色与前景 */
+	--color-diff-add: #11211a;
+	--color-diff-add-fg: #7ee2a8;
+	--color-diff-del: #2a1717;
+	--color-diff-del-fg: #f09090;
+	--color-diff-hunk: #14161a;
+
+	/* 终端区：比页面更黑一阶 */
+	--color-term: #050607;
+
+	--radius-sm: 4px;
+	--radius-md: 6px;
+	--radius-lg: 8px;
+	--radius-xl: 12px;
+	--radius-2xl: 16px;
+
+	--shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5);
+	--shadow-md: 0 4px 16px rgb(0 0 0 / 0.5);
+	--shadow-lg: 0 16px 48px rgb(0 0 0 / 0.6);
+	--shadow-focus: 0 0 0 3px rgb(94 106 210 / 0.3);
+
+	--font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+	--font-mono: ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, "Courier New", monospace;
+}
