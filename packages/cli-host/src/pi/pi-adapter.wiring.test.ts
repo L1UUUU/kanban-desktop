@@ -126,7 +126,8 @@ describe("事件映射：流式增量 → 时间线完整回复", () => {
     const events = await waitStatus(chat, sessionId, "idle");
 
     const types = events.map((e) => e.type);
-    expect(types[0]).toBe("session_status"); // 创建即 idle
+    // 登记先于一切（ID01）：创建阶段不发任何事件，第一条事件来自登记后的发送（running）
+    expect(events[0]).toMatchObject({ type: "session_status", status: "running" });
     expect(types.at(-2)).toBe("turn_completed");
     expect(types.at(-1)).toBe("session_status");
     const deltas = events.filter((e): e is Extract<ChatEvent, { type: "message_delta" }> => e.type === "message_delta");
@@ -429,17 +430,17 @@ describe("目录与占位语义", () => {
     expect(chatRequests(gw)).toHaveLength(0);
   }, 40_000);
 
-  it("范围外能力的显式占位：listCommands 恒空、summarizeTitle 恒 null、readTranscript 恒空、resume 明确报未接通；adoptSession 登记断开会话", async () => {
+  it("范围外能力的显式占位：listCommands 恒空、summarizeTitle 恒 null；adoptSession 登记断开会话（无历史文件时读回按原因拒绝）", async () => {
     const gw = await gateway();
     const { adapter } = makeAdapter(gw);
     const cwd = tmpDir("cwd");
     expect(await adapter.listCommands({ cwd })).toEqual([]);
     await adapter.adoptSession({ sessionId: "s-restored1", nativeSessionId: "s-restored1", cwd });
-    // 收养只登记断开态：历史里除这条 disconnected 状态外没有任何对话内容（跨重启读回由 #100 接入）
-    expect((await adapter.readHistory("s-restored1")).map((e) => e.type)).toEqual(["session_status"]);
+    // 收养只登记断开态：没有保存过对话（无历史文件）→ 历史读回明确拒绝、转录为空（跨重启读回见 pi-adapter.session.test.ts）
+    expect((await adapter.readHistory("s-restored1").catch((e: unknown) => (e as { code?: string }).code))).toBe("E_INTERNAL");
     expect(await adapter.readTranscript("s-restored1")).toEqual([]);
     expect(await adapter.summarizeTitle("s-restored1")).toBeNull();
-    await expect(adapter.resume("s-restored1")).rejects.toMatchObject({ code: "E_INTERNAL", message: expect.stringContaining("尚未接通") });
+    await expect(adapter.resume("s-restored1")).rejects.toMatchObject({ code: "E_INTERNAL", message: expect.stringContaining("不存在") });
     await expect(adapter.sendTurn({ sessionId: "s-restored1", text: "x" })).rejects.toMatchObject({ code: "E_INTERNAL" });
     // 未知会话 → E_SESSION_NOT_FOUND
     await expect(adapter.sendTurn({ sessionId: "nope", text: "x" })).rejects.toMatchObject({ code: "E_SESSION_NOT_FOUND" });
