@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-lifecycle";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
@@ -108,7 +109,7 @@ test("切页不停止（§6.1）：A 流式中切 B 再切回，增量无缝、�
     await expect(win.getByText("好的，我先跑一遍现有测试确认基线，然后开始拆分。")).toHaveCount(2);
     await expect(win.getByText("空闲").first()).toBeVisible({ timeout: 20_000 });
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -142,8 +143,9 @@ test("正常退出无孤儿（§6.1）：PTY 子进程随退出终止（OS 句�
       .poll(() => countMarkerProcesses(), { timeout: 15_000 })
       .toBeGreaterThanOrEqual(1);
 
-    // 正常退出（app.close → window-all-closed → 统一退出序列 → PTY killAll + CliHost dispose）
-    await app.close();
+    // 正常退出（app.close → window-all-closed → 统一退出序列 → PTY killAll + CliHost dispose）——
+    // 本用例断言「应用退出不挂起」，不允许被强杀兜底掩盖
+    await closeApp(app, { requireCleanExit: true });
     // 退出后无孤儿：marker 进程全部消失（Job Object + killAll 双保险的实测面）
     await expect
       .poll(() => countMarkerProcesses(), { timeout: 15_000 })
@@ -163,7 +165,7 @@ test("重开恢复（§6.1）：项目/会话恢复 + 断开会话「读取原�
     await send(first.win, "拆类型");
     await expect(first.win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件，并在 index 里保持原导出面不变。")).toBeVisible({ timeout: 30_000 });
     await expect(first.win.getByText("空闲").first()).toBeVisible({ timeout: 20_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 重启（同一 userData）：项目与会话恢复（断开态），Main 侧已对结构化会话统一收养
     const second = await launchApp(userData);
@@ -183,7 +185,7 @@ test("重开恢复（§6.1）：项目/会话恢复 + 断开会话「读取原�
     // 可续聊：恢复会话发新消息正常完成
     await send(second.win, "中断后继续");
     await expect(second.win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件，并在 index 里保持原导出面不变。")).toBeVisible({ timeout: 30_000 });
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -219,7 +221,7 @@ test("冲突提示条（spec I-4）：主仓库两会话并行运行出现（列
     // 两会话完成（空闲）→ 提示条消失（会话数变化动态更新）
     await expect(banner).toBeHidden({ timeout: 30_000 });
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

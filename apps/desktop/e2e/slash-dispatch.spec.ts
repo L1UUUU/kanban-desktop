@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync, unlinkSync } from "node:
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-slash-dispatch";
 /** codex prompt fixture 正文（占位符 $ARGUMENTS/$1 随发送期展开替换） */
@@ -128,6 +129,6 @@ test("codex 匹配展开 → 未匹配原样（codex /foo 与 claude 会话）�
   await expect(win.locator("aside").getByText("/fake-plan 透传参数")).toBeVisible({ timeout: 15_000 }); // #94：标题=首条原文派生
   await expect(win.getByText("/fake-plan 透传参数").first()).toBeVisible(); // 未匹配：气泡=原文（未展开、未改写）
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });

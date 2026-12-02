@@ -3,6 +3,7 @@ import { test, expect, _electron, type ElectronApplication, type Page } from "@p
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { closeApp } from "./helpers/close-app";
 
 /** 建隔离 fixture：独立 userData（无项目无会话 → boot 自动打开 Fake 演示草稿，草稿态即被测面） */
 function makeFixture(): { userData: string } {
@@ -64,6 +65,6 @@ test("输入 / 弹菜单为空态引导（fake 无命令源 + 零内置：无占
   await expect(menu).toBeVisible({ timeout: 10_000 });
   await expect(menu).toContainText("无可用命令");
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });

@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { closeApp } from "./helpers/close-app";
 
 /** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
 async function rmBestEffort(target: string): Promise<void> {
@@ -106,7 +107,7 @@ test("git 仓库全流程：进入读取/统计/徽标/展开折叠/刷新/返�
     await entry.click();
     await expect(win.getByTestId("diff-stat")).toHaveCount(0);
   } finally {
-    await app.close();
+    await closeApp(app);
     await rmBestEffort(userData);
     await rmBestEffort(root);
   }
@@ -125,7 +126,7 @@ test("非 git 项目 → 居中空态（不弹窗报错）", async () => {
     await expect(win.getByTestId("diff-empty")).toContainText("当前项目不是 git 仓库", { timeout: 15_000 });
     await expect(win.getByTestId("diff-file-head")).toHaveCount(0);
   } finally {
-    await app.close();
+    await closeApp(app);
     await rmBestEffort(userData);
     await rmBestEffort(root);
   }
@@ -156,7 +157,7 @@ test("worktree 目录 diff 语义正常（HEAD 对比口径不变，spec E 节�
     await win.locator('[data-testid="diff-file-head"]', { hasText: "a.txt" }).click();
     await expect(win.getByTestId("diff-line-add").first()).toHaveText("+two-edited");
   } finally {
-    await app.close();
+    await closeApp(app);
     await rmBestEffort(userData);
     await rmBestEffort(root);
   }

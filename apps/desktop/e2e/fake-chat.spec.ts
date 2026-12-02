@@ -3,6 +3,7 @@ import { test, expect, _electron, type ElectronApplication, type Page } from "@p
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "fake-chat-repo";
 
@@ -96,7 +97,7 @@ test("多轮对话：两轮流式 + 工具卡完成 + 权限 chip 三档切换",
   await win.getByText("🔒 请求").click();
   await expect(win.getByText("🔒 权限：请求 ▾")).toBeVisible();
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });
 
@@ -131,7 +132,7 @@ test("审批三键：拒绝 / 允许一次（二次仍问）/ 总是允许（二
   await expect(win.getByText(/记住规则，后续同类不再询问/).first()).toBeVisible({ timeout: 20_000 });
   await expect(win.getByText("拆分完成，index.ts 的导出面保持不变，测试仍然全绿。")).toBeVisible({ timeout: 20_000 });
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });
 
@@ -152,6 +153,6 @@ test("取消 Turn：停止输出 → 「本轮已取消」+ 已中断，会话�
     timeout: 20_000,
   });
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });

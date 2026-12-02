@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-shot-repo";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage1/screenshots");
@@ -167,7 +168,7 @@ test("原型一致项截图集：布局/新建菜单/聊天区三卡/composer/�
     await expect(win.getByText(/kb-shot-pty/).first()).toBeVisible({ timeout: 20_000 });
     await shot(win, SHOT_DIR, "11-pty-terminal.png");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -184,7 +185,7 @@ test("徽标与断开恢复截图：主仓库绿/worktree 蓝 + 重开断开会�
     await createSession(first.win, "Claude");
     await send(first.win, "拆类型");
     await expect(first.win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 第二段：同 userData 换 pick 注册 worktree 项目 + 会话（会话行目录身份徽标：worktree 蓝）
     const second = await launchApp(userData, worktreeDir);
@@ -205,7 +206,7 @@ test("徽标与断开恢复截图：主仓库绿/worktree 蓝 + 重开断开会�
     await second.win.locator("aside").getByText(PROJECT_NAME, { exact: true }).click();
     await expect(second.win.getByText("主仓库", { exact: true }).first()).toBeVisible({ timeout: 10_000 });
     await shot(second.win, SHOT_DIR, "06-session-badges-main.png");
-    await second.app.close();
+    await closeApp(second.app);
 
     // 第三段：重开（同一 userData）→ 断开会话顶部恢复引导条（#42）→ 恢复后可续聊
     const third = await launchApp(userData);
@@ -222,7 +223,7 @@ test("徽标与断开恢复截图：主仓库绿/worktree 蓝 + 重开断开会�
     await expect(resumeBanner).toHaveCount(0); // 恢复成功 banner 收敛
     await send(third.win, "中断后继续");
     await expect(third.win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件，并在 index 里保持原导出面不变。")).toBeVisible({ timeout: 30_000 });
-    await third.app.close();
+    await closeApp(third.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

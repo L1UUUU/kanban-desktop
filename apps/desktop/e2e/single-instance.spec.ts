@@ -1,9 +1,11 @@
 // 用途：#51 单实例锁整机验收 —— 二次启动立即退出（退出码 0 + 无 GPU cache 争抢 stderr）、首实例窗口最小化还原（second-instance 事件驱动）、锁随首实例退出释放（正常关与强杀后均可再启动）
 import { test, expect, _electron } from "@playwright/test";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const appDir = resolve(__dirname, "..");
 // electron 包运行时导出其二进制路径（注意：不能用 Playwright 进程的 spawnfile——Windows 上那是 cmd.exe 包装）
@@ -18,15 +20,7 @@ test.beforeAll(() => {
 });
 
 test.afterAll(async () => {
-  // Windows 句柄释放有毫秒级延迟：小间隔重试防清理假红
-  for (let i = 0; i < 3; i += 1) {
-    try {
-      rmSync(userData, { recursive: true, force: true });
-      return;
-    } catch {
-      await sleep(500);
-    }
-  }
+  await rmBestEffort(userData);
 });
 
 /** 毫秒等待（本地实现：不经 node:timers/promises，规避运行时导出差异） */
@@ -111,20 +105,20 @@ test("主实例运行时二次启动：立即退出且首实例窗口最小化�
     );
     expect(count, "首实例应收到 second-instance 事件").toBeGreaterThanOrEqual(1);
   } finally {
-    await appA.close().catch(() => {});
+    await closeApp(appA).catch(() => {});
   }
 });
 
 test("首实例正常退出后锁释放，可再次启动", async () => {
-  // 第一代：起窗后正常关闭（走 before-quit 统一退出序列）
+  // 第一代：起窗后正常关闭（走 before-quit 统一退出序列）——本用例断言的就是「正常退出释放锁」，不允许被强杀兜底掩盖
   const first = await _electron.launch({ args: [appDir], env: { ...process.env, KANBAN_USER_DATA: userData } });
   await first.firstWindow();
-  await first.close();
+  await closeApp(first, { requireCleanExit: true });
 
   // 第二代：同 userData 再启动应正常起窗（锁已随首实例退出释放）
   const second = await _electron.launch({ args: [appDir], env: { ...process.env, KANBAN_USER_DATA: userData } });
   await second.firstWindow();
-  await second.close();
+  await closeApp(second);
 });
 
 test("强杀首实例后锁不残留，可再次启动", async () => {
@@ -144,5 +138,5 @@ test("强杀首实例后锁不残留，可再次启动", async () => {
 
   const relaunch = await _electron.launch({ args: [appDir], env: { ...process.env, KANBAN_USER_DATA: userData } });
   await relaunch.firstWindow();
-  await relaunch.close();
+  await closeApp(relaunch);
 });

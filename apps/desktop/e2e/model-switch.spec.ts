@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-model-switch";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/model-combobox");
@@ -96,7 +97,7 @@ test("切换成功：chip 立即更新 + 「下一轮起生效」提示 → 新�
     await expect(win.getByText("空闲").first()).toBeVisible({ timeout: 20_000 });
     await expect(combo).toHaveValue("Fake 轻量模型");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -129,7 +130,7 @@ test("切换失败回滚（注入）：chip 回切换前值 + 会话错误卡原
     await expect(win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件，并在 index 里保持原导出面不变。")).toBeVisible({ timeout: 30_000 });
     await expect(win.getByText("空闲").first()).toBeVisible({ timeout: 20_000 });
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

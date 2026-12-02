@@ -3,6 +3,7 @@ import { test, expect, _electron, type ElectronApplication, type Page } from "@p
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "e2e-pty";
 
@@ -96,7 +97,7 @@ test("PTY 终端：草稿 → 首输入创建 → 回显 → 切结构化会话�
     // 显式停止（面板顶栏按钮 = 唯一停止入口）→ 状态徽标已断开
     await first.win.getByRole("button", { name: "⏹ 停止终端" }).click();
     await expect(first.win.getByText("已断开").first()).toBeVisible({ timeout: 15_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // —— 重启（同一 userData）：PTY 会话恢复为断开态条目（进程不在），点击显示断开占位
     const second = await launchApp(userData);
@@ -104,7 +105,7 @@ test("PTY 终端：草稿 → 首输入创建 → 回显 → 切结构化会话�
     await expect(second.win.getByText("已断开").first()).toBeVisible();
     await second.win.getByText(/^终端 · /).first().click();
     await expect(second.win.getByText(/该终端进程已结束/)).toBeVisible({ timeout: 10_000 });
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

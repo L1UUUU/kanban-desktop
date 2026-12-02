@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { execSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { artifactPath, shot, writeArtifact } from "./helpers/acceptance-artifacts";
+import { closeApp } from "./helpers/close-app";
 
 const REAL = process.env.KANBAN_REAL_E2E === "1";
 test.skip(!REAL, "真实最小集：需 KANBAN_REAL_E2E=1 且本机三 CLI 已装已认证");
@@ -189,7 +190,7 @@ test("真实最小集全链：Claude hook verified design-feature 自动建卡 �
     const logs = collectHookLogs(runStart);
     console.log(`[real-e2e] hook 日志留证：${logs.length ? logs.join("、") : "（未找到本次运行的 hook-events.jsonl）"}`);
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

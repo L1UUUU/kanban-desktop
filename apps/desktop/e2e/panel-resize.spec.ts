@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { rmBestEffort } from "./helpers/rm-best-effort";
+import { closeApp } from "./helpers/close-app";
 
 /** 启动应用（Fake 演示链路；userData 隔离；重启恢复用例复用同一 userData） */
 async function launchApp(userData: string): Promise<{ app: ElectronApplication; win: Page }> {
@@ -82,12 +83,12 @@ test("侧栏宽度：拖拽调整 → Esc 回滚 → 键盘步进/Home-End → �
     await expectSize(aside, "w", 240);
     await dragBy(win, handle, 60, 0);
     await expectSize(aside, "w", 300);
-    await app.close();
+    await closeApp(app);
 
     // 重启（同一 userData）：localStorage 持久化恢复 300
     const second = await launchApp(userData);
     await expectSize(second.win.locator("aside"), "w", 300);
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
   }
@@ -114,14 +115,14 @@ test("输入框高度：草稿态拖拽增高 → 发首条转会话（共享偏
     await win.getByRole("button", { name: "发送 ➤" }).click();
     await expect(win.getByTestId("session-row").first()).toBeVisible({ timeout: 15_000 });
     await expectSize(box, "h", 100);
-    await app.close();
+    await closeApp(app);
 
     // 重启（同一 userData）：点击恢复的会话行 → Composer 高度从持久化偏好恢复
     const second = await launchApp(userData);
     await second.win.getByTestId("session-row").first().click();
     await expect(second.win.getByPlaceholder("输入消息，/ 开头触发 Skill…")).toBeVisible({ timeout: 15_000 });
     await expectSize(second.win.getByPlaceholder("输入消息，/ 开头触发 Skill…"), "h", 100);
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
   }

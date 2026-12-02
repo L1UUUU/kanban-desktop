@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-s5-repo";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage5/screenshots");
@@ -91,7 +92,7 @@ test("原型对照①②：草稿态 + 提交失败卡 + 行 hover 归档/删除
     const first = await launchApp(userData, repoDir);
     await first.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(first.win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 第二次运行注入创建失败：草稿提交失败卡（输入保留、重试发送）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_CREATE_FAIL_FIRST: "1" });
@@ -135,7 +136,7 @@ test("原型对照①②：草稿态 + 提交失败卡 + 行 hover 归档/删除
     await shot(win, SHOT_DIR, "04-delete-confirm.png");
     await dialog.getByRole("button", { name: "取消" }).click();
     await expect(win.getByTestId("delete-session-overlay")).toHaveCount(0);
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -172,7 +173,7 @@ test("原型对照③⑤ + 布局基线：断开恢复引导条 + 设置面板�
     await first.win.getByTestId("auto-archive-days").blur();
     await expect(first.win.getByTestId("auto-archive-days")).toHaveValue("1", { timeout: 10_000 });
     await first.win.getByTestId("settings-modal").getByRole("button", { name: "完成" }).click();
-    await first.app.close();
+    await closeApp(first.app);
 
     // 直接写库造超期：B(Codex) 最后活跃改为 3 天前（天数 1 即超期；C/PTY 为新近活跃不触发）
     seedExpired(userData, "码字会话首条", "2020-01-01T00:00:00.000Z"); // #94：B 行标题=首条派生
@@ -221,7 +222,7 @@ test("原型对照③⑤ + 布局基线：断开恢复引导条 + 设置面板�
     await expect(group.getByTestId("archived-item").filter({ hasText: "首条消息（建立会话）" })).toContainText("最后活跃"); // #94：A 行标题=首条派生
     await expect(group.getByTestId("archived-item").filter({ hasText: "码字会话首条" })).toContainText("归档于");
     await shot(win, SHOT_DIR, "07-archived-group.png");
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

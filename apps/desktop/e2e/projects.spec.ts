@@ -3,6 +3,7 @@ import { test, expect, _electron, type ElectronApplication, type Page } from "@p
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "e2e-repo";
 
@@ -91,7 +92,7 @@ test("注册项目 → 新建会话（主仓库徽标）→ 重启完整恢复�
     // 主仓库徽标（cwd 为 Main 侧 canonical 化后的路径，用正则断言；PTY 终端行同徽标 → first）
     await expect(first.win.getByTitle(/工作在主仓库（.*e2e-repo）/).first()).toBeVisible();
     await expect(first.win.getByText("空闲").first()).toBeVisible();
-    await first.app.close();
+    await closeApp(first.app);
 
     // —— 重启（同一 userData，无固定目录选择）：项目、当前项目与会话列表恢复；会话呈断开态
     const second = await launchApp(userData);
@@ -105,7 +106,7 @@ test("注册项目 → 新建会话（主仓库徽标）→ 重启完整恢复�
     await expect(resumeBanner).toContainText("首条消息（建立会话）"); // #94：标题=首条派生
     await expect(resumeBanner).toContainText("缓存消息不替代原生历史");
     await expect(second.win.getByText("演示会话 · Fake")).toHaveCount(0);
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -122,7 +123,7 @@ test("多项目并存与切换、目录缺失标记", async () => {
     const a = await launchApp(userData, repoDir);
     await registerProject(a.win, PROJECT_NAME);
     await createSession(a.win, "Codex");
-    await a.app.close();
+    await closeApp(a.app);
 
     // 第二次启动：常驻「＋ 注册」注册第二个项目（注册即切换为当前项目）
     const b = await launchApp(userData, secondRepo);
@@ -134,14 +135,14 @@ test("多项目并存与切换、目录缺失标记", async () => {
     // 点回第一个项目：会话恢复可见
     await b.win.locator("aside").getByText(PROJECT_NAME, { exact: true }).click();
     await expect(b.win.locator("aside").getByText("首条消息（建立会话）")).toBeVisible({ timeout: 10_000 });
-    await b.app.close();
+    await closeApp(b.app);
 
     // —— 删除第一个项目目录后重启：目录缺失标记可见（启动探测）
     rmSync(repoDir, { recursive: true, force: true });
     const c = await launchApp(userData);
     await expect(c.win.getByText("目录缺失").first()).toBeVisible({ timeout: 15_000 });
     await expect(c.win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible();
-    await c.app.close();
+    await closeApp(c.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

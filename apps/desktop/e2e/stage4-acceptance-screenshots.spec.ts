@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
+import { closeApp } from "./helpers/close-app";
 
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage4/screenshots");
 
@@ -166,7 +167,7 @@ test("I-1/I-5 Diff 视图：入口激活态 + 头部统计 + 五类文件行 + �
     await win.getByTestId("diff-refresh").click();
     await expect(win.getByTestId("diff-stat")).toHaveText("5 个文件 · +3 -2 · 未提交（HEAD 对比）");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(root);
@@ -185,7 +186,7 @@ test("I-1/I-5 Diff 视图：入口激活态 + 头部统计 + 五类文件行 + �
     await expect(second.win.getByTestId("diff-empty")).toContainText("当前项目不是 git 仓库", { timeout: 15_000 });
     await expect(second.win.getByTestId("diff-file-head")).toHaveCount(0);
     await shot(second.win, SHOT_DIR, "04-diff-empty-not-a-repo.png");
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData2);
     await rmBestEffort(plainRoot);
@@ -248,7 +249,7 @@ test("I-2 错误卡五类呈现与动作（四类 + 未知兜底，原型 d2 信
     await expect(card.getByRole("button", { name: "复制错误详情" })).toBeVisible();
     await shot(win, SHOT_DIR, "09-error-card-unknown.png");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }
@@ -263,7 +264,7 @@ test("I-2 补充：spawn 创建失败侧栏卡（F1 形态，无会话视图可�
     const first = await launchApp(userData, repoDir);
     await first.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(first.win.locator("aside").getByText("kb-s4-spawncard", { exact: true })).toBeVisible({ timeout: 15_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 第二次运行注入 E_SPAWN_NOT_FOUND → 草稿提交失败卡（#59：草稿面板中央区，输入保留；信息结构对齐原型 d2 卡 3）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_CREATE_FAIL_FIRST: "1" });
@@ -283,7 +284,7 @@ test("I-2 补充：spawn 创建失败侧栏卡（F1 形态，无会话视图可�
     await card.getByRole("button", { name: "重试发送" }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     await expect(win.locator("aside").getByText("要重试的首条")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }
@@ -297,7 +298,7 @@ test("I-3 恢复条成功流转：待恢复 → 恢复中（不可中断）→ �
     await registerAndCreate(first.win, "kb-s4-resume-ok");
     await send(first.win, "拆类型");
     await expect(first.win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 重启（同一 userData，注入 4s resume 延迟使「恢复中」态可截图）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_RESUME_DELAY_MS: "4000" });
@@ -323,7 +324,7 @@ test("I-3 恢复条成功流转：待恢复 → 恢复中（不可中断）→ �
     await expect(second.win.getByText("空闲").first()).toBeVisible({ timeout: 15_000 });
     await send(second.win, "中断后继续");
     await expect(second.win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件，并在 index 里保持原导出面不变。")).toBeVisible({ timeout: 30_000 });
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }
@@ -337,7 +338,7 @@ test("I-3 恢复条失败流转：失败原因 + 重试 + 复制错误详情（�
     await registerAndCreate(first.win, "kb-s4-resume-fail");
     await send(first.win, "拆类型");
     await expect(first.win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 重启（同一 userData，注入首次 resume 失败）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_RESUME_FAIL_FIRST: "1" });
@@ -359,7 +360,7 @@ test("I-3 恢复条失败流转：失败原因 + 重试 + 复制错误详情（�
     await banner.getByRole("button", { name: "重试" }).click();
     await expect(banner).toHaveCount(0, { timeout: 15_000 });
     await expect(second.win.getByText("空闲").first()).toBeVisible({ timeout: 15_000 });
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }
@@ -397,7 +398,7 @@ test("I-4 残留通知条 + 进程表：警示条 + 五列表 + 默认勾选 + �
     await expect(win.getByTestId("residue-row-31432")).toHaveCount(0);
     await expect(win.getByTestId("residue-row-32004")).toHaveCount(0);
     await expect(win.getByTestId("residue-row-32512")).toHaveCount(0);
-    await app.close();
+    await closeApp(app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }

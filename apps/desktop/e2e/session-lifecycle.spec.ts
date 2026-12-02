@@ -7,6 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-lc-repo";
 
@@ -130,7 +131,7 @@ test("草稿优先：点「＋」只开草稿（结构化与 PTY）→ 单草稿
     await typeInTerminal(win, "echo kb-lc-pty");
     await expect(win.getByText(/^终端 · /).first()).toBeVisible({ timeout: 15_000 });
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -185,7 +186,7 @@ test("归档 → 设置面板按项目分组 → 取消归档回列表（已断�
     await send(win, "中断后继续");
     await expect(win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件，并在 index 里保持原导出面不变。")).toBeVisible({ timeout: 30_000 });
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -240,7 +241,7 @@ test("删除二次确认与激活切换：取消不发请求 → 删激活切相
     await expect(win.locator("aside").getByText("暂无会话")).toBeVisible({ timeout: 10_000 });
     await expect(win.locator("aside").locator('[data-testid="session-row"]')).toHaveCount(0);
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -270,7 +271,7 @@ test("重启后历史与配置正确：会话恢复断开态 + autoArchive 开�
     await first.win.getByTestId("auto-archive-days").blur();
     await expect(first.win.getByTestId("auto-archive-days")).toHaveValue("45", { timeout: 10_000 });
     await modal1.getByRole("button", { name: "完成" }).click();
-    await first.app.close();
+    await closeApp(first.app);
 
     // 第二段（同一 userData 重启）：会话恢复为已断开态（产生过对话的会话保留；无空会话行）
     const second = await launchApp(userData);
@@ -286,7 +287,7 @@ test("重启后历史与配置正确：会话恢复断开态 + autoArchive 开�
     await expect(second.win.getByTestId("auto-archive-switch")).toHaveAttribute("aria-checked", "true");
     await expect(second.win.getByTestId("auto-archive-days")).toHaveValue("45");
     await expect(second.win.getByTestId("auto-archive-feedback")).toContainText("上次扫描：归档 0 条会话。", { timeout: 15_000 });
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -301,7 +302,7 @@ test("失败注入：Fake 创建失败（E_SPAWN_NOT_FOUND）→ 草稿与输入
     const first = await launchApp(userData, repoDir);
     await first.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(first.win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 第二次运行注入：Fake 前一次 createSession 抛 E_SPAWN_NOT_FOUND → 首条消息触发「创建+发送」失败
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_CREATE_FAIL_FIRST: "1" });
@@ -323,7 +324,7 @@ test("失败注入：Fake 创建失败（E_SPAWN_NOT_FOUND）→ 草稿与输入
     await card.getByRole("button", { name: "重试发送" }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });
     await expect(win.locator("aside").getByText("要重试的首条")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -372,13 +373,13 @@ test("失败注入：终端启动失败回删无孤儿行 → 重试（有效命
       });
     }, { cwd: repoDir, marker: "kb-lc-term-ok" });
     expect(ok.ok).toBe(true);
-    await app.close();
+    await closeApp(app);
 
     // 重启（同一 userData）：失败的创建未留任何记录（重启也不被恢复），仅成功创建的终端一行
     const second = await launchApp(userData);
     await expect(second.win.getByText(/^终端 · /).first()).toBeVisible({ timeout: 15_000 });
     await expect(second.win.locator("aside").locator('[data-testid="session-row"]').filter({ hasText: /终端 · / })).toHaveCount(1);
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

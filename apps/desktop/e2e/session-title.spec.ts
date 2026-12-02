@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "title-repo";
 
@@ -91,7 +92,7 @@ test("首条消息派生标题即时更新 → 铅笔行内重命名 → 再发�
   await expect(win.locator("aside").getByText("我手动起的名字")).toHaveCount(1);
   await expect(win.locator("aside").getByText("第二条消息不该覆盖手动标题")).toHaveCount(0); // 侧栏无派生标题行（消息只在气泡）
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });
 
@@ -119,7 +120,7 @@ test("PTY 豁免：终端标题保持 shell 回写（终端 · pwsh），PTY 行
   await ptyRow.hover();
   await expect(ptyRow.getByTitle("重命名会话")).toHaveCount(0);
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });
 
@@ -134,7 +135,7 @@ test("T2 摘要翻转（#95）：turn 结束 → 摘要固定值 → 侧栏经 s
   // 派生标题已被摘要取代（同一行标题翻转，不并存）
   await expect(win.locator("aside").getByText("等待摘要升级的会话首条消息")).toHaveCount(0);
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });
 
@@ -163,6 +164,6 @@ test("T2 摘要竞态（#95）：摘要进行中手动重命名不被覆盖（ma
   await expect(win.locator("aside").getByText("竞态手动命名")).toHaveCount(1);
   await expect(win.locator("aside").getByText(FAKE_SUMMARY_TITLE)).toHaveCount(0);
 
-  await app.close();
+  await closeApp(app);
   await t.cleanup();
 });

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readRunEntries } from "./log-run";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-resume";
 
@@ -79,7 +80,7 @@ test("恢复条成功流转：断开 → 待恢复条 → 点击恢复 → 恢�
     await registerAndCreate(first.win);
     await send(first.win, "拆类型");
     await expect(first.win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 重启（同一 userData，注入 1.5s resume 延迟使「恢复中」态可观察）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_RESUME_DELAY_MS: "1500" });
@@ -104,7 +105,7 @@ test("恢复条成功流转：断开 → 待恢复条 → 点击恢复 → 恢�
     await expect(second.win.getByText("空闲").first()).toBeVisible({ timeout: 15_000 });
     await send(second.win, "中断后继续");
     await expect(second.win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件，并在 index 里保持原导出面不变。")).toBeVisible({ timeout: 30_000 });
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -119,7 +120,7 @@ test("恢复条失败流转：恢复失败（IPC 错误原因/错误码 + 重试
     await registerAndCreate(first.win);
     await send(first.win, "拆类型");
     await expect(first.win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 重启（同一 userData，注入首次 resume 失败）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_RESUME_FAIL_FIRST: "1" });
@@ -145,7 +146,7 @@ test("恢复条失败流转：恢复失败（IPC 错误原因/错误码 + 重试
     // #56（spec #52 验收 2 C 类）：resume 失败在日志留 error 含会话标识（「文件含 error 条目」口径，非末条）——
     // Main 侧 command-failed 白名单摘要（kind=resume + sessionId）；renderer 侧「会话恢复失败（resume）」ctx 带 sessionId/code/message
     const pid = await second.app.evaluate(() => process.pid);
-    await second.app.close();
+    await closeApp(second.app);
     const entries = readRunEntries(userData, pid);
     const cmdFailed = entries.find((e) => e.level === "error" && e.scope === "cli-host" && e.message.includes("E_INTERNAL") && e.message.includes("kind=resume"));
     expect(cmdFailed).toBeTruthy();

@@ -1,9 +1,11 @@
 // 用途：Electron E2E 冒烟 —— 启动构建产物应用，断言三区布局可见与 preload→main IPC 链路连通（Fake 链路版；userData 隔离保证空项目 boot 态）
 /// <reference lib="dom" /> <!-- evaluate 回调在页面上下文执行，需 DOM lib（仅本文件） -->
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 let app: ElectronApplication;
 let win: Page;
@@ -19,8 +21,11 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await app.close();
-  rmSync(userData, { recursive: true, force: true });
+  // 进程句柄要在关闭前取（关闭后 Playwright 连接已断）；删除交给 rmBestEffort：先等被测进程真正退出，再带重试地删——
+  // Electron 在 app.close() 返回后仍会由残留子进程 / 内核待删句柄占用 userData 几百毫秒，裸 rmSync 会 ENOTEMPTY
+  const proc = app.process();
+  await closeApp(app);
+  await rmBestEffort(userData, proc);
 });
 
 test("窗口打开显示三区布局（原型一致项 1）", async () => {

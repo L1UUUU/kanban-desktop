@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readRunEntries } from "./log-run";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-errcard";
 
@@ -138,7 +139,7 @@ test("会话内五类错误卡呈现与动作流转（四类 + 未知兜底，fa
     await expect(card).toContainText("某种未覆盖的错误形态（演示）");
     await expect(card.getByRole("button", { name: "复制错误详情" })).toBeVisible();
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -146,13 +147,15 @@ test("会话内五类错误卡呈现与动作流转（四类 + 未知兜底，fa
 });
 
 test("spawn 创建失败侧栏卡：E_SPAWN_NOT_FOUND → 卡 3 形态呈现 → 重试创建成功收敛", async () => {
+  // 与 stage4 同场景用例同口径：两次 Electron 冷启 + 多步交互，负载下冷启被拉长会超全局 60s 预算，单独放宽
+  test.setTimeout(120_000);
   const { userData, repoDir, repoRoot } = makeFixture();
   try {
     // 第一次运行仅注册项目（占住「首个项目」判定，避免第二次运行的 boot 演示会话消耗失败注入）
     const first = await launchApp(userData, repoDir);
     await first.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(first.win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await first.app.close();
+    await closeApp(first.app);
 
     // 第二次运行注入：Fake 前一次 createSession 抛 E_SPAWN_NOT_FOUND（协议级同码）→ 草稿提交失败卡（#59：草稿面板中央区）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_CREATE_FAIL_FIRST: "1" });
@@ -184,7 +187,7 @@ test("spawn 创建失败侧栏卡：E_SPAWN_NOT_FOUND → 卡 3 形态呈现 →
     // Main 侧 command-failed 白名单摘要（kind=createSession + cli=claude；createSession 失败时尚无 sessionId，属实）；
     // renderer 侧「会话创建失败」条目带 code/cli（经真 log:write 桥，source 由 Main 强制）
     const pid = await second.app.evaluate(() => process.pid);
-    await second.app.close();
+    await closeApp(second.app);
     const entries = readRunEntries(userData, pid);
     const cmdFailed = entries.find((e) => e.level === "error" && e.scope === "cli-host" && e.message.includes("E_SPAWN_NOT_FOUND"));
     expect(cmdFailed).toBeTruthy();

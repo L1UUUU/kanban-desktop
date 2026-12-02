@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { readRunEntries, runPrefixOf, type LogEntry } from "./log-run";
 import { shot } from "./helpers/acceptance-artifacts";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-logging";
 
@@ -64,25 +65,12 @@ function mainPid(app: ElectronApplication): Promise<number> {
   return app.evaluate(() => process.pid);
 }
 
-/** worker 被外杀后收口 app.close()：事件驱动竞速，谁先到谁收口，不再无条件白等 5s。
+/** worker 被外杀后收口 app.close()：先留 1s 给失联处理落定，再走共享的 closeApp（5s 内未关即强杀 Electron 主进程整棵树）。
  *  Electron utilityProcess 内部 teardown 挂死是平台限制，非产品缺陷（应用侧 CliHostClient.dispose() 已有
- *  3s 超时 + kill 兜底）。close 一发起立即挂双分支接住 reject；5s 兜底 timer 先到即 taskkill /T 强杀整树
- *  （Job guard 随 main 死亡全灭子孙，无孤儿；transport 断开使 close 立即 settle），随后仍 await close settle，
- *  不留悬挂 promise。 */
-async function closeAfterWorkerKilled(app: ElectronApplication, pid: number): Promise<void> {
+ *  3s 超时 + kill 兜底）；close 自身的报错在这个场景下不判用例失败（与此前口径一致）。 */
+async function closeAfterWorkerKilled(app: ElectronApplication): Promise<void> {
   await new Promise((r) => setTimeout(r, 1000));
-  const closing = app.close().then(
-    () => "closed" as const,
-    () => "closed" as const,
-  );
-  let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), 5000);
-  });
-  const raced = await Promise.race([closing, timeout]);
-  if (raced === "timeout") execFileSync("taskkill", ["/T", "/F", "/PID", String(pid)], { stdio: "pipe" });
-  clearTimeout(timer!);
-  await closing; // timer 先到时 close 可能仍未 settle：继续等到收口，杜绝悬挂 promise
+  await closeApp(app, { timeoutMs: 5_000 }).catch(() => {});
 }
 
 /** 轮询等待条目出现（fire-and-forget renderer 条目 / 异步提取批次需要等落盘；读档口径见 ./log-run） */
@@ -168,7 +156,7 @@ test("验收 1：四来源汇聚 —— 同一启动文件含 main/worker/render
     const stderrHit = await waitForEntry(userData, pid, (e) => e.source === "worker" && e.scope === "cli-host" && e.message.includes("run-once[claude#"));
     expect(stderrHit.level).toBe("warn");
 
-    await app.close();
+    await closeApp(app);
 
     const entries = readRunEntries(userData, pid);
     // 启动横幅严格首条（spec #52 D 节）
@@ -209,7 +197,7 @@ test("验收回归（Job guard 布防）：真实 utilityProcess 启动后日志
     // "-MemberPid undefined" 传给 guard → PS 参数绑定失败 exit 1 → Job 布防从未生效（每次启动告警）。
     // A 类不可达（替身注入时 guard 旁路），force-kill-job B 类用 node 宿主 pid 同步就绪，故本 C 类真实整机为唯一回归位。
     await new Promise((r) => setTimeout(r, 3000));
-    await app.close();
+    await closeApp(app);
     const entries = readRunEntries(userData, pid);
     expect(entries.some((e) => e.message.includes("Job guard"))).toBe(false);
   } finally {
@@ -242,7 +230,7 @@ test("验收 2：worker 意外退出留 error（文件含 error 条目，非末�
     expect(hit.level).toBe("error");
     expect(hit.source).toBe("main");
     expect(hit.scope).toBe("cli-host");
-    await closeAfterWorkerKilled(app, pid);
+    await closeAfterWorkerKilled(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -266,7 +254,7 @@ test("验收 2：IPC 入站非法请求记 E_SCHEMA error（主动发一条非�
 
     const hit = await waitForEntry(userData, pid, (e) => e.level === "error" && e.scope === "kanban:ipc" && e.message.includes("E_SCHEMA"));
     expect(hit.source).toBe("main");
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -283,7 +271,7 @@ test("验收 3：KANBAN_LOG_LEVEL 两态 —— debug 生效（debug 条目落�
     const probe = await waitForEntry(a.userData, pid, (e) => e.message === "debug 探针（应落盘）");
     expect(probe.level).toBe("debug");
     expect(probe.source).toBe("renderer");
-    await app.close();
+    await closeApp(app);
 
     const entries = readRunEntries(a.userData, pid);
     expect(entries[0]?.ctx?.level).toBe("debug"); // 启动横幅记生效级别
@@ -304,7 +292,7 @@ test("验收 3：KANBAN_LOG_LEVEL 两态 —— debug 生效（debug 条目落�
     await sendRendererProbe(win, "info", "info 探针（应落盘）");
     await waitForEntry(b.userData, pid, (e) => e.message === "info 探针（应落盘）");
     await new Promise((r) => setTimeout(r, 500)); // 给 debug 探针（若有泄漏）留落盘窗口
-    await app.close();
+    await closeApp(app);
 
     const entries = readRunEntries(b.userData, pid);
     expect(entries.some((e) => e.message === "debug 探针（应被过滤）")).toBe(false); // 级别过滤生效
@@ -347,7 +335,7 @@ test("验收 7：设置面板展开态截图（日志区两项）+ getLogPath �
     // 不在此触发 openLogDir：Main 侧 shell.showItemInFolder 发起即返回，explorer 晚于本机删 userData 会弹
     // 「位置不可用」系统框并留下无人值守窗口；按钮→openLogDir 接线由 SettingsModal/TopBar 密封测试覆盖，
     // currentFilePath 指向主文件由 logger.test.ts 覆盖，此处只校验真实返回路径。
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -393,7 +381,7 @@ test("验收 1/7：轮转分片 —— 超上限切 .1 续写、getLogPath 仍�
     for (let i = 1; i < positions.length; i += 1) expect(positions[i]).toBeGreaterThan(positions[i - 1]);
     expect(merged[0]?.message).toBe("启动横幅"); // 主文件首条仍是横幅
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

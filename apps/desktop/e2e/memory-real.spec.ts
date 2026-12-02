@@ -11,6 +11,7 @@ import { homedir, tmpdir } from "node:os";
 import { execSync } from "node:child_process";
 import { join, relative, resolve } from "node:path";
 import { artifactPath, shot, writeArtifact } from "./helpers/acceptance-artifacts";
+import { closeApp } from "./helpers/close-app";
 
 const REAL = process.env.KANBAN_REAL_E2E === "1";
 test.skip(!REAL, "真实验收：需 KANBAN_REAL_E2E=1 且本机 Claude/Codex 已装已认证");
@@ -398,7 +399,7 @@ test("阶段 3 真实验收全链：双 CLI 真实会话 → GUI 提取（2 段�
     expect(summaryContent).toContain(REQ_TITLE);
 
     // ---- ⑧ 重启保持（US25）：关闭再重开，总结/候选状态/已接受知识/批次历史全部保持 ----
-    await app.close();
+    await closeApp(app);
     const second = await launchApp(userData, repoDir);
     const win2 = second.win;
     await expect(win2.getByTestId("kanban-entry")).toContainText(PROJECT_NAME, { timeout: 15_000 });
@@ -510,7 +511,7 @@ test("阶段 3 真实验收全链：双 CLI 真实会话 → GUI 提取（2 段�
     // 存储快照拷贝（accepted md + summary.md + proposed 处置后终态）供验收记录引用
     copyStoreSnapshot(userData);
 
-    await second.app.close();
+    await closeApp(second.app);
     console.log("[real-e2e] 阶段 3 真实验收全链完成");
     completed = true;
   } finally {
@@ -635,7 +636,7 @@ test("阶段 3 真实验收·续跑收尾：忽略待审 → 记忆检索/复制
     expect(readFileSync(summaryFiles[0], "utf8")).toContain(REQ_TITLE);
 
     // ---- ③ 重启保持（US25）：关闭再重开，总结/候选状态/已接受知识/批次历史全部保持 ----
-    await app.close();
+    await closeApp(app);
     checkIsolation("重启前后（跨批次① 与两次应用生命周期）");
     const second = await launchApp(userData);
     const win2 = second.win;
@@ -695,7 +696,7 @@ test("阶段 3 真实验收·续跑收尾：忽略待审 → 记忆检索/复制
     });
     copyStoreSnapshot(userData);
 
-    await second.app.close();
+    await closeApp(second.app);
     console.log("[real-e2e] 阶段 3 真实验收·续跑收尾完成（提取总调用 3 ≤ 预算）");
     completed = true;
   } finally {

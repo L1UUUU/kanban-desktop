@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { rmBestEffort } from "./helpers/rm-best-effort";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-overlay-close";
 
@@ -83,7 +84,7 @@ test("可关闭浮层：点击外部与 Esc 两种路径关闭权限菜单和模
     await combo.press("Escape");
     await expect(listbox).toBeHidden();
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

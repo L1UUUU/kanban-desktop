@@ -3,6 +3,7 @@ import { test, expect, _electron, type ElectronApplication, type Page } from "@p
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { closeApp } from "./helpers/close-app";
 
 /** fake 残留清单（与 jsdom 密封测试样本同形；pid 取独立值避免与真实进程混淆；第三条为「疑似」回落行——不精确匹配、默认不勾选） */
 const SEED_PROCESSES = [
@@ -91,7 +92,7 @@ test("预置检测结果：通知条 + 进程表呈现，「无会话记录」�
     await win.getByRole("button", { name: "忽略本次" }).click();
     await expect(banner).toBeHidden();
     await expectWorkspaceFillsViewport(win);
-    await app.close();
+    await closeApp(app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }
@@ -113,7 +114,7 @@ test("确认式清理：补勾无记录行 → 清理选中 → 逐 pid 终止�
     await expect(win.getByTestId("residue-row-28432")).toHaveCount(0);
     await expect(win.getByTestId("residue-row-29004")).toHaveCount(0);
     await expect(win.getByTestId("residue-row-29512")).toHaveCount(0);
-    await app.close();
+    await closeApp(app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }
@@ -126,7 +127,7 @@ test("无残留不打扰：无种子（隔离环境跳过机器级枚举）不�
     // 等应用骨架就位后确认无通知条（无结果不推送任何事件、无 UI）
     await expect(win.getByText("未注册项目")).toBeVisible({ timeout: 15_000 });
     await expect(win.getByTestId("residue-banner")).toHaveCount(0);
-    await app.close();
+    await closeApp(app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }

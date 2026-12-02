@@ -8,6 +8,7 @@ import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { SEED, SEED_PROJECT_NAME, SEED_REQ2_TITLE, SEED_REQ_TITLE, seedMemoryFixture, type MemorySeed } from "./memory-seed";
 import { shot } from "./helpers/acceptance-artifacts";
+import { closeApp } from "./helpers/close-app";
 
 /** 截图归档目录（docs/acceptance/stage3/screenshots，沿 #22 阶段 2 验收目录约定） */
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage3/screenshots");
@@ -137,7 +138,7 @@ test("记忆视图链路（#34/#38）：入口 → 无项目空态 → 项目分
     await summaryRow.getByTestId("memory-summary-copy-path").click();
     await expect(win.getByTestId("memory-copy-notice")).toContainText("已复制路径");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(seed.userData);
     await rmBestEffort(seed.repoRoot);
@@ -270,7 +271,7 @@ test("详情审核闭环（#33）：完成批次+待审候选（冲突提示）+
     await win.getByTestId("memory-summary-row").getByTestId("memory-summary-view").click();
     await expect(win.getByTestId("memory-summary-dialog")).toContainText("重新提取后的新版总结");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(seed.userData);
     await rmBestEffort(seed.repoRoot);

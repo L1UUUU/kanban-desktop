@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-kanban-board";
 
@@ -94,7 +95,7 @@ test("看板入口 → 五列看板 → verified design-feature 卡片实时出�
     await win.getByTestId("kanban-entry").click();
     await expect(win.getByText("空闲").first()).toBeVisible({ timeout: 20_000 });
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -172,7 +173,7 @@ test("关联管理往返（#20）：卡片建会话自动关联 → 解除（会
     await expect(win.getByTestId("detail-panel")).toBeVisible();
     await expect(win.getByTestId("detail-title-input")).toHaveValue("待命名需求");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -190,7 +191,7 @@ test("重启再水化：退出前 Design 列有卡 → 重启后看板与退出�
     const designCol1 = first.win.getByTestId("kanban-col-Design");
     await expect(designCol1.getByText("待命名需求")).toBeVisible({ timeout: 10_000 });
     await expect(designCol1.getByTestId("kanban-col-count")).toHaveText("1");
-    await first.app.close();
+    await closeApp(first.app);
 
     // 重启（同一 userData）：tracker 重放不产生推送，靠 kanban:list 再水化 → 看板一致
     const second = await launchApp(userData);
@@ -200,7 +201,7 @@ test("重启再水化：退出前 Design 列有卡 → 重启后看板与退出�
     await expect(designCol2.getByText("◍ 1 会话")).toBeVisible();
     await expect(designCol2.getByTestId("verified-badge").first()).toBeVisible();
     await expect(designCol2.getByTestId("kanban-col-count")).toHaveText("1");
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -281,7 +282,7 @@ test("全流程串测（#22 验收）：入口→看板→手动建卡→卡片�
     await expect(win.getByTestId("requirement-card")).toHaveCount(0, { timeout: 10_000 });
 
     // ⑧ 重启再水化一致（S2-17）：墓碑不复活；OpenCode 会话本身保留但 REQ 徽标随关联清除
-    await app.close();
+    await closeApp(app);
     const second = await launchApp(userData);
     await second.win.getByTestId("kanban-entry").click();
     await expect(second.win.getByTestId("kanban-board")).toBeVisible();
@@ -289,7 +290,7 @@ test("全流程串测（#22 验收）：入口→看板→手动建卡→卡片�
     const sidebarOpen2 = second.win.locator("aside").locator('[data-testid="session-row"]').nth(1); // 会话2（#95：重启后标题=摘要固定值，按行序）
     await expect(sidebarOpen2).toBeVisible({ timeout: 15_000 }); // 会话本身保留（S2-10：不删会话）
     await expect(sidebarOpen2.getByTestId("req-badge")).toHaveCount(0, { timeout: 10_000 }); // 关联已随卡清除
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -333,14 +334,14 @@ test("卡片行内重命名（#84）：建卡即命名 → 悬浮编辑重命名
     await win.getByTestId("detail-close").click();
 
     // 重启：rename 经 tracker 事件流落库（restore 重放 + kanban:list 再水化）→ 人工标题不回退
-    await app.close();
+    await closeApp(app);
     const second = await launchApp(userData);
     await second.win.getByTestId("kanban-entry").click();
     const noneCol2 = second.win.getByTestId("kanban-col-none");
     await expect(noneCol2.getByText("行内重命名需求v3")).toBeVisible({ timeout: 15_000 });
     await expect(second.win.getByTestId("requirement-card")).toHaveCount(1);
     await expect(second.win.getByText("待命名需求")).toHaveCount(0);
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -407,12 +408,12 @@ test("详情面板全套操作往返：建卡 → 编辑 → 修正移列 → un
     await expect(implCol.getByTestId("requirement-card")).toHaveCount(0, { timeout: 10_000 });
 
     // 重启：手动卡（人工标题）保留、被删卡不复活（墓碑 + kanban:list 再水化）
-    await app.close();
+    await closeApp(app);
     const second = await launchApp(userData);
     await second.win.getByTestId("kanban-entry").click();
     await expect(second.win.getByTestId("kanban-col-none").getByText("调研桌面端打包方案")).toBeVisible({ timeout: 15_000 });
     await expect(second.win.getByTestId("kanban-col-Implement").getByTestId("requirement-card")).toHaveCount(0);
-    await second.app.close();
+    await closeApp(second.app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

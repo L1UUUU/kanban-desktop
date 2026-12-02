@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-s2-shot-repo";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage2/screenshots");
@@ -188,7 +189,7 @@ test("原型一致项截图集（spec #15 H 节 7 条 + S2-18 空板）：入口
     await win.getByTestId("confirm-delete-button").click();
     await expect(win.getByTestId("requirement-card")).toHaveCount(0, { timeout: 10_000 });
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

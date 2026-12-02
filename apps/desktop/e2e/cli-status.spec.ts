@@ -3,6 +3,7 @@ import { test, expect, _electron, type ElectronApplication, type Page } from "@p
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "e2e-cli-status";
 
@@ -102,7 +103,7 @@ test("两处「＋」菜单未装项灰置 + 「未安装」标注 + 点击无�
     await expect(win.getByTestId("new-session-item-codex")).toBeEnabled();
     await expect(win.getByTestId("new-session-item-pty")).toBeEnabled();
 
-    await app.close();
+    await closeApp(app);
   } finally {
     for (const root of roots) await rmBestEffort(root);
   }
@@ -129,7 +130,7 @@ test("探测翻转（模拟装完 claude）：重开侧栏菜单恢复可选并�
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await expect(win.getByTestId("draft-hint")).toContainText("新会话 · Claude");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     for (const root of roots) await rmBestEffort(root);
   }

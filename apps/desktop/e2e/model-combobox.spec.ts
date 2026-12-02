@@ -8,6 +8,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
+import { closeApp } from "./helpers/close-app";
 
 const PROJECT_NAME = "kb-model-combo";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/model-combobox");
@@ -116,7 +117,7 @@ test("就绪：默认自动选中（角标+id 副行）→ 过滤命中/零命�
     // 已建会话 composer 不自动改选：chip 保持切换后的模型
     await expect(win.getByRole("combobox")).toHaveValue("Fake 轻量模型");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -148,7 +149,7 @@ test("默认选中真实下发（所见即所发）：创建失败卡原文携�
     await expect(win.locator("aside").getByText("首条消息（建立会话）")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
     await expect(win.getByRole("combobox")).toHaveValue("Fake 轻量模型");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -177,7 +178,7 @@ test("加载中：列表未就绪阻塞首条发送（输入可编辑、发送�
     await send(win, "首条消息（建立会话）");
     await expect(win.locator("aside").getByText("首条消息（建立会话）")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
@@ -210,7 +211,7 @@ test("拉取失败：原因行展示 + 手输列表外 id 兜底发送（列表�
     // 已建会话 chip 沿用手输 id（列表外原始展示）
     await expect(win.getByRole("combobox")).toHaveValue("my-custom-model");
 
-    await app.close();
+    await closeApp(app);
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
