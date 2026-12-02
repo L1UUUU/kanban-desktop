@@ -51,6 +51,15 @@ function killTree(pid: number): void {
   }
 }
 
+/** 取 Playwright 包装层进程（Windows 上是 cmd.exe 垫片）的 pid：连接已断、取不到或抛错时返回 null */
+function safeWrapperPid(app: ElectronApplication): number | null {
+  try {
+    return app.process()?.pid ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** 关闭应用：app.close() 在 timeoutMs 内完成即干净关闭；否则强杀 Electron 主进程并等 close 随之 settle。
  *  顺序上必须先问主进程 pid 再 close：Playwright 在 Windows 上经 cmd.exe 垫片启动，app.process().pid 是垫片而非 Electron，
  *  只杀垫片会把挂起的主进程留成看不见的残留；而关闭后连接已断，再问任何东西都会抛错。 */
@@ -60,8 +69,9 @@ export async function closeApp(app: ElectronApplication, options: CloseAppOption
   const probe = timer(PID_PROBE_MS);
   const mainPid = await Promise.race([app.evaluate(() => process.pid), probe.promise.then(() => null)]).catch(() => null);
   probe.cancel();
-  // 包装层 pid（app.close() 之后 app.process() 可能取不到）作兜底：/T 同样覆盖整棵树
-  const wrapperPid = app.process()?.pid ?? null;
+  // 包装层 pid（app.close() 之后 app.process() 可能取不到）作兜底：/T 同样覆盖整棵树。
+  // 应用已自行退出时连接已断，取句柄本身会抛「reading '_object'」——那时也没有可杀的对象，按无句柄处理
+  const wrapperPid = safeWrapperPid(app);
   const target = mainPid ?? wrapperPid;
 
   const closing = app.close().then(

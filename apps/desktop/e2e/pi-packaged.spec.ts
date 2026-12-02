@@ -11,6 +11,7 @@ import { startTestGateway, DEFAULT_MODEL_ID, REPLIES, textStream, usableModelEnt
 import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { descendantsOf, processesWithMarker, queryNamedJob, snapshotProcesses, waitForCondition } from "./helpers/job-object";
 import { PACKAGED_EXE, PACKAGED_SKIP_REASON, launchPackagedApp, packagedAppInfo, waitForUserLog } from "./helpers/packaged-app";
+import { closeApp } from "./helpers/close-app";
 
 test.skip(!PACKAGED_EXE, PACKAGED_SKIP_REASON);
 test.setTimeout(240_000);
@@ -174,7 +175,7 @@ test("打包产物的 utilityProcess Worker 内加载 Pi SDK 并经日志上报�
     evidence("pi-sdk-load.json", info, gw, { log: entry });
     console.log(`[pi-packaged] ${info.app} ${info.version} electron=${info.electron} node=${info.node} :: ${entry.message}`);
   } finally {
-    await app.close();
+    await closeApp(app);
     await gw.close();
     await rmBestEffort(userData);
   }
@@ -200,7 +201,7 @@ test("隔离入口发送消息：时间线显示测试网关返回的完整流�
     expect(chatRequests[0].headers.authorization).toBe("Bearer magpie-kanban-desktop");
     evidence("pi-streamed-reply.json", t.appInfo, gw, { reply: REPLIES.streamedReply.join(""), chatRequests: chatRequests.length, events: events.map((e) => e.type) });
   } finally {
-    await app.close();
+    await closeApp(app);
     await t.cleanup();
   }
 });
@@ -243,7 +244,7 @@ test("工具调用：批准前文件不存在 → 允许一次后存在；再来
       chatRequests: t.gw.requests().filter((r) => r.path === "/v1/chat/completions").length,
     });
   } finally {
-    await app.close();
+    await closeApp(app);
     await t.cleanup();
     for (const f of [fileA, fileB]) rmSync(f, { force: true });
   }
@@ -289,7 +290,8 @@ test("取消长跑命令有明确终态；退出应用后命令及其子进程�
     // —— 退出应用：命令在跑时正常关闭应用 → 应用退出后命令及其子进程全部收尾，我方命名 Job 随之销毁
     await send(win, "再跑一个长命令");
     await approveAndWaitRunning();
-    await app.close();
+    // 本用例断言的就是「正常退出路径下命令及其子进程收尾」：不允许被强杀兜底掩盖
+    await closeApp(app, { requireCleanExit: true });
     closed = true;
     await waitForCondition(() => processesWithMarker(marker).length === 0, 30_000, "应用退出后长命令及其子进程已收尾");
     await waitForCondition(() => queryNamedJob(jobName) === null, 30_000, "我方命名 Job 随应用退出销毁");
@@ -298,7 +300,7 @@ test("取消长跑命令有明确终态；退出应用后命令及其子进程�
       appExit: { markerProcessesAfter: 0, namedJobAfter: "destroyed" },
     });
   } finally {
-    if (!closed) await app.close();
+    if (!closed) await closeApp(app);
     await t.cleanup();
   }
 });
@@ -334,7 +336,7 @@ test("Worker 被硬杀后，它启动的长跑命令及子进程已收尾（Main
     evidence("pi-worker-kill-cleanup.json", t.appInfo, t.gw, { mainPid, workerPid: worker.pid, markerProcessesAfterWorkerKill: 0, namedJobBeforeHostExit: "present", namedJobAfterHostExit: "destroyed" });
   } finally {
     if (!hostExited) await app.evaluate(({ app }) => app.exit(0)).catch(() => undefined);
-    await Promise.race([app.close(), new Promise((r) => setTimeout(r, 15_000))]);
+    await closeApp(app);
     await t.cleanup();
   }
 });

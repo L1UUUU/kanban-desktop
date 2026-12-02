@@ -17,7 +17,14 @@ interface FakeApp {
 }
 
 /** 造一个只实现 closeApp 所用成员的 ElectronApplication；close 挂起时由 onKill 在「被强杀」的瞬间收口（模拟进程被杀后 Playwright 的 close 随之 settle） */
-function fakeApp(init: { mainPid?: number | Error; wrapperPid?: number; hang?: boolean; onKill?: () => void; closeError?: Error }): FakeApp {
+function fakeApp(init: {
+  mainPid?: number | Error;
+  wrapperPid?: number;
+  hang?: boolean;
+  onKill?: () => void;
+  closeError?: Error;
+  processThrows?: Error;
+}): FakeApp {
   let settle: () => void = () => {};
   const close = vi.fn(
     init.closeError
@@ -37,7 +44,10 @@ function fakeApp(init: { mainPid?: number | Error; wrapperPid?: number; hang?: b
   });
   const app = {
     evaluate: vi.fn(() => (init.mainPid instanceof Error ? Promise.reject(init.mainPid) : Promise.resolve(init.mainPid ?? 0))),
-    process: vi.fn(() => ({ pid: init.wrapperPid ?? 999 })),
+    process: vi.fn(() => {
+      if (init.processThrows) throw init.processThrows;
+      return { pid: init.wrapperPid ?? 999 };
+    }),
     close,
   } as unknown as ElectronApplication;
   return { app, close };
@@ -77,6 +87,15 @@ describe("closeApp：关闭应用的超时兜底", () => {
   it("app.close() 自身抛错：错误照旧透出，不强杀", async () => {
     const { app } = fakeApp({ mainPid: 4321, closeError: new Error("close boom") });
     await expect(closeApp(app)).rejects.toThrow("close boom");
+    expect(spawnSync).not.toHaveBeenCalled();
+  });
+
+  it("应用已自行退出（Playwright 连接已断）：问 pid 与取句柄都抛错也不外泄，按已关闭收口", async () => {
+    // 对应 pi-packaged 的收尾形态：finally 之前已让 Main 自己 app.exit，或同一应用第二次走 closeApp
+    const gone = new TypeError("Cannot read properties of undefined (reading '_object')");
+    const { app, close } = fakeApp({ mainPid: gone, processThrows: gone });
+    await expect(closeApp(app)).resolves.toEqual({ forced: false, ms: expect.any(Number), mainPid: null });
+    expect(close).toHaveBeenCalledTimes(1);
     expect(spawnSync).not.toHaveBeenCalled();
   });
 
