@@ -291,6 +291,7 @@ const KIND_LOG_MAP: Record<LogKind, { level: LogLevel; scope: string }> = {
   shutdown: { level: "info", scope: "lifecycle" },
   restore: { level: "info", scope: "lifecycle" },
   "pi-runtime": { level: "info", scope: "pi" },
+  "pi-error": { level: "error", scope: "pi" },
   "job-guard": { level: "warn", scope: "cli-host" },
   "command-failed": { level: "error", scope: "cli-host" },
   "worker-exit": { level: "error", scope: "cli-host" },

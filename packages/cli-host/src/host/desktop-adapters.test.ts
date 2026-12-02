@@ -4,6 +4,7 @@ import { ClaudeAdapter } from "../claude-adapter";
 import { CodexAdapter } from "../codex-adapter";
 import { FakeAdapter } from "../fake-adapter";
 import { OpenCodeAdapter } from "../opencode-adapter";
+import { PiAdapter } from "../pi/pi-adapter";
 import { CLI_REGISTRY } from "../exe-registry";
 import { createDesktopAdapterFactory } from "./desktop-adapters";
 
@@ -32,5 +33,24 @@ describe("createDesktopAdapterFactory 注册表完备性（arch D5）", () => {
     expect(factory("codex")).toBeInstanceOf(FakeAdapter);
     expect(factory("claude")).toBeInstanceOf(ClaudeAdapter); // 开关逐 CLI 独立
     expect(factory("opencode")).toBeInstanceOf(OpenCodeAdapter);
+  });
+});
+
+describe("pi（#99 隔离入口）在工厂里的可达性", () => {
+  it("cli=pi 构造 PiAdapter（数据目录 = 应用数据目录；构造惰性，不加载 SDK）；无数据目录即拒绝", () => {
+    const factory = createDesktopAdapterFactory({ cacheDir: "C:\\fake-user-data" });
+    const adapter = factory("pi");
+    expect(adapter).toBeInstanceOf(PiAdapter);
+    expect(adapter.capabilities.approval).toBe(true);
+    expect(adapter.capabilities.summarizeTitle).toBe(false);
+    expect(() => createDesktopAdapterFactory()("pi")).toThrow(expect.objectContaining({ code: "E_INTERNAL" }));
+  });
+
+  it("未知 cli（含 pi 之外的任意名字）仍落 Fake 兜底，Fake 回切开关不影响 pi", () => {
+    process.env[CLI_REGISTRY.codex.disableEnv] = "1";
+    touched.push(CLI_REGISTRY.codex.disableEnv);
+    const factory = createDesktopAdapterFactory({ cacheDir: "C:\\fake-user-data" });
+    expect(factory("pi")).toBeInstanceOf(PiAdapter);
+    expect(factory("unknown-cli")).toBeInstanceOf(FakeAdapter);
   });
 });

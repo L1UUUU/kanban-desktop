@@ -30,6 +30,8 @@ export const LOG_KINDS = [
   "init-error",
   "command-failed",
   "worker-exit",
+  // error / Pi 运行时（#99）：扩展事件处理失败等运行时错误
+  "pi-error",
   // info / lifecycle
   "shutdown",
   "restore",

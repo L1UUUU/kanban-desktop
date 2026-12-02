@@ -9,6 +9,7 @@ import { OpenCodeAdapter } from "../opencode-adapter";
 import { createDefaultModelResolver } from "../codex/model-probe";
 import { CLI_REGISTRY } from "../exe-registry";
 import { PiAdapter } from "../pi/pi-adapter";
+import { gatewayFromEnv } from "../pi/gateway-config";
 
 export interface DesktopAdapterFactoryOptions {
   /** config cliExe.codex 手动覆盖（缺省探测链） */
@@ -78,7 +79,8 @@ export function createDesktopAdapterFactory(options: DesktopAdapterFactoryOption
     if (cli === "pi") {
       // #99：Pi 运行时的会话历史与专属目录都挂在应用数据目录下（ID03 不碰 ~/.pi）；无数据目录即明确拒绝
       if (!options.cacheDir) throw new AdapterError("E_INTERNAL", "Pi 运行时缺少应用数据目录，无法启动");
-      return new PiAdapter({ dataDir: options.cacheDir, log: options.log });
+      // 模型网关来自 env（#99：测试专用 KANBAN_TEST_GATEWAY_URL；#101 换成 Magpie 发现流程，同一配置对象）
+      return new PiAdapter({ dataDir: options.cacheDir, gateway: gatewayFromEnv(process.env), log: options.log });
     }
     return makeFake();
   };

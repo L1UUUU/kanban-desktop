@@ -4,7 +4,8 @@
   "private": true,
   "description": "C1 Adapter 统一契约 + 三 CLI 实现 + FakeAdapter + CliHost（本工单仅建包占位，自 #6/#7/#9/#10 填充）",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "scripts": {
     "test": "vitest run",

@@ -1,7 +1,7 @@
 // 用途：Pi 专属目录与会话标识、Pi 专属环境兜底的密封测试（#99；D-04 / P5 / P4 修正 1）—— 全部是纯函数行为
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { resolvePiPaths, toPiSessionId } from "./paths";
+import { resolvePiPaths, toPiSessionId } from "./session-store";
 import { PI_ENV_AGENT_DIR, PI_ENV_OFFLINE, applyPiProcessEnv } from "./process-env";
 
 /** SDK assertValidSessionId 的规则（session-manager.js：字母数字开头结尾，中间允许 . _ -） */

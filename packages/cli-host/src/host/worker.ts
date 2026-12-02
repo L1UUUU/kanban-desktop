@@ -4,7 +4,7 @@ import { CliHost } from "./cli-host";
 import { createPortHandler, type ParentPortLike } from "./port-handler";
 import { createDesktopAdapterFactory } from "./desktop-adapters";
 import { applyPiProcessEnv } from "../pi/process-env";
-import { resolvePiPaths } from "../pi/paths";
+import { resolvePiPaths } from "../pi/session-store";
 
 const port = (process as unknown as { parentPort?: ParentPortLike }).parentPort;
 if (!port) {

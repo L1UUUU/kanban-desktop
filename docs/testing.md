@@ -65,6 +65,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | `KANBAN_SESSION_PROBE` | `packages/cli-host/tests/e2e/session-clue-probe.e2e.test.ts`（会话线索探针，issue #48） | `!== "1"` 时整套 skip；叠加在 `KANBAN_E2E` 之上的第二道细粒度开关（真实驱动三 CLI 采集工具事件样本，一次性取证性质，避免随 B 类例行重跑花 token；结论见 `docs/acceptance/stage4/session-clue-probe.md`） | 附属（细粒度） |
 | `KANBAN_REAL_E2E` | `apps/desktop/e2e/kanban-real.spec.ts`、`apps/desktop/e2e/memory-real.spec.ts` | `=== "1"` 才跑真实最小集（需本机 CLI 已装已认证） | C 类门禁 |
 | `KANBAN_PACKAGED_EXE` | `apps/desktop/e2e/pi-packaged.spec.ts`（#99 Pi 运行时打包冒烟，共享 helper `e2e/helpers/packaged-app.ts`） | 指向 electron-builder `pack:dir` 产物 exe（约定 `apps/desktop/dist/win-unpacked/Kanban Desktop.exe`）才运行：Playwright 以它为 `executablePath` 拉起**打包应用**（`isPackaged: true`），未设则整文件 skip；开发态 `out/` 能加载不算打包证据（TD01）。先 `pnpm --filter @kanban/desktop pack:dir` 再设变量跑 | C 类门禁（打包产物） |
+| `KANBAN_TEST_GATEWAY_URL` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts`（`gatewayFromEnv`，#99 起）；`apps/desktop/e2e/pi-packaged.spec.ts` 经 launch env 注入 | 指向**可控本机测试网关**的根地址（`http://127.0.0.1:<随机端口>`，由 `@kanban/cli-host/testing` 的 `startTestGateway` 在测试进程内启动，见「可控本机测试网关」）：设了即作为 Pi 运行时的唯一模型网关（provider 名 `magpie`、应用 key `magpie-kanban-desktop`），未设时 Pi 会话与模型目录一律被拒（`E_INTERNAL`），不回退。生产装配不设；真实 Magpie 的发现流程归 #101 | launch env（非 skip 门禁） |
 | `KANBAN_DISABLE_CLAUDE` | 8 个演示型 Playwright spec（fake-chat、kanban、lifecycle、pty、projects、memory、acceptance-screenshots、kanban-acceptance-screenshots） | `"1"` 时禁用真实 claude，回落 Fake 演示模式 | launch env（非 skip 门禁） |
 | `KANBAN_DISABLE_OPENCODE` | 同上 | `"1"` 时禁用真实 opencode，回落 Fake 演示模式 | launch env（非 skip 门禁） |
 | `KANBAN_FAKE_RESUME_DELAY_MS` | `apps/desktop/e2e/resume-banner.spec.ts`、`apps/desktop/e2e/stage4-acceptance-screenshots.spec.ts` | Fake resume 延迟毫秒数（整机 Playwright 观察「恢复中」态）；经 `packages/cli-host/src/host/desktop-adapters.ts` 消费，env 逐级继承到 utilityProcess worker | launch env（非 skip 门禁） |
@@ -87,6 +88,15 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 命令中的环境变量写法以 bash 形式为准（`KANBAN_E2E=1 pnpm ...`）；PowerShell 等价写法：`$env:KANBAN_E2E="1"; pnpm ...`。
 
 **真实测试模型成本约束**：任何会真实调用 codex 模型的测试（B 类 codex 相关、C 类 `kanban-real` / `memory-real` 真实集）**必须**设 `KANBAN_CODEX_MODEL=gpt-6-luna,gpt-5.6-luna`（优先 gpt-6-luna，回退 gpt-5.6-luna）。不设时解析链沿用「磁盘缓存 → 最近 rollout」，会跟着日常交互最后用的模型走（如 sol/terra），造成成本浪费。该变量经 Playwright → Electron → utilityProcess worker 逐级继承 env 生效；会话内显式选定的模型仍最优先；白名单全败直接报错而非回退，宁可测试失败也不烧昂贵模型。
+
+## 可控本机测试网关（Pi 相关验证共用，#99 起）
+
+真实模型 / 真实 Magpie 有费用，Pi 运行时（`packages/cli-host/src/pi/`）的 A / B / C 类验证一律走**进程内可控网关**，不碰真实模型：
+
+- 位置与导入：`@kanban/cli-host/testing`（源码 `packages/cli-host/src/testing/`，子路径独立于包主入口——主入口含 `import.meta`，Playwright 的 CJS 转译不兼容）。A / B 类在 vitest 里直接 `import`；Playwright spec 在**测试进程里** `import` 并 `startTestGateway()`，再把 `baseUrl` 经 launch env `KANBAN_TEST_GATEWAY_URL` 交给应用，不需要单独的进程或脚本。
+- 协议：Magpie 本机网关里 Pi 默认使用的那一组，URL 布局与真实网关一致（`GET /api/hello`、`GET /v1/models[/{id}]`、`POST /v1/chat/completions` 流式 SSE 含 tool_calls 与非流式 JSON）；端口随机、只听 `127.0.0.1`。从它切到真实 Magpie 只差 base URL 与 key。
+- 场景：目录由调用方给定（可用模型 / 空目录 / 资料不足 / 路由组条目），对话由 `ChatScript` 按请求决定——预设 `textStream`、`toolCallThenText`、`httpError`、`streamBreak`、`hangUntilReleased`、`scriptSequence`；流里必带 `finish_reason`（Pi 否则报错）。
+- 断言原料：`gw.requests()` 记录每个入站请求（方法、路径、头部、请求体、`model`），辅助端点 `GET /__requests`、`POST /__reset`、`POST /__release`（释放挂起流）。典型断言：「只请求了网关」「`model` 等于所选完整 ID」「一次 prompt 恰一次对话请求」。
 
 ## 命令矩阵（根 / 包 / desktop 三级）
 
