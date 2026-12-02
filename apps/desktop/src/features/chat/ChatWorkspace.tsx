@@ -227,6 +227,8 @@ export function ChatWorkspace({
             onModelChange: controller.setModel,
             onResolveApproval: controller.resolveApproval,
             onResume: (sessionId) => void controller.resumeSession(sessionId),
+            // #100：断开 Pi 会话的历史读不回后的重试（只读读回，不恢复）
+            onRetryHistory: controller.reloadHistory,
             onDismissSkillConflict: controller.dismissSkillConflict,
             onDismissError: controller.clearError,
             // 认证失效卡「打开 PTY 终端」：在会话 cwd 打开终端草稿（登录指引命令在终端内运行；#60 首输入才创建）

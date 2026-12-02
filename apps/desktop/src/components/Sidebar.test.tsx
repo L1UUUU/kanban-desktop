@@ -30,6 +30,7 @@ function makeSession(partial: Partial<StructuredSessionView> = {}): StructuredSe
     skillConflicts: [],
     skillConflictDismissed: false,
     resumeState: { phase: "idle" },
+    historyState: null,
     ...partial,
   };
 }

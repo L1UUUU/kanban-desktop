@@ -24,6 +24,7 @@ function view(over: Partial<StructuredSessionView> & { sessionId: string }): Str
     skillConflicts: [],
     skillConflictDismissed: false,
     resumeState: { phase: "idle" },
+    historyState: null,
     ...over,
   };
 }
