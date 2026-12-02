@@ -23,6 +23,7 @@ const TRACKER_CLI_LABELS: Record<string, string> = {
   codex: "Codex",
   opencode: "OpenCode",
   pty: "PTY",
+  pi: "Pi",
 };
 
 /** tracker CLI 名 → 显示名（未知名原样返回；卡片依据行与详情面板共用） */

@@ -16,14 +16,17 @@ vi.mock("electron", () => ({
   },
 }));
 
-import type { AdapterEvent, ChatEvent, SessionEventWire } from "@kanban/ipc-schema";
+import type { AdapterEvent, ChatEvent, IpcRequest, IpcResult, SessionEventWire } from "@kanban/ipc-schema";
 import { TrackerEngine } from "@kanban/tracker";
 import { CliHost, createDesktopAdapterFactory, createPortHandler, findPiSessionFile, resolvePiPaths, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
 import { DEFAULT_MODEL_ID, hangUntilReleased, scriptSequence, startTestGateway, textStream, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
 import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
 import { createAdapterEventHandler } from "./adapter-events";
 import { openDatabase, type SqliteDb } from "./db";
+import { handleIpc, type IpcDeps } from "./ipc";
+import { ProjectStore } from "./project-store";
 import { SessionStore } from "./session-store";
+import type { PtyHost } from "./pty-host";
 import { createHostedSessionProcesses, createSessionLifecycle, type SessionLifecycle } from "./session-lifecycle";
 import { createWorkerLossHandler } from "./worker-loss";
 
@@ -100,10 +103,13 @@ class PiWorker {
   }
 }
 
-const PTY_STUB = {
+/** PTY 宿主替身（本套不触终端，只补齐 IpcDeps 形状） */
+const PTY_STUB: PtyHost = {
   spawn: () => ({ ok: true as const, label: "pwsh", shell: "pwsh.exe", cwd: "C:\\" }),
   write: () => ({ ok: true as const }),
+  resize: () => undefined,
   kill: () => undefined,
+  isRunning: () => false,
   killAll: () => undefined,
 };
 
@@ -151,6 +157,19 @@ async function makeRig(chat: ChatScript, options: { gatewayUrl?: string } = {}) 
   });
   client.subscribe(pump);
   lifecycle = createSessionLifecycle({ sessions, procs: createHostedSessionProcesses(client, PTY_STUB, dataDir) });
+  // 真实 IPC 路由（需求关联由 session:create handler 在创建成功后原子落 link，不经 lifecycle）
+  const projects = new ProjectStore(db);
+  const deps: IpcDeps = {
+    adapter: client,
+    pty: PTY_STUB,
+    projects,
+    sessions,
+    lifecycle,
+    engine,
+    pickDirectory: async () => null,
+    getCurrentProjectId: () => "p-1",
+    setCurrentProjectId: () => undefined,
+  };
 
   const sessionsDir = resolvePiPaths(dataDir).sessionsDir;
   return {
@@ -162,6 +181,7 @@ async function makeRig(chat: ChatScript, options: { gatewayUrl?: string } = {}) 
     forwarded,
     notifications,
     cwd,
+    ipc: (req: IpcRequest): Promise<IpcResult> => handleIpc(deps, req),
     chatRequests: () => gw.requests().filter((r) => r.path === "/v1/chat/completions").length,
     /** 会话目录里已落盘的文件（Pi 在首条用户消息落盘时才创建文件） */
     sessionFiles: () => {
@@ -273,4 +293,38 @@ describe("Pi 会话三种时序（#100 / ID01、ID02；真实生命周期 + SQLi
     // 另一条会话保持断开（各自独立的恢复入口），没有被顺带恢复
     expect(rig.sessions.get(b.sessionId)?.status).toBe("disconnected");
   }, 120_000);
+});
+
+describe("需求卡入口创建 Pi 会话（AC1：真实回读会话列表与需求关联）", () => {
+  it("经现有 session:create（携带 requirementId）创建：会话行（应用会话 id / 项目 / Pi 会话身份）与需求关联一一对应；首条回执丢失但已落盘时同样成立", async () => {
+    const rig = await makeRig(hangUntilReleased(["开始"]));
+    // 需求经看板通道真实落库
+    const created = await rig.ipc({ channel: "kanban:create", projectId: "p-1", title: "调研 Pi 会话恢复" });
+    expect(created.ok).toBe(true);
+    if (!created.ok || !created.requirementId) return;
+    const requirementId = created.requirementId;
+
+    // 需求卡入口 = 现有草稿提交接口（session:create + requirementId + firstMessage）
+    const creating = rig.ipc({ channel: "session:create", cli: "pi", cwd: rig.cwd, projectId: "p-1", requirementId, model: DEFAULT_MODEL_ID, permMode: "ask", firstMessage: "首条" });
+    await waitFor(() => rig.sessionFiles().length === 1, "首条消息落盘");
+    rig.workers[0].kill(); // 首条回执丢失（已落盘）
+
+    const r = await creating;
+    expect(r).toMatchObject({ ok: true, sessionId: expect.any(String), cli: "pi", linked: true });
+    if (!r.ok) return;
+    // 回读会话列表：应用会话 id / 项目 / Pi 会话身份一一对应；断开态 = 恢复入口
+    const rows = rig.sessions.list("p-1");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: r.sessionId, projectId: "p-1", cli: "pi", status: "disconnected" });
+    expect(rows[0].nativeSessionId).toBeTruthy();
+    expect(rig.historyFileOf(rows[0].nativeSessionId!)).not.toBeNull(); // 登记的 Pi 会话身份对应专用历史文件
+    // 回读需求关联：这条会话只关联这个需求，看板反查映射也只含它
+    const board = await rig.ipc({ channel: "kanban:list", projectId: "p-1" });
+    expect(board.ok).toBe(true);
+    if (board.ok) {
+      expect(board.requirements?.map((x) => x.id)).toEqual([requirementId]);
+      expect(board.sessionToReq).toEqual({ [String(r.sessionId)]: requirementId });
+    }
+    expect(rig.chatRequests()).toBeLessThanOrEqual(1); // 不重跑
+  }, 90_000);
 });

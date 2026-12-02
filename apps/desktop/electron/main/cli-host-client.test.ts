@@ -437,3 +437,37 @@ describe("失联后的退出序列（#100：Worker 被硬杀后应用常规退�
     expect(procs[0].posted).toHaveLength(postedBefore); // 没有任何命令发向已死 Worker
   });
 });
+
+describe("重建等待 Job 残留终止（#100：新 Worker 不得被同名的 Job 终止误杀）", () => {
+  it("意外退出后 Job 终止器尚未完成时到达的命令：先等终止器完成再 fork 新 Worker（终止器完成前不重建）", async () => {
+    const procs: FakeProc[] = [];
+    let releaseTerminate!: () => void;
+    const jobTerminator = vi.fn(
+      (_jobName: string) =>
+        new Promise<boolean>((resolve) => {
+          releaseTerminate = () => resolve(true);
+        }),
+    );
+    const client = new CliHostClient({
+      workerPath: "unused-with-fake-fork",
+      dataDir: "unused",
+      jobName: "kanban-clihost-test",
+      jobTerminator,
+      fork: () => {
+        const proc = new FakeProc();
+        procs.push(proc);
+        return proc;
+      },
+    });
+    procs[0].emitExit(1); // Worker 意外退出 → Job 残留终止器（在途）+ 在途命令被拒
+    const p = client.readHistory("s1");
+    await vi.waitFor(() => expect(jobTerminator).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(procs).toHaveLength(1); // 终止器未完成：不 fork（否则新 Worker 会进入同名 Job 被一并终止）
+    releaseTerminate();
+    await vi.waitFor(() => expect(procs).toHaveLength(2));
+    await vi.waitFor(() => expect(procs[1].posted).toHaveLength(1));
+    procs[1].emitWorkerMessage({ id: (procs[1].posted[0] as { id: number }).id, ok: true, result: [] });
+    await expect(p).resolves.toEqual([]);
+  });
+});

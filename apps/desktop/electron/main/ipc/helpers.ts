@@ -1,6 +1,6 @@
 // 用途：kanban:ipc 子通道 handler 跨 feature 共享辅助 —— CLI 口径映射 / GUI 事件工厂 / 事件流落库与推送 / 创建后原子关联 / 会话行目录身份投影（#72 C1 Step2 自 ipc.ts 原样迁入；会话编排主体在 session-lifecycle，#70 C2；arch C12 起目录身份 wire 形状单点、arch D1 起 link 拒绝文案单点在此）
 import { type Cli, type LinkRejectionReason, type NormalizedEvent, type TrackerChange } from "@kanban/tracker";
-import type { SessionRow } from "@kanban/ipc-schema";
+import type { CliKind, SessionRow } from "@kanban/ipc-schema";
 import type { IpcDeps } from "../ipc";
 import { detectDirIdentity } from "../git-identity";
 
@@ -11,16 +11,24 @@ export function dirIdentityFields(cwd: string | null): Pick<SessionRow, "dirIden
   return { dirIdentity: identity.kind, worktreeName: identity.kind === "worktree" ? identity.name : null };
 }
 
-/** 应用侧 cli 名（sessions 表：fake/codex/claude/opencode/pty）→ tracker CLIS（claude-code/codex/opencode/pty）；
+/** 应用侧 cli 名（sessions 表：fake/codex/claude/opencode/pi/pty）→ tracker CLIS（claude-code/codex/opencode/pi/pty）；
  *  fake 演示链路的观察信号由 FakeAdapter 以 claude-code 口径上报，故同映射到 claude-code；
- *  #31 起 memory 装配复用本映射把关联会话 cli 归一为 tracker 口径（arch C10 起消费方 = linked-sessions.ts） */
-export const TRACKER_CLI_BY_APP: Record<string, Cli> = {
+ *  pi（#99 起的内嵌运行时）同映射到 pi（#100：需求卡入口创建 Pi 会话的关联事件需要合法的 tracker cli）；
+ *  #31 起 memory 装配复用本映射把关联会话 cli 归一为 tracker 口径（arch C10 起消费方 = linked-sessions.ts）。
+ *  键 = CliKind 全集 + pty：CliKind 扩员漏配即编译错（此前按 string 键入，pi 漏配只会在运行时以「cli=null」暴露） */
+export const TRACKER_CLI_BY_APP: Record<CliKind | "pty", Cli> = {
   fake: "claude-code",
   codex: "codex",
   claude: "claude-code",
   opencode: "opencode",
+  pi: "pi",
   pty: "pty",
 };
+
+/** sessions 表的自由字符串 cli → tracker 口径（按 DB 行读取时用；未知值回落 claude-code——演示链路的观察信号以该口径上报，既有行为） */
+export function trackerCliOf(appCli: string): Cli {
+  return (TRACKER_CLI_BY_APP as Record<string, Cli | undefined>)[appCli] ?? "claude-code";
+}
 
 /** 统一时间戳（事件 occurredAt/receivedAt/eventId 后缀共用同一时刻） */
 function nowIso(): string {

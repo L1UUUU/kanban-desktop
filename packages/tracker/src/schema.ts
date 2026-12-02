@@ -1,5 +1,6 @@
 // 用途：C2 归一化事件 schema（演进自 poc/poc-4-cross-cli/lib/schema.mjs；#16 起 spec #15 A 节演进：create/rename/delete kind + pty CLI + projectId/title 字段 + manual "none"）—— 事件字段/证据等级效果/有效事件表 + validateEvent 入口硬校验，供 tracker/engine/adapters 共用
-export const CLIS = ["claude-code", "codex", "opencode", "pty"] as const;
+// CLI 来源词表只增不删：engine.restore() 会对旧事件重跑 validateEvent，删旧值会让旧库启动即崩。pi = Kanban 内嵌的 Pi 运行时（#100 起需求卡入口创建的 Pi 会话以 pi 口径落关联事件）
+export const CLIS = ["claude-code", "codex", "opencode", "pty", "pi"] as const;
 export type Cli = (typeof CLIS)[number];
 
 // 证据等级（C2 冻结）：verified=Claude hook 独立验证；self_reported=GUI 可观察提交但无 per-turn hook；simulated=合成信号

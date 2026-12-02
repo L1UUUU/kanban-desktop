@@ -161,6 +161,8 @@ export class CliHostClient implements CliAdapter {
   private live = false;
   /** 进行中的重建（多个并发命令共用同一次） */
   private starting: Promise<void> | null = null;
+  /** 进行中的 Job 残留终止（Worker 意外退出后触发）；重建 Worker 前等它完成，新 Worker 才不会被同名 Job 的终止误杀 */
+  private terminating: Promise<void> | null = null;
   private readonly pending = new Map<number | string, { resolve: (v: unknown) => void; reject: (e: Error) => void; summary: string }>();
   private readonly handlers = new Set<(event: AdapterEvent) => void>();
   private readonly log: (kind: LogKind, detail: string) => void;
@@ -312,11 +314,19 @@ export class CliHostClient implements CliAdapter {
     this.proc.postMessage({ id, cmd });
   }
 
-  /** 按需重建 Worker（#100）：并发命令共用同一次；新代次启动后先等 Main 的 onWorkerStart（会话重新收养），完成前不投递触发重建的命令 */
+  /**
+   * 按需重建 Worker（#100）：并发命令共用同一次。fork 之前先等上一代 Worker 的 Job 残留终止完成——新旧 Worker 进同一个命名 Job，
+   * 终止器（异步的 PowerShell）迟到时会把刚起来的新 Worker 一并杀掉；新代次启动后先等 Main 的 onWorkerStart（会话重新收养），
+   * 完成前不投递触发重建的命令。
+   */
   private ensureWorker(): Promise<void> {
     if (!this.starting) {
       this.starting = Promise.resolve()
         .then(async () => {
+          if (this.terminating) {
+            await this.terminating;
+            this.terminating = null;
+          }
           this.startWorker();
           await this.options.onWorkerStart?.(this.generation);
         })
@@ -402,7 +412,7 @@ export class CliHostClient implements CliAdapter {
     // 这里主动终止该 Job 的残留成员，不让命令进程活到应用退出（预期停机走 dispose 的受控终止，不在此列）
     if (!this.expectingShutdown && this.jobName) {
       const jobName = this.jobName;
-      void this.jobTerminator(jobName).then(
+      this.terminating = this.jobTerminator(jobName).then(
         (terminated) => this.log("job-guard", `Worker 已退出，${terminated ? "已终止其 Job 内残留进程" : "其 Job 内无残留进程"}（${jobName}）`),
         (err) => this.log("job-guard", `终止 Worker Job 残留进程失败（${jobName}）：${err instanceof Error ? err.message : String(err)}`),
       );

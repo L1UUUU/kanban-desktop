@@ -9,8 +9,8 @@ export type KanbanStage = z.infer<typeof kanbanStageSchema>;
 export const kanbanStageInputSchema = z.enum(["Design", "Implement", "PR", "Retro", "none"]);
 export type KanbanStageInput = z.infer<typeof kanbanStageInputSchema>;
 
-// tracker CLI 名（与 tracker CLIS 一致：三真实 CLI + pty）
-export const trackerCliSchema = z.enum(["claude-code", "codex", "opencode", "pty"]);
+// tracker CLI 名（与 tracker CLIS 一致：三真实 CLI + pty + pi 内嵌运行时；只增不删）
+export const trackerCliSchema = z.enum(["claude-code", "codex", "opencode", "pty", "pi"]);
 
 // 阶段依据（tracker StageBasis 的 zod 镜像）：skill 实际发生信号 或 用户手动修正；详情面板「当前依据展示」消费
 export const stageBasisSchema = z.discriminatedUnion("kind", [
