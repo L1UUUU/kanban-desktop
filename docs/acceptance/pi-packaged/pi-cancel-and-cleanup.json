@@ -14,7 +14,7 @@
     "loadForm": "utilityProcess Worker 内 await import()；SDK 以 ESM 外置于 app.asar 的 node_modules"
   },
   "gateway": {
-    "baseUrl": "http://127.0.0.1:58745",
+    "baseUrl": "http://127.0.0.1:62847",
     "protocol": "Magpie 协议子集：GET /api/hello、GET /v1/models、POST /v1/chat/completions（SSE）",
     "requests": [
       "GET /v1/models",
@@ -26,10 +26,10 @@
   "result": {
     "cancel": {
       "runningPidsInJob": [
-        49960,
-        46692,
-        7628,
-        52988
+        48420,
+        35584,
+        5568,
+        29892
       ],
       "jobFlagsWhileRunning": "0x2000",
       "events": [

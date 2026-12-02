@@ -123,6 +123,11 @@ async function waitBadge(win: Page, label: string, timeout = 30_000): Promise<vo
   await expect(win.getByText(label, { exact: true }).first()).toBeVisible({ timeout });
 }
 
+/** Electron Main 进程的真实 pid（Job 名 kanban-clihost-<main pid> 由它派生）。不能用 app.process().pid：本机实测那是 Playwright 拉起的启动器 pid，不是 Main */
+async function electronMainPid(app: ElectronApplication): Promise<number> {
+  return app.evaluate(() => process.pid);
+}
+
 /** 已安装的构建工具版本（根 node_modules，hoisted 布局） */
 function installedVersion(pkg: string): string {
   return (JSON.parse(readFileSync(resolve(__dirname, "../../../node_modules", pkg, "package.json"), "utf8")) as { version: string }).version;
@@ -250,7 +255,7 @@ test("取消长跑命令有明确终态；退出应用后命令及其子进程�
   const chat: ChatScript = () => ({ kind: "toolCall", tool: { name: "bash", arguments: { command: `echo ${marker} && sleep 300` } }, chunks: [] });
   const t = await setup(chat);
   const { app, win } = t;
-  const mainPid = await app.evaluate(() => process.pid);
+  const mainPid = await electronMainPid(app);
   const jobName = `kanban-clihost-${mainPid}`;
   let closed = false;
   /** 批准并等到长命令及其子进程出现在进程清单里；返回 [bash 进程, ...子进程] */
@@ -303,8 +308,9 @@ test("Worker 被硬杀后，它启动的长跑命令及子进程已收尾（Main
   const chat: ChatScript = () => ({ kind: "toolCall", tool: { name: "bash", arguments: { command: `echo ${marker} && sleep 300` } }, chunks: [] });
   const t = await setup(chat);
   const { app, win } = t;
-  const mainPid = app.process().pid;
-  let mainKilled = false;
+  const mainPid = await electronMainPid(app);
+  const jobName = `kanban-clihost-${mainPid}`;
+  let hostExited = false;
   try {
     await createPiSessionAndOpen(win, t.repoDir);
     await send(win, "跑一个长命令");
@@ -315,17 +321,19 @@ test("Worker 被硬杀后，它启动的长跑命令及子进程已收尾（Main
     const root = marked.find((p) => !marked.some((q) => q.pid === p.ppid))!;
     const worker = snapshotProcesses().find((p) => p.pid === root.ppid)!;
     expect(worker.cmd).toContain("--type=utility");
+    expect(queryNamedJob(jobName)).not.toBeNull(); // Job 由 guard 持有、宿主死亡才销毁——先确认它在
     // 硬杀 Worker（不带 /T：不靠树杀）→ Main 观察到意外退出后终止其 Job 残留成员；应用本身还活着
     spawnSync("taskkill", ["/F", "/PID", String(worker.pid)], { stdio: "ignore" });
     await waitForCondition(() => processesWithMarker(marker).length === 0, 30_000, "Worker 硬杀后长跑命令及其子进程已收尾");
-    expect(app.process().exitCode).toBeNull(); // 应用仍在运行：收尾不是宿主死亡带来的
+    expect(await electronMainPid(app)).toBe(mainPid); // 应用仍在运行：收尾不是宿主死亡带来的
+    expect(queryNamedJob(jobName)).not.toBeNull(); // Job 仍在（宿主未死）：成员被 Main 主动终止，不是 guard 关句柄
     // 收尾：Worker 失联后应用的常规退出序列会卡住（失联处理归 #100），这里让 Main 直接 app.exit——宿主死亡 → guard 关句柄 → Job 销毁
     await app.evaluate(({ app }) => app.exit(0)).catch(() => undefined);
-    mainKilled = true;
-    await waitForCondition(() => queryNamedJob(`kanban-clihost-${mainPid}`) === null, 30_000, "我方命名 Job 随宿主退出销毁");
-    evidence("pi-worker-kill-cleanup.json", t.appInfo, t.gw, { workerPid: worker.pid, markerProcessesAfterWorkerKill: 0, namedJobAfterHostExit: "destroyed" });
+    hostExited = true;
+    await waitForCondition(() => queryNamedJob(jobName) === null, 30_000, "我方命名 Job 随宿主退出销毁");
+    evidence("pi-worker-kill-cleanup.json", t.appInfo, t.gw, { mainPid, workerPid: worker.pid, markerProcessesAfterWorkerKill: 0, namedJobBeforeHostExit: "present", namedJobAfterHostExit: "destroyed" });
   } finally {
-    if (!mainKilled) await app.evaluate(({ app }) => app.exit(0)).catch(() => undefined);
+    if (!hostExited) await app.evaluate(({ app }) => app.exit(0)).catch(() => undefined);
     await Promise.race([app.close(), new Promise((r) => setTimeout(r, 15_000))]);
     await t.cleanup();
   }

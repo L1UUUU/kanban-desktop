@@ -89,6 +89,7 @@ A 类补充证据（`packages/cli-host/src/pi/pi-adapter.wiring.test.ts`，真�
 
 - **Worker 失联后应用的常规退出会卡住**（范围外，归 #100 的失联处理）：Worker 被硬杀后，Main 仍会向已死进程 `postMessage`，这些命令的 Promise 永不结算，常规退出序列（先 interrupt 再 dispose）因此挂起。用例 5 的收尾用 `app.exit(0)` 绕开；UI 的失联状态、登记守卫、首条消息回执等均不在本票。
 - **`app.asar` 增至 116 MB**：Pi 依赖树带入了全部 provider SDK（AWS / Google / OpenAI / Anthropic）。功能上无害，安装包体积约 5 倍；后续可在 electron-builder `files` 排除未用 provider 或等待 Pi 拆包。
+- **Playwright 的 `app.process().pid` 不是 Electron Main 的 pid**（本机实测：打包 exe 由 Playwright 经启动器拉起，`app.process().pid` 是启动器；Main 的真实 pid 要用 `app.evaluate(() => process.pid)`）。按 `app.process().pid` 去强杀宿主或拼 Job 名（`kanban-clihost-<main pid>`）会得到空转的断言与残留的应用实例。本 spec 的两个进程收尾用例统一经 `electronMainPid(app)` 取值；`lifecycle.spec.ts` 等既有 spec 只按 marker 数进程，不受影响。
 - **图片 / codemode / 原生模块未在打包环境验证**：三处资产已解包到可加载位置，但本 spec 不启用图片输入（P7）、不启用 codemode，未实证其加载。
 - `apps/desktop/scripts/packaged-smoke.cjs` 仍是已知过时状态（#93 标题策略下断言失效），本票不修；打包验收走 gated spec。
 
