@@ -38,7 +38,7 @@
 |---|---|---|---|---|
 | 各包 `src/**`（紧邻被测源码） | `*.test.ts` / `*.test.tsx` | vitest | 见下行环境映射 | A 类密封测试 |
 | `packages/cli-host/tests/e2e/` | `*.e2e.test.ts` | vitest（单 project） | node | claude / codex / opencode / lifecycle 四件套 + run-once-claude / run-once-job |
-| `apps/desktop/tests/`（根） | `*.test.ts` | vitest node project | node | memory-ipc.test.ts（IPC 集成，默认跑）+ memory-fixture.ts（共享装配，非测试文件） |
+| `apps/desktop/tests/`（根） | `*.test.ts` | vitest node project | node | memory-ipc.test.ts（IPC 集成，默认跑）+ e2e-background.test.ts（隐藏桌面启动器的判定规则与命令行转义）+ close-app.test.ts / rm-best-effort.test.ts / rm-tmp-dir.test.ts（e2e 与 vitest 共用的关闭、清理辅助）；非测试文件：memory-fixture.ts（共享装配）、rm-tmp-dir.ts（vitest 测试临时目录清理辅助） |
 | `apps/desktop/tests/e2e/` | `*.e2e.test.ts` | vitest node project | node | conpty.e2e.test.ts + memory.e2e.test.ts + slash-command-trigger.e2e.test.ts（三 CLI 命令触发，issue #91） |
 | `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 29 个整机 spec（83 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`） |
 
@@ -80,7 +80,8 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | `KANBAN_E2E_DEBUG` | cli-host 四件套内的调试日志 | 非空时向 stderr 输出调试日志 | 调试开关（非门禁） |
 | `KANBAN_CODEX_MODEL` | cli-host codex 模型解析链（`packages/cli-host/src/codex/model-probe.ts`） | 逗号分隔模型白名单，按序真实试探，首个可用即用；全败报错**不回退**（跳过磁盘缓存/rollout/model/list；命中不落盘缓存） | 成本开关（非门禁） |
 | `KANBAN_UPDATE_SCREENSHOTS` | `apps/desktop/e2e/helpers/acceptance-artifacts.ts`（10 个验收 spec 的截图与 real-evidence 制品） | `=== "1"` 才把截图/JSON/TXT 写回 `docs/acceptance/`；默认写 `test-results/acceptance/`（.gitignore 已忽略），避免每次跑 e2e 污染共享工作树；提交归档时另需 `KANBAN_ALLOW_ARCHIVE_PNG=1` 过 `check:gates` | 制品写入开关（非门禁） |
-| `KANBAN_E2E_NO_FOCUS` | `apps/desktop/playwright.config.ts`（默认设 1）→ `electron/main/index.ts` ready-to-show 消费 | `"1"` 时被测主窗口 `showInactive()` 显示但不激活（跑 e2e 不抢前台输入焦点；窗口仍可见，截图与 DOM 合成事件不受影响）；设 `0` 恢复正常 `show()` | launch env（非门禁，E2E 免打扰开关） |
+| `KANBAN_E2E_NO_FOCUS` | `apps/desktop/playwright.config.ts`（默认设 1）→ `electron/main/index.ts` ready-to-show 消费 | `"1"` 时被测主窗口 `showInactive()` 显示但不激活（不抢前台输入焦点；截图与 DOM 合成事件不受影响）；设 `0` 恢复正常 `show()`。本机默认经隐藏桌面运行（见「整机 e2e 后台运行」），窗口本就不会出现在用户桌面上，该开关只在前台运行时（关闭隐藏桌面 / CI / 非 Windows）可观察 | launch env（非门禁，E2E 免打扰开关） |
+| `KANBAN_E2E_BACKGROUND` | `scripts/e2e-background.mjs`（`test:e2e` / `test:e2e:no-build` 的唯一入口） | `="0"` 时关闭隐藏桌面：命令直接在当前桌面前台运行并打印一行原因；未设或其它值时本机 Windows 默认经隐藏桌面运行（CI 与非 Windows 恒为直接运行；已在非输入桌面时不嵌套） | launch env（非 skip 门禁，E2E 免打扰开关） |
 | `KANBAN_ALLOW_ARCHIVE_PNG` | `scripts/check-gates.mjs` | `=== "1"` 才允许本次提交带入 `docs/acceptance/*.png` 变更 | 提交门禁逃生口 |
 
 注意 `KANBAN_E2E` 是严格等于 `"1"`：`KANBAN_E2E=0` 或任意其它非空值**不会**触发 B 类（杜绝非空值误触真实 PTY/CLI 测试）。
@@ -105,15 +106,15 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | 级别 | 命令 | 实际展开 | 跑什么 |
 |---|---|---|---|
 | 根 | `pnpm test` | `pnpm -r test` | 5 包 vitest 全量：A 类执行，B 类显示 skipped |
-| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 29 spec / 83 用例（先 electron-vite build 再 playwright test；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
-| 根 | `pnpm test:e2e:no-build` | `pnpm --filter @kanban/desktop test:e2e:no-build` | **C 类增量**：跳过 build 跑上次构建产物，支持 spec 文件名/`-g` 用例名过滤（日常迭代跑子集，收尾验收再全量） |
+| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 29 spec / 83 用例（先 electron-vite build，再经隐藏桌面启动器跑 playwright test，见「整机 e2e 后台运行」；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
+| 根 | `pnpm test:e2e:no-build` | `pnpm --filter @kanban/desktop test:e2e:no-build` | **C 类增量**：跳过 build 跑上次构建产物（同样经隐藏桌面启动器），支持 spec 文件名/`-g` 用例名过滤（日常迭代跑子集，收尾验收再全量） |
 | 根 | `pnpm typecheck` | `pnpm -r typecheck` | 各包 `tsc --noEmit`（含 tests/ 目录） |
 | 根 | `pnpm lint` | `oxlint apps packages` | oxlint（范围含新 tests/ 目录） |
 | 包（cli-host） | `pnpm --filter @kanban/cli-host test` | 包内 `vitest run` | cli-host A 类 + B 类 skipped |
 | 包（cli-host） | `KANBAN_E2E=1 pnpm --filter @kanban/cli-host exec vitest run tests/e2e` | vitest run tests/e2e | **B 类**：三 CLI 真实集成 + run-once（claude headless 冒烟 / Job Object 覆盖；花 token，可选细粒度 `KANBAN_PROTOCOL_PROBE=1`） |
 | desktop | `pnpm --filter @kanban/desktop test` | 包内 `vitest run` | renderer（jsdom）+ node 双 project；B 类 skipped |
-| desktop | `pnpm --filter @kanban/desktop test:e2e` | `electron-vite build && playwright test` | **C 类**：整机 Playwright |
-| desktop | `pnpm --filter @kanban/desktop test:e2e:no-build` | `playwright test` | **C 类增量**：跳过 build，直接跑 `out/` 上次构建产物（改 renderer/main 代码后须先 `pnpm build` 或走 `test:e2e`）；参数透传给 playwright，支持 `pnpm test:e2e:no-build kanban -g "用例名"` 过滤跑法 |
+| desktop | `pnpm --filter @kanban/desktop test:e2e` | `electron-vite build && node ../../scripts/e2e-background.mjs -- playwright test` | **C 类**：整机 Playwright（经隐藏桌面启动器） |
+| desktop | `pnpm --filter @kanban/desktop test:e2e:no-build` | `node ../../scripts/e2e-background.mjs -- playwright test` | **C 类增量**：跳过 build，直接跑 `out/` 上次构建产物（改 renderer/main 代码后须先 `pnpm build` 或走 `test:e2e`）；`--` 之后的参数经启动器原样透传给 playwright，支持 `pnpm test:e2e:no-build kanban -g "用例名"` 过滤跑法 |
 | desktop | `KANBAN_E2E=1 pnpm --filter @kanban/desktop exec vitest run tests/e2e` | vitest run tests/e2e | **B 类**：conpty 真实 ConPTY 冒烟（零 token）+ memory 真实 claude headless 提取（花 token；claude exe 不可解析时跳过）+ slash-command-trigger 三 CLI 命令触发（claude 透传 skill / codex 展开送达 wire / opencode 原生 /command；花少量 token，codex 须 luna 白名单） |
 
 双 e2e 目录对照（`apps/desktop` 下两个 e2e 目录，不要混淆）：
@@ -124,6 +125,19 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | `apps/desktop/e2e/` | Playwright | C | `pnpm test:e2e`（根）或 `pnpm --filter @kanban/desktop test:e2e` |
 
 默认安全：`pnpm test` 只跑密封测试、同时把门禁测试显示为 skipped（默认验证零成本且门禁测试不失去存在感）。
+
+## 整机 e2e 后台运行（#108 起）
+
+`test:e2e` / `test:e2e:no-build` 的唯一入口是启动器 `scripts/e2e-background.mjs`（零依赖 Node 脚本，`apps/desktop/package.json` 两条 script 已接线；不要绕过它直接跑 `playwright test`）。
+
+- **为什么**：被测 Electron 窗口原先会显示在桌面上、占任务栏（一次全量几十个窗口）。启动器用 `CreateDesktopW` 建一个隐藏的 Windows 桌面对象，把整棵测试进程树（cmd → playwright → Electron）放上去运行：窗口不出现在用户桌面、不抢焦点，截图与断言不受影响（`window`、stage5 截图类均验证通过）。
+- **判定规则**（`decideBackgroundMode`，A 类可测）：非 Windows、`CI` 非空、`KANBAN_E2E_BACKGROUND=0` → 直接在当前终端运行，并在 stderr 打印一行 `[e2e-background] 前台运行：<原因>`；已在非输入桌面（被另一个隐藏桌面启动器包住，`GetThreadDesktop` ≠ 输入桌面）→ 直接运行不嵌套；其余 → 隐藏桌面，启动后打印 `[e2e-background] 已在隐藏桌面上运行（不显示窗口）`。隐藏桌面建不出来时打印原因后**前台运行**，e2e 不会因此不可用。
+- **清场**：整棵树进 `KILL_ON_JOB_CLOSE` 的 Job，启动器 node 进程一退出（调用方被杀、Ctrl+C）即清场；启动器自己的 PowerShell 被杀则随 Job 句柄关闭整棵树退出。退出码原样透传。原生部分（PowerShell + C# 源码字符串经 `-EncodedCommand` 传入）全部装在 `.mjs` 里，不落盘 `.ps1`、不产生临时文件。
+- **怎么关**：`KANBAN_E2E_BACKGROUND=0 pnpm test:e2e:no-build <spec>`（需要看窗口、接调试器时）。
+- **怎么核对窗口不可见**：e2e 运行期间在另一个终端采样 `Get-Process electron | Select-Object Id, MainWindowHandle`——全部为 0（窗口在别的桌面上，本桌面枚举不到），任务栏无被测窗口。
+- **关闭应用一律用 `closeApp`**（`apps/desktop/e2e/helpers/close-app.ts`）：`app.close()` 与超时（默认 10s）竞速，超时则对 **Electron 主进程 pid**（关闭前用 `app.evaluate(() => process.pid)` 取——Windows 上 `app.process().pid` 是 cmd.exe 垫片，只杀垫片会留下看不见的挂起主进程）执行 `taskkill /F /T`，并打印 `[e2e] app.close() 超时，已强杀 Electron 主进程 pid=…`。Electron 退出阶段偶发挂起（应用侧退出序列已完成、`app.quit()` 不返回；机器负载高时概率高，隐藏桌面更敏感）属范围外问题（另行登记），测试侧只兜底、不改退出语义。断言退出行为的用例传 `{ requireCleanExit: true }`（强杀即抛错）；其余调用点是机械替换，保留原有时序。
+- **临时目录清理一律用重试式 helper**：Playwright 侧 `rmBestEffort(target, proc?)`（`e2e/helpers/rm-best-effort.ts`，先等被测进程真正退出再带重试地删），vitest 侧 `rmTmpDir`（`apps/desktop/tests/rm-tmp-dir.ts`）。`afterEach` / `afterAll` 里的裸 `rmSync` 在并行负载下会 ENOTEMPTY 假红（见 flaky 台账）。
+- **新增会弹窗口的入口**（新 spec、运维脚本、打包冒烟）一律经启动器运行，不要直接 `playwright test` 或直接拉起 Electron（隐藏同步点见 `docs/agents/navigation.md`）。
 
 ## 放置归属边界
 
@@ -178,6 +192,10 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 | acceptance-screenshots「徽标与断开恢复」整机用例 60s 测试超时（无页面快照 = 挂在 Electron 级 await） | 多 worktree 并行负载（同机兄弟 agent e2e 并发 + 孤儿 electron 进程）；与首行同类负载假红 | 未改产品代码；隔离复跑全绿（2026-11-12，#85 回归时复现一次）；复现条件=并行负载窗口，静置复跑不出现 |
 | stage4「I-2 补充：spawn 失败重试收敛」批次连跑 60s 超时 | 两次 Electron 冷启 + 多步交互，基础 12-14s，负载残留拉长冷启推过全局预算（NO_FOCUS=0 对照与改动无关） | 用例单独 `test.setTimeout(120_000)`（2026-11-13）；单跑绿 + 批次复跑收敛 |
 | codex B 类「权限档位 auto」两轮一绿一红（2026-11-13，0.167.0） | 模型非确定性：偶发跳过命令执行且谎报成功（rollout 无 CommandExecution、文件未写、agent 文本自称退出码 0——文件系统实证；非策略/适配层变更，sandbox_policy 与 approval_policy 均正确生效） | prompt 加「不要跳过，必须先真实执行」措辞压低跳过率（#97）；复现条件=gpt-6-luna 偶发，连续红两轮再升级为确定性手段 |
+| 整机 e2e 退出阶段偶发挂起：应用退出序列已完成（日志「退出序列完成」）后 `app.quit()` 不返回，`app.close()` 挂到 whole-test 超时（隐藏桌面全量 75 用例中 4 次、stage5「原型对照①②」单跑 8 轮 1 次，均落在机器高负载窗口；可见桌面偶见） | 退出阶段时序竞争，机器负载高时概率高、隐藏桌面更敏感（全量实测期间 CPU 均值 87%）；挂起时 Electron 主进程存活、gpu / renderer / utility 子进程已退（产品侧根因另行登记，本票不改退出语义） | 统一 `closeApp`（`e2e/helpers/close-app.ts`）：10s 超时后对 Electron 主进程 pid `taskkill /F /T` 并打印 `[e2e] app.close() 超时，已强杀 Electron 主进程 pid=…`，用例不再被判红（f40925e）；断言干净退出的用例（lifecycle「正常退出无孤儿」、single-instance「正常退出后锁释放」）传 `requireCleanExit` 不被掩盖 |
+| `window.spec.ts` 的 `afterAll` 裸 `rmSync(userData)`：`app.close()` 返回后 `ENOTEMPTY` | Electron 退出后残留子进程 / 内核待删句柄仍占用 userData 几百毫秒，无重试的单次 `rmSync` 撞上即抛（隐藏桌面全量跑实测） | 裸 `rmSync` → `rmBestEffort(userData, proc)`：共享 helper 增加「先等被测进程真正退出、再带重试地删」（f40925e）；`single-instance.spec.ts` 的 3 次短重试清理一并换成 `rmBestEffort`；复现条件 = 并行负载 / 连跑后的退出窗口 |
+| `error-cards.spec.ts`「spawn 创建失败侧栏卡…重试创建成功收敛」负载下 60s 超时 | 与 stage4 同场景：两次 Electron 冷启 + 多步交互，负载下冷启被拉长推过全局预算（断言面与改动无交集） | 用例单独 `test.setTimeout(120_000)`，与 stage4 同口径（f40925e）；复现条件 = 并行负载窗口 |
+| renderer `DetailPanel.test.tsx` 的 `afterEach` 裸 `rmSync(tmpRoot)` 并行负载下 `ENOTEMPTY`（同类裸清理 5 个文件 23 处） | 被测代码的尾随异步写入 / 尚未释放的文件句柄与删除相撞；Node `rmSync` 内置 `maxRetries` 只重试目录删除、不覆盖文件占用（独占锁下实测立即 EPERM），裸 `rmSync` 一次失败即判红 | 新增 `apps/desktop/tests/rm-tmp-dir.ts`（`rmTmpDir`：同步重试 10×150ms，耗尽告警放行）并替换 23 处裸 `rmSync`（0439a4f）；复现条件 = 多 worktree 并行跑 vitest 的负载窗口。系统 Temp 历史遗留的 `kb-*` 目录不在本票批量清理（用户目录），止住增量即可 |
 
 新发现时追加一行并注明复现条件；连续全绿才标记「已收敛」，仍要保留根因记录。
 
