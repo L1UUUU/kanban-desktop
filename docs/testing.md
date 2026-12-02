@@ -40,7 +40,7 @@
 | `packages/cli-host/tests/e2e/` | `*.e2e.test.ts` | vitest（单 project） | node | claude / codex / opencode / lifecycle 四件套 + run-once-claude / run-once-job |
 | `apps/desktop/tests/`（根） | `*.test.ts` | vitest node project | node | memory-ipc.test.ts（IPC 集成，默认跑）+ memory-fixture.ts（共享装配，非测试文件） |
 | `apps/desktop/tests/e2e/` | `*.e2e.test.ts` | vitest node project | node | conpty.e2e.test.ts + memory.e2e.test.ts + slash-command-trigger.e2e.test.ts（三 CLI 命令触发，issue #91） |
-| `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 29 个整机 spec（79 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`） |
+| `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 29 个整机 spec（83 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`） |
 
 环境映射靠目录不靠文件内声明：
 
@@ -64,7 +64,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | `KANBAN_PROTOCOL_PROBE` | `packages/cli-host/tests/e2e/codex-adapter.e2e.test.ts` 内「协议探针」套 | `!== "1"` 时该子套 skip；叠加在 `KANBAN_E2E` 之上的第二道细粒度开关 | 附属（细粒度） |
 | `KANBAN_SESSION_PROBE` | `packages/cli-host/tests/e2e/session-clue-probe.e2e.test.ts`（会话线索探针，issue #48） | `!== "1"` 时整套 skip；叠加在 `KANBAN_E2E` 之上的第二道细粒度开关（真实驱动三 CLI 采集工具事件样本，一次性取证性质，避免随 B 类例行重跑花 token；结论见 `docs/acceptance/stage4/session-clue-probe.md`） | 附属（细粒度） |
 | `KANBAN_REAL_E2E` | `apps/desktop/e2e/kanban-real.spec.ts`、`apps/desktop/e2e/memory-real.spec.ts` | `=== "1"` 才跑真实最小集（需本机 CLI 已装已认证） | C 类门禁 |
-| `KANBAN_PACKAGED_EXE` | `apps/desktop/e2e/pi-packaged.spec.ts`（#99 Pi 运行时打包冒烟，共享 helper `e2e/helpers/packaged-app.ts`） | 指向 electron-builder `pack:dir` 产物 exe（约定 `apps/desktop/dist/win-unpacked/Kanban Desktop.exe`）才运行：Playwright 以它为 `executablePath` 拉起**打包应用**（`isPackaged: true`），未设则整文件 skip；开发态 `out/` 能加载不算打包证据（TD01）。先 `pnpm --filter @kanban/desktop pack:dir` 再设变量跑 | C 类门禁（打包产物） |
+| `KANBAN_PACKAGED_EXE` | `apps/desktop/e2e/pi-packaged.spec.ts`（#99 Pi 运行时打包冒烟，共享 helper `e2e/helpers/packaged-app.ts` 与进程级查询 `e2e/helpers/job-object.ts`） | 指向 electron-builder `pack:dir` 产物 exe（约定 `apps/desktop/dist/win-unpacked/Kanban Desktop.exe`）才运行：Playwright 以它为 `executablePath` 拉起**打包应用**（`isPackaged: true`），未设则整文件 skip；开发态 `out/` 能加载不算打包证据（TD01）。先 `pnpm --filter @kanban/desktop pack:dir` 再设变量跑 | C 类门禁（打包产物） |
 | `KANBAN_TEST_GATEWAY_URL` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts`（`gatewayFromEnv`，#99 起）；`apps/desktop/e2e/pi-packaged.spec.ts` 经 launch env 注入 | 指向**可控本机测试网关**的根地址（`http://127.0.0.1:<随机端口>`，由 `@kanban/cli-host/testing` 的 `startTestGateway` 在测试进程内启动，见「可控本机测试网关」）：设了即作为 Pi 运行时的唯一模型网关（provider 名 `magpie`、应用 key `magpie-kanban-desktop`），未设时 Pi 会话与模型目录一律被拒（`E_INTERNAL`），不回退。生产装配不设；真实 Magpie 的发现流程归 #101 | launch env（非 skip 门禁） |
 | `KANBAN_DISABLE_CLAUDE` | 8 个演示型 Playwright spec（fake-chat、kanban、lifecycle、pty、projects、memory、acceptance-screenshots、kanban-acceptance-screenshots） | `"1"` 时禁用真实 claude，回落 Fake 演示模式 | launch env（非 skip 门禁） |
 | `KANBAN_DISABLE_OPENCODE` | 同上 | `"1"` 时禁用真实 opencode，回落 Fake 演示模式 | launch env（非 skip 门禁） |
@@ -105,7 +105,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | 级别 | 命令 | 实际展开 | 跑什么 |
 |---|---|---|---|
 | 根 | `pnpm test` | `pnpm -r test` | 5 包 vitest 全量：A 类执行，B 类显示 skipped |
-| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 29 spec / 79 用例（先 electron-vite build 再 playwright test；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
+| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 29 spec / 83 用例（先 electron-vite build 再 playwright test；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
 | 根 | `pnpm test:e2e:no-build` | `pnpm --filter @kanban/desktop test:e2e:no-build` | **C 类增量**：跳过 build 跑上次构建产物，支持 spec 文件名/`-g` 用例名过滤（日常迭代跑子集，收尾验收再全量） |
 | 根 | `pnpm typecheck` | `pnpm -r typecheck` | 各包 `tsc --noEmit`（含 tests/ 目录） |
 | 根 | `pnpm lint` | `oxlint apps packages` | oxlint（范围含新 tests/ 目录） |

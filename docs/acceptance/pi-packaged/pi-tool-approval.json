@@ -1,0 +1,41 @@
+{
+  "app": {
+    "app": "@kanban/desktop",
+    "version": "0.1.0",
+    "isPackaged": true,
+    "electron": "44.10.2",
+    "node": "24.22.2",
+    "chrome": "152.0.7977.169"
+  },
+  "electronBuilder": "26.18.0",
+  "piSdk": {
+    "package": "@earendil-works/pi-coding-agent",
+    "version": "1.7.0",
+    "loadForm": "utilityProcess Worker 内 await import()；SDK 以 ESM 外置于 app.asar 的 node_modules"
+  },
+  "gateway": {
+    "baseUrl": "http://127.0.0.1:49880",
+    "protocol": "Magpie 协议子集：GET /api/hello、GET /v1/models、POST /v1/chat/completions（SSE）",
+    "requests": [
+      "GET /v1/models",
+      "GET /v1/models",
+      "POST /v1/chat/completions",
+      "POST /v1/chat/completions",
+      "POST /v1/chat/completions",
+      "POST /v1/chat/completions"
+    ]
+  },
+  "result": {
+    "approved": {
+      "file": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-pi-approved-1796190135961.txt",
+      "existsAfterAllow": true,
+      "existsBeforeDecision": false
+    },
+    "denied": {
+      "file": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-pi-denied-1796190135961.txt",
+      "existsAfterDeny": false,
+      "existsBeforeDecision": false
+    },
+    "chatRequests": 4
+  }
+}

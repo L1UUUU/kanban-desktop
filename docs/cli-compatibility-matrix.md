@@ -63,3 +63,4 @@ OpenCode command/SSE (self_reported) ─┘      ├─ verified：唯一可建�
 - Claude（T0-02 SDK 弃用决策）：`poc/t0-02-sdk/RESULT.md`（三版本复测 + E1-E6 隔离实验链 + 可重复复测脚本）
 - OpenCode：`poc/poc-3-opencode/RESULT.md`（首轮 12 项 + 补跑全过 + magpie 发现 NOTES §10）、`NOTES.md`
 - 跨 CLI：`poc/poc-4-cross-cli/RESULT.md`（证据分级策略 + 5 场景，三 CLI 真实源 e2e 25/25）
+- Pi 运行时（内嵌 Pi SDK 1.7.0，非外部 CLI；#99）：`docs/acceptance/pi-packaged/ACCEPTANCE.md`（Windows 打包产物上的加载、流式回复、工具审批、取消与进程收尾冒烟；接线与隔离的密封测试在 `packages/cli-host/src/pi/`）

@@ -1,0 +1,39 @@
+{
+  "app": {
+    "app": "@kanban/desktop",
+    "version": "0.1.0",
+    "isPackaged": true,
+    "electron": "44.10.2",
+    "node": "24.22.2",
+    "chrome": "152.0.7977.169"
+  },
+  "electronBuilder": "26.18.0",
+  "piSdk": {
+    "package": "@earendil-works/pi-coding-agent",
+    "version": "1.7.0",
+    "loadForm": "utilityProcess Worker 内 await import()；SDK 以 ESM 外置于 app.asar 的 node_modules"
+  },
+  "gateway": {
+    "baseUrl": "http://127.0.0.1:61700",
+    "protocol": "Magpie 协议子集：GET /api/hello、GET /v1/models、POST /v1/chat/completions（SSE）",
+    "requests": [
+      "GET /v1/models",
+      "GET /v1/models",
+      "POST /v1/chat/completions"
+    ]
+  },
+  "result": {
+    "reply": "你好，这是来自测试网关的流式回复。",
+    "chatRequests": 1,
+    "events": [
+      "session_status",
+      "turn_started",
+      "message_delta",
+      "message_delta",
+      "message_delta",
+      "message_completed",
+      "turn_completed",
+      "session_status"
+    ]
+  }
+}

@@ -13,6 +13,9 @@
 | 聊天工作区 | `apps/desktop/src/features/chat/ChatWorkspace.tsx` |
 | IPC 契约（零 Node 依赖） | `packages/ipc-schema/src/`（含 `log.ts` 枚举/类型单源） |
 | CLI 适配与模型解析 | `packages/cli-host/src/`（`codex/model-probe.ts`） |
+| Pi 运行时（内嵌 Pi SDK，`CliKind` 成员 `pi`） | `packages/cli-host/src/pi/`，按关注点分模块：`pi-adapter.ts`（adapter 与事件映射）、`tool-gate.ts`（工具执行前的单一拦截点）、`gateway-config.ts`（provider / 网关 / 模型配置）、`session-store.ts`（会话目录与历史）、`session-resources.ts`（内存设置与资源加载器）、`load-sdk.ts`（SDK 动态加载单点） |
+| 可控本机测试网关 | `packages/cli-host/src/testing/`（子路径 `@kanban/cli-host/testing`；A / C 类在测试进程内启动，经 `KANBAN_TEST_GATEWAY_URL` 交给应用） |
+| 打包产物整机验证 | gated spec `apps/desktop/e2e/pi-packaged.spec.ts` + `e2e/helpers/packaged-app.ts`（`KANBAN_PACKAGED_EXE`）+ `e2e/helpers/job-object.ts`（CIM 快照与命名 Job 查询） |
 | 看板/追踪 | `packages/tracker/src/` |
 | 需求级经验提取 | `packages/memory/src/` |
 | 主进程日志 | `apps/desktop/electron/main/logger.ts`、配置 `config.ts` |
@@ -25,13 +28,14 @@
 | `CODING_STANDARDS.md` | 判断性编码标准 + 门禁命令清单（review agent 读） |
 | `AGENTS.md` | 技能与 tracker 指针 |
 | `docs/adr/0001-*.md`、`0002-*.md` | cli-host 托管 / 测试架构决策 |
+| `docs/adr/0005-kanban-owned-runtime.md` | Kanban 托管新聊天会话：Pi SDK 在隔离 Worker 内运行、Magpie 提供模型、Skill 来源；文末「实施记录」含加载形态、会话历史目录、已接受的实现限制（shortcut） |
 | `docs/architecture-proposal.md` | 架构提案 |
 | `docs/kanban-desktop-v1-plan.md` | v1 总计划 |
 | `docs/cli-compatibility-matrix.md` | CLI 兼容矩阵 |
 | `docs/poc-results.md` | T0 PoC 结论（含 POC 验证时凭据/版本前提） |
 | `docs/prototypes/stage*.prototype.html` | 四个阶段的 UI 原型（验收依据，已入库） |
 | `docs/specs/requirement-centric-workbench.spec.md` + `.tickets.md` | 需求中枢工作台（方案 B）spec 与拆票；设计契约来源 `kanban-requirement-centric.vetd/` |
-| `docs/acceptance/stage*/`、`docs/acceptance/logging/` | 各阶段验收报告与归档截图 |
+| `docs/acceptance/stage*/`、`docs/acceptance/logging/`、`docs/acceptance/pi-packaged/` | 各阶段验收报告与归档截图；`pi-packaged/` 为 Windows 打包产物上的 Pi 冒烟证据（版本、加载形态、网关环境、逐项结果） |
 | `GLOSSARY.md`、`docs/agents/domain.md` | 领域术语与 domain docs 布局 |
 | `.out-of-scope/README.md` | 范围外决策账本（优先级声明 + 条目模板；"不做的决策"记这里，与 ADR 互补） |
 | `docs/agents/issue-tracker.md` | gh CLI 能力、关单惯例 |
@@ -41,8 +45,9 @@
 
 - **新增 config 字段**：schema 单源在 `packages/ipc-schema/src/config.ts` 的 `appConfigFileSchema`（字段、默认值、逐字段 catch 合并一处定义；main 侧 `defaultConfig`/`loadConfig` 经 parse 自动跟随，无独立 interface/白名单）；另接消费点（main 装配读用 / renderer 设置面）即可——写路径统一经 `apps/desktop/electron/main/config.ts` 的 `LiveConfig.set` 字段级合并全量写回（arch C10），新增字段无需另加写点。
 - **新增 workspace 包**：`apps/desktop/electron.vite.config.ts` 的 `workspacePackages`、`pnpm-workspace.yaml`、各包 `package.json`、`pnpm-lock.yaml`；漏 vite 登记会让 Playwright 启动即崩（`pnpm check:gates` 已拦截）。
-- **新增测试 env 开关**：`docs/testing.md` 门禁协议表 + `scripts/check-gates.mjs`（B 类门控、`workspacePackages`、归档 PNG、文档互链）；测试写入 `docs/acceptance/` 走 `KANBAN_UPDATE_SCREENSHOTS=1`。
-- **新增 CLI adapter**：先扩协议枚举（`packages/ipc-schema/src/cli-kind.ts` 的 CliKind/CLI_LABELS + `cli-status.ts` 的 RealCliKind/cliInstalledMapSchema + `config.ts` 的 cliExe 节，漏扩即编译错），再对照现有三 CLI（claude/codex/opencode）登记：`packages/cli-host/src/<cli>/`（exe 探测链——用 `src/exe-chain.ts` 步工厂声明差异链）+ `src/exe-registry.ts` 单源登记（cli→链 + `KANBAN_DISABLE_*` 开关名，arch C4/D5；键集钉在 RealCliKind，漏登记编译错）+ `<cli>-adapter.ts`（含同名密封测试）+ `host/desktop-adapters.ts` 工厂分支 + `apps/desktop/electron/main/command-catalog.ts` + `packages/cli-host/tests/e2e/` B 类件 + `docs/cli-compatibility-matrix.md`；`router-adapter.ts` 预热表、`cli-status-service.ts` 探测/种子名单、desktop-adapters 回切开关名自动跟随注册表，无需另抄。
+- **新增测试 env 开关**：`docs/testing.md` 门禁协议表 + `scripts/check-gates.mjs`（B 类门控、`workspacePackages`、归档 PNG、文档互链）；测试写入 `docs/acceptance/` 走 `KANBAN_UPDATE_SCREENSHOTS=1`。打包产物类验收一律走 gated spec 形态（`KANBAN_PACKAGED_EXE` 未设则整文件 skip；共享 `e2e/helpers/packaged-app.ts`），先 `pnpm --filter @kanban/desktop pack:dir`（本机需 `electron` 精确锁定 + `ELECTRON_MIRROR`，见 `docs/acceptance/pi-packaged/ACCEPTANCE.md` §7）。
+- **新增 CLI adapter**：先扩协议枚举（`packages/ipc-schema/src/cli-kind.ts` 的 CliKind/CLI_LABELS + `cli-status.ts` 的 RealCliKind/cliInstalledMapSchema + `config.ts` 的 cliExe 节，漏扩即编译错），再对照现有三 CLI（claude/codex/opencode）登记：`packages/cli-host/src/<cli>/`（exe 探测链——用 `src/exe-chain.ts` 步工厂声明差异链）+ `src/exe-registry.ts` 单源登记（cli→链 + `KANBAN_DISABLE_*` 开关名，arch C4/D5；键集钉在 RealCliKind，漏登记编译错）+ `<cli>-adapter.ts`（含同名密封测试）+ `host/desktop-adapters.ts` 工厂分支 + `apps/desktop/electron/main/command-catalog.ts` + `packages/cli-host/tests/e2e/` B 类件 + `docs/cli-compatibility-matrix.md`；`router-adapter.ts` 预热表、`cli-status-service.ts` 探测/种子名单、desktop-adapters 回切开关名自动跟随注册表，无需另抄。内嵌运行时（`pi`，`packages/cli-host/src/pi/`）不走 exe 探测链 / `cli:status` / `cliExe` 节，只扩 `CliKind` + 工厂分支；其后续能力各落在固定模块：权限三档挂 `tool-gate.ts` 的策略注入点、模型来源换 `gateway-config.ts` 的网关配置对象、Skill 目录与项目上下文文件走 `session-resources.ts` 的资源加载选项。
+- **新增 workspace 包的第三方运行时依赖**：声明在该包 `package.json` 的 `dependencies`（精确版本）+ `pnpm-lock.yaml`（不得含本机代理地址）；electron-vite 会把「只能以 ESM 加载」的依赖自动外置（按已安装包的 `exports` 条件判定，`apps/desktop/electron.vite.config.ts`），Worker 内只能 `await import()`（`packages/cli-host/src/pi/load-sdk.test.ts` 守静态导入）；原生 / WASM 资产要在 `apps/desktop/electron-builder.yml` 的 `asarUnpack` 加 glob，并在验收记录写明实际落点；Pi SDK 的扩展点集中在 `packages/cli-host/src/pi/`（见模块入口）。
 - **推翻范围外决策**：落地 PR 内删除对应 `.out-of-scope/` 条目，并在 `docs/adr/` 记录反转理由（账本与现实同进退；条目语义见 `.out-of-scope/README.md`）。
 - **新增日志字段/枚举**：`packages/ipc-schema/src/log.ts` 单源定义，主进程与 renderer 一律导入，禁止各自定义同名枚举。
 - **搬测试文件**：改相对导入 + 扩 tsconfig/vitest include；双 e2e 目录别混（`apps/desktop/tests/e2e/` = vitest B 类，`apps/desktop/e2e/` = Playwright C 类）。
