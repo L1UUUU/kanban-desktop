@@ -2,7 +2,7 @@
 /// <reference types="node" /> <!-- 本文件用 node:fs/os/path 建持久化 fixture（重启恢复用例） -->
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AdapterEvent, CliKind, ErrorCode, IpcRequest, IpcResult, ModelEntry, ModelsRequest, ModelsResult, ProjectRow, SessionRow, TerminalEvent } from "@kanban/ipc-schema";
@@ -19,6 +19,7 @@ import type { ChatController } from "./use-chat";
 import type { ChatTransport } from "../../lib/kanban-api";
 import { setLogSinkForTest } from "../../lib/logger";
 import { useProjects } from "../projects/use-projects";
+import { rmTmpDir } from "../../../tests/rm-tmp-dir";
 
 // 未关闭的 db 连接（afterEach 统一关，避免 Windows 上临时目录删除 EPERM）
 const openDbs: Array<{ close(): void }> = [];
@@ -283,7 +284,7 @@ describe("聊天区（原型一致项 5/6/7）", () => {
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -769,7 +770,7 @@ describe("项目注册与会话恢复（#7 全链，除 Electron dialog）", () 
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -838,7 +839,7 @@ describe("PTY 终端链路（#12：mock PTY 驱动 TerminalPanel 与多路复用
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -1091,7 +1092,7 @@ describe("断开会话「读取原生历史并恢复」（#9 / #42 顶部恢复�
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -1191,7 +1192,7 @@ describe("主仓库并行冲突提示条（spec I-4/#13）", () => {
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -1242,7 +1243,7 @@ describe("Claude 同名 skill 提示条（#21 / 原型一致项 7：warn 样式�
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -1330,7 +1331,7 @@ describe("草稿提交失败卡（#59：session:create+firstMessage 失败在草
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -1453,7 +1454,7 @@ describe("会话内错误卡五类（#46：fake 脚本分支驱动 ChatPane → 
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -1528,7 +1529,7 @@ describe("结构化会话草稿创建（#59：点「＋」只开草稿，首条�
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -1710,7 +1711,7 @@ describe("模型目录全链（#77：combobox 就绪态/阻塞/手输/恢复派�
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -1869,7 +1870,7 @@ describe("启动自动选中（issue #86：回到当前项目最近会话，只�
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -2154,7 +2155,7 @@ describe("斜杠派发闭环（#92：发送期派发判定 → 透传/展开，�
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });

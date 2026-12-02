@@ -2,7 +2,7 @@
 /// <reference types="node" /> <!-- 本文件用 node:fs/os/path 建持久化 fixture（重启再水化用例） -->
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AdapterEvent, CliKind, IpcRequest, ModelsRequest, RequirementCardRow, TerminalEvent, TrackerChangeWire } from "@kanban/ipc-schema";
@@ -19,6 +19,7 @@ import { AppShell } from "../../App";
 import { DetailPanel, type DetailActions } from "./DetailPanel";
 import type { ChatController } from "../chat/use-chat";
 import type { ChatTransport } from "../../lib/kanban-api";
+import { rmTmpDir } from "../../../tests/rm-tmp-dir";
 
 // 未关闭的 db 连接（afterEach 统一关，避免 Windows 上临时目录删除 EPERM）
 const openDbs: Array<{ close(): void }> = [];
@@ -231,7 +232,7 @@ describe("详情滑出面板（#19；原型一致项 4/5）", () => {
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });

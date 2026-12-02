@@ -2,7 +2,7 @@
 /// <reference types="node" />
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MemoryEventWire, MemoryRequest, ProjectRow } from "@kanban/ipc-schema";
@@ -11,6 +11,7 @@ import { handleMemoryIpc } from "../../../electron/main/ipc";
 import { openMemoryService, type MemoryService } from "../../../electron/main/memory-service";
 import { AppShell } from "../../App";
 import type { ChatTransport } from "../../lib/kanban-api";
+import { rmTmpDir } from "../../../tests/rm-tmp-dir";
 
 // 未关闭的 db 连接（afterEach 统一关，避免 Windows 上临时目录删除 EPERM）
 const openDbs: Array<{ close(): void }> = [];
@@ -113,7 +114,7 @@ describe("记忆入口与三态视图切换（#34；原型一致项 1）", () =>
     } finally {
       cleanup();
       for (const db of openDbs.splice(0)) db.close();
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
     }
   });
 
@@ -137,7 +138,7 @@ describe("记忆入口与三态视图切换（#34；原型一致项 1）", () =>
     } finally {
       cleanup();
       for (const db of openDbs.splice(0)) db.close();
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
     }
   });
 
@@ -152,7 +153,7 @@ describe("记忆入口与三态视图切换（#34；原型一致项 1）", () =>
     } finally {
       cleanup();
       for (const db of openDbs.splice(0)) db.close();
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
     }
   });
 
@@ -215,7 +216,7 @@ describe("记忆视图：知识/总结列表与搜索（#34；原型一致项 2�
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
@@ -304,7 +305,7 @@ describe("复制与编辑动作（#34；US21）", () => {
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });

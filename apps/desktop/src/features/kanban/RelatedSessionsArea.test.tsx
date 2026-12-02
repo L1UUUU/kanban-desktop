@@ -2,7 +2,7 @@
 /// <reference types="node" /> <!-- 本文件用 node:fs/os/path 建持久化 fixture -->
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AdapterEvent, CliKind, IpcRequest, ModelsRequest, TerminalEvent, TrackerChangeWire } from "@kanban/ipc-schema";
@@ -21,6 +21,7 @@ import type { SessionView } from "../chat/chat-store";
 import type { ChatTransport } from "../../lib/kanban-api";
 import type { CliStatusChannel } from "../../lib/use-cli-status";
 import { RelatedSessionsArea } from "./RelatedSessionsArea";
+import { rmTmpDir } from "../../../tests/rm-tmp-dir";
 
 // 未关闭的 db 连接（afterEach 统一关，避免 Windows 上临时目录删除 EPERM）
 const openDbs: Array<{ close(): void }> = [];
@@ -233,7 +234,7 @@ describe("详情面板关联区（#20；原型一致项 4 关联区）", () => {
     cleanup();
     for (const db of openDbs.splice(0)) db.close();
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
