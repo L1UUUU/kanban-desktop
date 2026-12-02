@@ -8,6 +8,7 @@ import { utilityProcess } from "electron";
 import {
   AdapterError,
   JOB_GUARD_PS,
+  terminateNamedJob,
   type AdapterCapabilities,
   type CliAdapter,
   type CliDirectory,
@@ -40,6 +41,10 @@ export interface CliHostClientOptions {
   onWorkerLog?: (kind: string, detail: string) => void;
   /** fork 替身注入（#54 A 类测试 seam）：缺省走真实 utilityProcess.fork（fork env 选项显式传参，issue #73）；注入替身时不绑 Job Object（无 OS 进程可绑） */
   fork?: (options: CliHostClientOptions) => UtilityProcessLike;
+  /** Worker Job 名（缺省：win32 且未注入 fork 时为 kanban-clihost-<main pid>，否则 null = 不绑 Job；A 类测试注入假名以驱动退出收尾分支） */
+  jobName?: string | null;
+  /** Worker 意外退出后终止其 Job 内残留进程的执行器（#99：工具子进程在 Worker 单独死亡时会活到应用退出）；缺省 terminateNamedJob */
+  jobTerminator?: (jobName: string) => Promise<boolean>;
 }
 
 /** utilityProcess 结构面（#54：真实 UtilityProcess 结构兼容；测试注入替身实现同一接口） */
@@ -52,6 +57,11 @@ export interface UtilityProcessLike {
   on(event: "spawn", listener: () => void): unknown;
   kill(): boolean | void;
   readonly pid?: number;
+}
+
+/** Worker Job 名（宿主 main pid 派生；e2e 的命名 Job 查询用同一规则） */
+export function jobNameForPid(mainPid: number): string {
+  return `kanban-clihost-${mainPid}`;
 }
 
 /**
@@ -127,17 +137,22 @@ export class CliHostClient implements CliAdapter {
   private readonly handlers = new Set<(event: AdapterEvent) => void>();
   private readonly log: (kind: LogKind, detail: string) => void;
   private readonly workerLog: (kind: string, detail: string) => void;
+  /** Worker 的 Job 名（绑了 Job 才有；Worker 意外退出时据此终止其 Job 内残留的工具子进程） */
+  private readonly jobName: string | null;
+  private readonly jobTerminator: (jobName: string) => Promise<boolean>;
 
   constructor(options: CliHostClientOptions) {
     this.log = options.log ?? (() => {});
     this.workerLog = options.onWorkerLog ?? (() => {});
     this.fullDisposeWaitMs = options.fullDisposeWaitMs ?? 3000;
+    // Job 只绑真实 utilityProcess：注入 fork 替身时不绑（无 OS 进程、也免测试拉起 powershell），除非测试显式给定 jobName 以驱动退出收尾分支
+    this.jobName = options.jobName !== undefined ? options.jobName : process.platform === "win32" && !options.fork ? jobNameForPid(process.pid) : null;
+    this.jobTerminator = options.jobTerminator ?? terminateNamedJob;
     // fork 注入 seam（#54）：缺省 env 传参 + 真实 utilityProcess（与重构前行为一致）
     this.proc = options.fork ? options.fork(options) : forkUtilityProcess(options);
     this.proc.on("message", (msg: unknown) => this.onMessage(msg));
     this.proc.on("exit", (code, signal) => this.onWorkerExit(code, signal));
-    // Job Object 只绑真实 utilityProcess（替身无 OS 进程可绑，亦免测试拉起 powershell）
-    if (process.platform === "win32" && !options.fork) {
+    if (this.jobName && !options.fork) {
       // Electron 44 实测：fork() 返回瞬间 pid 尚未就绪（异步 spawn），同 tick 读取会把 "-MemberPid undefined"
       // 传给 guard → PS 参数绑定失败 exit 1，Job 布防从未生效（每次启动告警）；等 spawn 事件 pid 必就绪后再拉起
       if (this.proc.pid !== undefined) this.attachJobGuard();
@@ -290,6 +305,15 @@ export class CliHostClient implements CliAdapter {
     } else if (summaries.length > 0) {
       this.log("worker-exit-pending", `CliHost worker 退出，中止 ${summaries.length} 条进行中命令：${summaries.join("；")}`);
     }
+    // #99：Worker 单独死亡（崩溃 / 被外杀）时它留下的工具子进程不会随它退出——Job 句柄由 guard 持到宿主死亡才关；
+    // 这里主动终止该 Job 的残留成员，不让命令进程活到应用退出（预期停机走 dispose 的受控终止，不在此列）
+    if (!this.expectingShutdown && this.jobName) {
+      const jobName = this.jobName;
+      void this.jobTerminator(jobName).then(
+        (terminated) => this.log("job-guard", `Worker 已退出，${terminated ? "已终止其 Job 内残留进程" : "其 Job 内无残留进程"}（${jobName}）`),
+        (err) => this.log("job-guard", `终止 Worker Job 残留进程失败（${jobName}）：${err instanceof Error ? err.message : String(err)}`),
+      );
+    }
   }
 
   /** Windows Job Object：把 worker pid 绑进 KILL_ON_JOB_CLOSE job，guard 等 main pid 死亡后退出（宿主任何方式死亡→OS 全灭 CLI 子孙进程，无孤儿） */
@@ -311,7 +335,7 @@ export class CliHostClient implements CliAdapter {
           "-TargetPid",
           String(process.pid),
           "-JobName",
-          `kanban-clihost-${process.pid}`,
+          this.jobName ?? jobNameForPid(process.pid),
         ],
         { stdio: ["ignore", "ignore", "pipe"], windowsHide: true },
       );

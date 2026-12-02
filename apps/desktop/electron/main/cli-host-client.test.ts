@@ -52,8 +52,8 @@ interface Bench {
   workerLogs: Array<[string, string]>;
 }
 
-/** 组装被测 client：注入 fork 替身 + 收集 2 参 log / onWorkerLog 回调（withWorkerLog=false 模拟 Logger 未就绪） */
-function bench(withWorkerLog = true, fullDisposeWaitMs?: number): Bench {
+/** 组装被测 client：注入 fork 替身 + 收集 2 参 log / onWorkerLog 回调（withWorkerLog=false 模拟 Logger 未就绪）；extra 透传其余构造选项（如 #99 的 jobName / jobTerminator） */
+function bench(withWorkerLog = true, fullDisposeWaitMs?: number, extra: { jobName?: string | null; jobTerminator?: (jobName: string) => Promise<boolean> } = {}): Bench {
   const proc = new FakeProc();
   const logKinds: Array<[string, string]> = [];
   const workerLogs: Array<[string, string]> = [];
@@ -64,6 +64,7 @@ function bench(withWorkerLog = true, fullDisposeWaitMs?: number): Bench {
     fork: () => proc,
     log: (kind, detail) => logKinds.push([kind, detail]),
     ...(withWorkerLog ? { onWorkerLog: (kind: string, detail: string) => workerLogs.push([kind, detail]) } : {}),
+    ...extra,
   });
   return { proc, client, logKinds, workerLogs };
 }
@@ -236,5 +237,30 @@ describe("CliHostClient worker 退出处置（#54 spec #52 F 节 M2）", () => {
     b.proc.emitExit(3);
     expect(b.logKinds.filter(([k]) => k === "worker-exit").length).toBe(1);
     expect(b.logKinds.some(([k]) => k === "worker-exit-pending")).toBe(false);
+  });
+
+  it("#99 Worker 单独意外退出：终止其 Job 内残留成员（工具子进程不随 Worker 退出），并记一条 job-guard 结果", async () => {
+    const jobTerminator = vi.fn(async (_jobName: string) => true);
+    const b = bench(true, undefined, { jobName: "kanban-clihost-test", jobTerminator });
+    b.proc.emitExit(1);
+    await vi.waitFor(() => expect(jobTerminator).toHaveBeenCalledWith("kanban-clihost-test"));
+    await vi.waitFor(() => expect(b.logKinds.some(([k, d]) => k === "job-guard" && d.includes("已终止其 Job 内残留进程"))).toBe(true));
+  });
+
+  it("#99 预期停机的 Worker 退出不终止 Job（受控终止已覆盖；超时强杀亦不误触发）", async () => {
+    const jobTerminator = vi.fn(async () => true);
+    const b = bench(true, 10, { jobName: "kanban-clihost-test", jobTerminator });
+    const disposed = b.client.dispose();
+    b.proc.emitExit(0);
+    await disposed;
+    expect(jobTerminator).not.toHaveBeenCalled();
+  });
+
+  it("#99 未绑 Job（注入 fork 且未给 jobName）的意外退出不调用终止器", async () => {
+    const jobTerminator = vi.fn(async () => true);
+    const b = bench(true, undefined, { jobTerminator });
+    b.proc.emitExit(1);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(jobTerminator).not.toHaveBeenCalled();
   });
 });
