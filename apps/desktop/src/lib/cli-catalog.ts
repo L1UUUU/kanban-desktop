@@ -9,7 +9,7 @@ export interface CliCatalogEntry {
   label: string;
   /** 色点 tailwind 类（原型四色；fake 演示用 accent2 蓝） */
   dotCls: string;
-  /** 是否进「＋」新建菜单（codex/claude/opencode 三真实 CLI；fake 仅演示链路不列） */
+  /** 是否进「＋」新建菜单（codex/claude/opencode 三真实 CLI；fake 仅演示链路不列；pi 为隔离入口，分阶段启用前不列） */
   inNewMenu: boolean;
 }
 
@@ -19,6 +19,7 @@ const CATALOG_BY_CLI: Record<CliKind, CliCatalogEntry> = {
   claude: { cli: "claude", label: CLI_LABELS.claude, dotCls: "bg-claude", inNewMenu: true },
   opencode: { cli: "opencode", label: CLI_LABELS.opencode, dotCls: "bg-opencode", inNewMenu: true },
   fake: { cli: "fake", label: CLI_LABELS.fake, dotCls: "bg-accent2", inNewMenu: false },
+  pi: { cli: "pi", label: CLI_LABELS.pi, dotCls: "bg-primary", inNewMenu: false },
 };
 
 /** 目录条目列表（主表顺序） */

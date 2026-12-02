@@ -38,7 +38,7 @@ describe("commandEntry（#89 统一命令条目）", () => {
     const base = { name: "x", description: "", argsHint: null, source: "user", cli: "fake", sourcePath: null, userOnly: false };
     expect(() => commandEntrySchema.parse({ ...base, name: "" })).toThrow();
     expect(() => commandEntrySchema.parse({ ...base, source: "global" })).toThrow();
-    expect(() => commandEntrySchema.parse({ ...base, cli: "pi" })).toThrow();
+    expect(() => commandEntrySchema.parse({ ...base, cli: "not-a-cli" })).toThrow();
     expect(() => commandEntrySchema.parse({ ...base, userOnly: undefined })).toThrow();
   });
 });

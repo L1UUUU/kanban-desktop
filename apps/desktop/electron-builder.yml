@@ -16,9 +16,14 @@ asar: true
 # node-pty 1.1.0 自带 N-API prebuilds（prebuilds/win32-x64，dev 形态 Electron 44 已实证加载），
 # 无需按 Electron ABI 重编；npmRebuild 关闭以避免 node-gyp 拉取 node 头文件（离线不可达且无必要）
 npmRebuild: false
-# node-pty 为原生模块，必须位于 asar 之外可加载路径
+# node-pty 为原生模块，必须位于 asar 之外可加载路径；
+# #99 Pi SDK 的原生 / WASM 资产同样解包：pi-tui 的 .node（N-API 预编译，惰性加载）、quickjs-wasi 与 photon-node 的 .wasm
+# （文本会话不加载，但须保证在 asar 之外可加载；实际落点见 docs/acceptance/pi-packaged/）
 asarUnpack:
   - "**/node_modules/node-pty/**"
+  - "**/node_modules/@earendil-works/pi-tui/native/**"
+  - "**/node_modules/quickjs-wasi/**"
+  - "**/node_modules/@silvia-odwyer/photon-node/**"
 
 # Electron 二进制默认从本机缓存（%LOCALAPPDATA%/electron/Cache）取，缺省时经 ELECTRON_MIRROR 镜像下载，不在此硬编码
 

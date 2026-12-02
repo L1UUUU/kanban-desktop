@@ -33,10 +33,10 @@ export function useCliInstallStatus(transport: CliStatusChannel | null, active: 
   return installed;
 }
 
-/** 禁用判定：仅三真实 CLI 的显式 false 才灰置（fake/pty 无探测恒可选；结果未回不拦） */
+/** 禁用判定：仅三真实 CLI 的显式 false 才灰置（fake/pi 无探测恒可选；结果未回不拦） */
 export function isCliUnavailable(installed: CliInstalledMap | null, cli: CliKind): boolean {
   if (!installed) return false;
-  // fake 恒可用先行返回：CliKind 含 fake 而 CliInstalledMap 仅三真实 CLI，显式收窄替代宽化 cast
-  if (cli === "fake") return false;
+  // fake / pi 恒可用先行返回：CliKind 含二者而 CliInstalledMap 仅三真实 CLI，显式收窄替代宽化 cast（pi 是内嵌运行时，无 exe 可探测）
+  if (cli === "fake" || cli === "pi") return false;
   return installed[cli] === false;
 }

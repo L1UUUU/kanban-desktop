@@ -1,13 +1,14 @@
-// 用途：desktop 场景 Adapter 工厂 —— fake/codex/claude/opencode 构造与 env 开关（KANBAN_DISABLE_* 回切 Fake 演示模式）；utilityProcess worker 与 Main 进程内回退共用
+// 用途：desktop 场景 Adapter 工厂 —— fake/codex/claude/opencode 构造与 env 开关（KANBAN_DISABLE_* 回切 Fake 演示模式）+ pi（#99 隔离入口：Kanban 托管的 Pi 运行时，仅经 cli="pi" 显式到达）；utilityProcess worker 与 Main 进程内回退共用
 import type { LogKind } from "@kanban/ipc-schema";
 import path from "node:path";
-import type { CliAdapter } from "../adapter";
+import { AdapterError, type CliAdapter } from "../adapter";
 import { ClaudeAdapter } from "../claude-adapter";
 import { CodexAdapter } from "../codex-adapter";
 import { FakeAdapter } from "../fake-adapter";
 import { OpenCodeAdapter } from "../opencode-adapter";
 import { createDefaultModelResolver } from "../codex/model-probe";
 import { CLI_REGISTRY } from "../exe-registry";
+import { PiAdapter } from "../pi/pi-adapter";
 
 export interface DesktopAdapterFactoryOptions {
   /** config cliExe.codex 手动覆盖（缺省探测链） */
@@ -74,6 +75,11 @@ export function createDesktopAdapterFactory(options: DesktopAdapterFactoryOption
       });
     }
     if (cli === "fake") return makeFake();
+    if (cli === "pi") {
+      // #99：Pi 运行时的会话历史与专属目录都挂在应用数据目录下（ID03 不碰 ~/.pi）；无数据目录即明确拒绝
+      if (!options.cacheDir) throw new AdapterError("E_INTERNAL", "Pi 运行时缺少应用数据目录，无法启动");
+      return new PiAdapter({ dataDir: options.cacheDir, log: options.log });
+    }
     return makeFake();
   };
 }

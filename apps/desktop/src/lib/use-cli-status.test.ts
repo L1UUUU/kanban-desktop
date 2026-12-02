@@ -17,6 +17,11 @@ describe("isCliUnavailable 禁用判定", () => {
     expect(isCliUnavailable(INSTALLED, "fake")).toBe(false);
   });
 
+  it("pi 是内嵌运行时（无 exe 可探测）：键集不含 pi 也不误判为不可用", () => {
+    expect(isCliUnavailable(INSTALLED, "pi")).toBe(false);
+    expect(isCliUnavailable({ codex: false, claude: false, opencode: false }, "pi")).toBe(false);
+  });
+
   it("三真实 CLI 仅显式 false 灰置（true 不拦）", () => {
     expect(isCliUnavailable(INSTALLED, "codex")).toBe(false);
     expect(isCliUnavailable(INSTALLED, "claude")).toBe(true);

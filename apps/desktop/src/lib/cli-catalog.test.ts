@@ -3,11 +3,12 @@ import { describe, expect, it } from "vitest";
 import { CLI_DOT_CLS, CLI_LABELS, NEW_MENU_CLIS, sessionCliLabel } from "./cli-catalog";
 
 describe("CLI 显示名（卡面标题用）", () => {
-  it("四种 CLI 均有显示名", () => {
+  it("五种 CLI 均有显示名", () => {
     expect(CLI_LABELS.codex).toBe("Codex");
     expect(CLI_LABELS.claude).toBe("Claude");
     expect(CLI_LABELS.opencode).toBe("OpenCode");
     expect(CLI_LABELS.fake).toBe("Fake");
+    expect(CLI_LABELS.pi).toBe("Pi");
   });
 });
 
@@ -27,12 +28,17 @@ describe("「＋」新建菜单收录（顺序即目录顺序）", () => {
     expect(NEW_MENU_CLIS.map((e) => e.cli)).toEqual(["codex", "claude", "opencode"]);
   });
 
+  it("Pi 为隔离入口：不进「＋」菜单（分阶段启用，普通新建入口仍走现有 CLI）", () => {
+    expect(NEW_MENU_CLIS.map((e) => e.cli)).not.toContain("pi");
+  });
+
   it("色点表覆盖全部 CliKind 并含 pty", () => {
     expect(CLI_DOT_CLS).toMatchObject({
       codex: "bg-codex",
       claude: "bg-claude",
       opencode: "bg-opencode",
       fake: "bg-accent2",
+      pi: "bg-primary",
       pty: "bg-pty",
     });
   });

@@ -214,7 +214,7 @@ describe("composer:listCommands 通道（#89 斜杠命令列举）", () => {
   it("请求：cli + cwd 合法往返；cli 枚举外 / 空 cwd 被拒", () => {
     const req = { channel: "composer:listCommands" as const, cli: "claude" as const, cwd: "C:\\project2\\kanban-desktop" };
     expect(ipcRequestSchema.parse(req)).toEqual(req);
-    expect(() => ipcRequestSchema.parse({ ...req, cli: "pi" })).toThrow();
+    expect(() => ipcRequestSchema.parse({ ...req, cli: "not-a-cli" })).toThrow();
     expect(() => ipcRequestSchema.parse({ ...req, cwd: "" })).toThrow();
   });
 

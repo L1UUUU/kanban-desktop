@@ -33,6 +33,8 @@ export const LOG_KINDS = [
   // info / lifecycle
   "shutdown",
   "restore",
+  // info / Pi 运行时（#99）：SDK 加载结果与版本——打包产物能否载入 Pi 的可检索证据
+  "pi-runtime",
   // debug / cli-host（默认静默诊断，映射表显式条目化）
   "readTranscript",
   "text-mismatch",
