@@ -37,8 +37,9 @@ export function createAdapterEventHandler(deps: AdapterEventDeps): (event: Adapt
       if (deps.sessions.applyEvent(event, new Date().toISOString()) === "dropped") return;
       maybeSummarize(event);
     } else {
-      // SkillObservation：同守卫挡 tracker 与转发（projectId 注入与 tracker 接线是事件泵职责，不进 store）
-      if (deps.sessions.shouldDropEvents(event.sessionId)) return;
+      // SkillObservation：登记守卫（#100 / ID01）挡 tracker 与转发——未登记、已删除、已归档的应用会话身份，其业务事件不进证据链
+      //（失效 Worker 的事件在 CliHostClient 代次守卫处已丢弃，到不了这里）
+      if (!deps.sessions.hasRegistered(event.sessionId)) return;
       // SkillObservation → Engine：校验 + tracker 状态机 + stage_events 落库（同 eventId 重放幂等）
       // #16（spec #15 A 节注入点）：进 Engine 前按 sessions 表注入会话项目（Adapter 不感知；转发 renderer 的原始事件不带 projectId）
       // #17：引发的 TrackerChange 经 sendChange 推送 renderer（看板事件驱动刷新）

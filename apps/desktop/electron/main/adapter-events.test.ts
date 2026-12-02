@@ -378,7 +378,7 @@ describe("SkillObservation → Engine 落库（#9 接线）", () => {
     const forwarded2: AdapterEvent[] = [];
     const handler2 = createAdapterEventHandler({
       // 会话在库且未归档未删除（守卫放行，事件到达 tracker 注入点）
-      sessions: { get: () => ({ archivedAt: null, projectId: "p-1" }), shouldDropEvents: () => false } as unknown as ReturnType<
+      sessions: { get: () => ({ archivedAt: null, projectId: "p-1" }), shouldDropEvents: () => false, hasRegistered: () => true } as unknown as ReturnType<
         typeof makeWiring
       >["sessions"],
       engine: { process: (): never => { throw new Error("tracker 爆炸"); } } as unknown as ReturnType<typeof makeWiring>["engine"],
@@ -434,5 +434,30 @@ describe("SkillObservation → Engine 落库（#9 接线）", () => {
       engine.close();
       openDbs.pop();
     }
+  });
+});
+
+// ========== #100 登记守卫（ID01 / ID02：应用会话身份登记后才转发业务事件） ==========
+describe("登记守卫：未登记会话的 SkillObservation 不进证据链（#100）", () => {
+  it("sessions 表里没有这个会话：不进 tracker（stage_events 零记录、不建卡）、不转发 renderer", () => {
+    const w = makeWiring(":memory:");
+    w.handler(verifiedDesignFeature("s-never-registered", "2026-12-02T10:00:00.000Z", "sk-unregistered") as unknown as AdapterEvent);
+    expect(w.forwarded).toEqual([]);
+    expect(w.engine.store.snapshotTables().stageEventCount).toBe(0);
+    expect(w.engine.snapshot()).toEqual([]);
+  });
+
+  it("已登记会话的 SkillObservation 照常进 tracker 并转发（守卫只拦未登记 / 已删除 / 已归档）", () => {
+    const w = makeWiring(":memory:");
+    insertSession(w.db, "s-registered", "p-1");
+    w.handler(verifiedDesignFeature("s-registered", "2026-12-02T10:00:00.000Z", "sk-registered") as unknown as AdapterEvent);
+    expect(w.forwarded).toHaveLength(1);
+    expect(w.engine.store.snapshotTables().stageEventCount).toBe(1);
+  });
+
+  it("运行时事件（ChatEvent）不受登记守卫影响：创建窗口期先到的 session_status 照常转发（新会话登记前的既有语义）", () => {
+    const w = makeWiring(":memory:");
+    w.handler({ sessionId: "s-creating", seq: 1, at: "2026-12-02T10:00:00.000Z", type: "session_status", status: "idle" });
+    expect(w.forwarded).toHaveLength(1);
   });
 });

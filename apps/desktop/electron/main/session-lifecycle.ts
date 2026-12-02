@@ -1,5 +1,5 @@
 // 用途：会话生命周期唯一编排写者（issue #70 C2，spec #57 D 节）—— 归档/取消归档/删除三编排自 ipc.ts、PTY 终端事件落库自 index.ts sink、启动收养编排自 shutdown.ts 收敛于此，进程能力经 SessionProcesses seam 注入（生产 = adapter/PTY 宿主分派，测试 = fake）；session-store 保持纯数据面（status 流转决策全在此，落库经 store）；arch C11 起 seam 扩全量形态 disposeAll/killAll（退出序列 shutdown 亦经此分派，「structured→adapter / pty→宿主」分派知识单点在此）；arch C12 起 create 侧编排收进（session:create/terminal:create 的「原生创建/占位落库/标题派生/首条消息/失败回滚」自 ipc 路由表迁入，insert/delete 生产写路径唯一经此——失败回滚与 remove 走同一「终止+删行」尾部，create/cancelCreate 对偶）
-import { AdapterError, type AdoptSessionInput, type CliAdapter, type CreateSessionInput, type SendTurnInput } from "@kanban/cli-host";
+import { AdapterError, findPiSessionFile, resolvePiPaths, type AdoptSessionInput, type CliAdapter, type CreateSessionInput, type SendTurnInput } from "@kanban/cli-host";
 import { defaultSessionTitle, type CliKind, type ErrorCode, type PermMode, type TerminalCommand } from "@kanban/ipc-schema";
 import type { LogFn } from "./logger";
 import type { PtyHost, SpawnRequest, SpawnResult } from "./pty-host";
@@ -26,6 +26,8 @@ export interface SessionProcesses {
   disposeAll(): Promise<void>;
   /** 全量硬停（arch C11，退出序列第 6 步）：PTY 宿主全停（幂等；Job Object 覆盖任何残留兜底） */
   killAll(): void;
+  /** 首条消息是否已落盘（#100 / ID01）：发送回执不可信（Worker 失联）时按已登记身份读回的持久事实；没有 Kanban 自有持久历史的运行时恒 false（按未落盘回滚） */
+  hasPersistedHistory(rec: { id: string; cli: string; nativeSessionId: string | null }): boolean;
 }
 
 /** 生产 SessionProcesses 装配（index.ts 装配现场与测试夹具共用同一分派）：structured → adapter.forCli(cli) 目录句柄 createSession/adoptSession + sendTurn/interruptTurn/dispose；pty → 宿主 spawn/write/kill（lifecycle 仅对 structured 调 adopt，pty 无进程恢复能力）；arch C11 起全量形态 disposeAll/killAll 承载退出序列（lifecycle 编排不消费） */
@@ -53,6 +55,25 @@ export function createAdapterSessionProcesses(
     writeTerminal: (terminalId, data) => pty.write(terminalId, data),
     disposeAll: () => adapter.dispose(),
     killAll: () => pty.killAll(),
+    // Fake 与三原生 CLI 没有 Kanban 自有的持久历史可查：回执丢失一律按未落盘处理（回滚，既有语义）
+    hasPersistedHistory: () => false,
+  };
+}
+
+/**
+ * 生产装配（index.ts）：通用分派 + Pi 持久历史探针。Pi 会话的历史文件由 Pi 在首条 user / assistant 消息落盘时创建，
+ * 位于 <dataDir>/pi-sessions/<时间戳>_<Pi 会话 id>.jsonl（ADR 0005 实施记录）；「文件存在」即「首条已落盘」——
+ * SDK 先持久化用户消息再发首个模型请求，所以文件不存在时也还没有任何模型请求发出，回滚重发是安全的。
+ */
+export function createHostedSessionProcesses(
+  adapter: CliAdapter,
+  pty: Pick<PtyHost, "spawn" | "write" | "kill" | "killAll">,
+  dataDir: string,
+): SessionProcesses {
+  const sessionsDir = resolvePiPaths(dataDir).sessionsDir;
+  return {
+    ...createAdapterSessionProcesses(adapter, pty),
+    hasPersistedHistory: (rec) => rec.cli === "pi" && rec.nativeSessionId !== null && findPiSessionFile(sessionsDir, rec.nativeSessionId) !== null,
   };
 }
 
@@ -186,6 +207,13 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
         try {
           await deps.procs.sendTurn({ sessionId, text: input.firstMessage });
         } catch (err) {
+          // ID01：非 AdapterError 的失败 = 回执不可信（典型是 Worker 在登记后、IPC 响应前死亡，此时会话已被失联处理置断开）。
+          // 按已登记身份读回持久事实：首条已落盘 → 保留登记行（断开态，恢复入口可读回历史），不回滚、不重跑
+          if (!(err instanceof AdapterError) && deps.procs.hasPersistedHistory({ id: sessionId, cli: input.cli, nativeSessionId: nativeSessionId ?? null })) {
+            deps.sessions.updateStatus(sessionId, "disconnected");
+            deps.log?.("warn", "lifecycle", `首条消息的回执丢失但已落盘，保留会话记录并置断开（不重跑）：${sessionId}`);
+            return { ok: true, sessionId, title, model };
+          }
           const code = err instanceof AdapterError ? err.code : "E_INTERNAL";
           const message = err instanceof Error ? err.message : String(err);
           await terminateAndDelete(deps, { id: sessionId, kind: "structured" }, "首条消息发送失败后的受控终止未成功");

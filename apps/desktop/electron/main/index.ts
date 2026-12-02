@@ -42,13 +42,19 @@ import { openMemoryService } from "./memory-service";
 import { createPtyHost } from "./pty-host";
 import { ProjectStore } from "./project-store";
 import { createResidueController } from "./residue-controller";
-import { createAdapterSessionProcesses, createSessionLifecycle } from "./session-lifecycle";
+import { createHostedSessionProcesses, createSessionLifecycle } from "./session-lifecycle";
 import { SessionStore } from "./session-store";
 import { createLinkedSessionQueries } from "./linked-sessions";
 import { createShutdownOrchestrator } from "./shutdown";
+import { createWorkerLossHandler, type WorkerExit } from "./worker-loss";
 
 // #53：Main 侧唯一日志深模块实例（whenReady 二实例守卫后创建；模块级因 createHostedAdapter/loadResidueSeed 等闭包引用）
 let logger: Logger;
+
+// #100：Worker 生命周期回调（CliHostClient → Main）。托管 adapter 先于会话库 / 生命周期 / 事件发送器创建，而回调在启动早期就可能被触发
+//（Worker 启动即崩），所以经晚绑定接入：whenReady 里各依赖就绪后赋值，赋值前是安全空实现（不重建、不通知）
+let handleWorkerLoss: (exit: WorkerExit) => void = () => undefined;
+let readoptSessions: () => Promise<void> = () => Promise.resolve();
 
 /** #53（spec #52 E 节）：cli-host/shutdown/restore 的 (kind, detail) 2 参回调 → 集中映射表 → Logger（签名不变，只换注入目标） */
 const logKind = (kind: string, detail: string): void => {
@@ -70,7 +76,19 @@ function createHostedAdapter(appConfig: AppConfig): CliAdapter {
     try {
       // log：Job guard 失败等治理事件不再静默（#29 复盘：guard 脚本缺陷曾长期无感知）；#53 起走集中 kind 映射进统一日志；
       // onWorkerLog：#54 —— worker 经 {log} 消息上报的 CLI stderr/协议异常分派进同一映射表（source 强制 worker）
-      return new CliHostClient({ workerPath, dataDir, codexExe: appConfig.cliExe.codex, claudeExe: appConfig.cliExe.claude, opencodeExe: appConfig.cliExe.opencode, fullDisposeWaitMs: appConfig.shutdown.graceMs, log: logKind, onWorkerLog: logKindAsWorker });
+      // onWorkerExit / onWorkerStart：#100 —— Worker 意外退出时做 Main 侧失联处理；失联后下一条命令触发按需重建，重建后先把会话重新收养为断开态
+      return new CliHostClient({
+        workerPath,
+        dataDir,
+        codexExe: appConfig.cliExe.codex,
+        claudeExe: appConfig.cliExe.claude,
+        opencodeExe: appConfig.cliExe.opencode,
+        fullDisposeWaitMs: appConfig.shutdown.graceMs,
+        log: logKind,
+        onWorkerLog: logKindAsWorker,
+        onWorkerExit: (info) => handleWorkerLoss({ code: info.code, signal: info.signal }),
+        onWorkerStart: () => readoptSessions(),
+      });
     } catch (e) {
       // 告警文本为 packaged-smoke.cjs 的 stderr 断言锚点，字面不可变；warn 级经 Logger 双写仍走 console.error/stderr
       logger.log("warn", "cli-host", `utilityProcess 托管不可用，回退进程内：${e instanceof Error ? e.message : String(e)}`);
@@ -227,7 +245,10 @@ app.whenReady().then(async () => {
   // #17：tracker 变更出站过 schema 校验后经 tracker:event 转发 renderer（看板事件驱动刷新；与 chat:event/terminal:event 同模式）
   const sendTrackerChange = createValidatedSender(trackerChangeSchema, "tracker:event", getMainWindow);
   // #95（ADR 0003 决策 2 摘要段）：首轮 idle 触发一次性异步摘要，完成经 session:event 轻通道推送刷新侧栏
+  // #100：同一轻通道另承载 Worker 失联判定（会话置断开）的通知 renderer
   const sendSessionEvent = createValidatedSender(sessionEventSchema, "session:event", getMainWindow);
+  // #100 / ID02：Worker 失联处理——受影响的结构化会话统一置断开并通知 renderer（恢复入口 = 断开态；不自动重发）
+  handleWorkerLoss = createWorkerLossHandler({ sessions, notify: sendSessionEvent, log: logger.log });
   // arch C10：chat:event 载荷已在 adapter-events 事件泵出站过 adapterEventSchema 校验（parse 前置），发送器走免二次校验变体
   const sendChatEvent = createPassthroughSender<AdapterEvent>("chat:event", getMainWindow);
   adapter.subscribe(
@@ -283,12 +304,15 @@ app.whenReady().then(async () => {
   // 进程能力经 SessionProcesses seam 分派（structured → adapter；pty → 宿主 kill）；
   // arch C11：procs 单实例同时供下方退出序列消费（shutdown 的取消/终止/全量 dispose/PTY 全停同走分派单点）；
   // 声明于 ptyHost 之后（procs 引用宿主）——上方 PTY 回调闭包捕获本绑定，同步紧邻赋值后才可能发生首个 spawn，无空窗
-  const procs = createAdapterSessionProcesses(adapter, ptyHost);
+  // #100：生产装配带 Pi 持久历史探针（首条消息回执丢失时按已登记身份读回持久事实，Pi 会话文件在 <userData>/pi-sessions）
+  const procs = createHostedSessionProcesses(adapter, ptyHost, app.getPath("userData"));
   const lifecycle = createSessionLifecycle({
     sessions,
     procs,
     log: logger.log,
   });
+  // #100：Worker 失联后按需重建完成时，把未归档结构化会话重新收养为断开态——恢复入口（readHistory / resume）才在新 Worker 上可用
+  readoptSessions = () => lifecycle.adoptRestored();
 
   // 重开恢复编排（#13/spec H，#70 起经 lifecycle 唯一写者）：DB 中未归档结构化会话收养登记 disconnected（readHistory/resume 可续），
   // PTY 统一断开；置于 lifecycle 就绪后（原序为事件泵订阅与 PTY 宿主创建之间，均无 spawn/事件源，顺序等价）

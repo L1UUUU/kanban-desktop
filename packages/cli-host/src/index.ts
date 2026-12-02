@@ -34,3 +34,6 @@ export { createDesktopAdapterFactory, type DesktopAdapterFactoryOptions } from "
 // #29 C5 演进：run-once 一次性执行（spec #27 C 节）+ Job guard 脚本单一事实源
 export { RunOnceRunner, DEFAULT_RUN_ONCE_TIMEOUT_MS, type RunOnceInput, type RunOnceResult } from "./host/run-once";
 export { JOB_GUARD_PS, JOB_TERMINATE_PS, terminateNamedJob } from "./host/job-guard";
+// #100：Pi 会话目录与会话文件定位（不依赖 SDK；Main 的首条落盘探针与 Worker 的历史读回共用同一规则）
+export { resolvePiPaths, toPiSessionId, type PiPaths } from "./pi/session-store";
+export { findPiSessionFile } from "./pi/session-file";
