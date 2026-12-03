@@ -1,10 +1,11 @@
 // 用途：会话标题状态机整机 E2E（#94/#95 / ADR 0003）—— 首条消息派生标题即时更新（含截断）→ 侧栏铅笔行内重命名（manual 终态）→ 再发消息不覆盖；PTY 行豁免（标题 shell 回写不变、无重命名入口）；T2 首轮摘要：turn 结束 → 固定值摘要经 session:event 推送翻转侧栏、摘要进行中手动重命名不被覆盖
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "title-repo";
 
@@ -31,6 +32,7 @@ async function launchApp(extraEnv: Record<string, string> = {}): Promise<{ app: 
       ...extraEnv,
     },
   });
+  const proc = app.process();
   const win = await app.firstWindow();
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
   await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -38,16 +40,8 @@ async function launchApp(extraEnv: Record<string, string> = {}): Promise<{ app: 
     app,
     win,
     cleanup: async () => {
-      for (let i = 0; i < 20; i += 1) {
-        try {
-          rmSync(userData, { recursive: true, force: true });
-          rmSync(join(repoDir, ".."), { recursive: true, force: true });
-          return;
-        } catch {
-          await new Promise((r) => setTimeout(r, 500));
-        }
-      }
-      console.warn(`[e2e] 临时目录仍被占用，跳过清理：${userData}`);
+      await rmBestEffort(userData, proc);
+      await rmBestEffort(join(repoDir, ".."));
     },
   };
 }

@@ -1,11 +1,12 @@
 // 用途：阶段 1 验收截图编排（issue #14 / spec I 验证要求）—— Fake 链路注入目标状态后截图存 docs/acceptance/stage1/screenshots/，断言随截图进行，兼作关键交互实测记录；两测例分别覆盖单窗口状态集与徽标/断开恢复（需重启编排）
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "kb-shot-repo";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage1/screenshots");
@@ -21,19 +22,6 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string; w
   mkdirSync(worktreeDir, { recursive: true });
   writeFileSync(join(worktreeDir, ".git"), `gitdir: ${join(repoDir, ".git", "worktrees", "kb-shot-wt")}\n`, "utf8");
   return { userData, repoDir, repoRoot, worktreeDir };
-}
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离；pickDirectory 可指定） */

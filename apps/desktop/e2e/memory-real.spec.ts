@@ -5,13 +5,14 @@
 // editSummary 人工编辑 → 再提取走 proposed 不覆盖 → 对比弹层二选一收尾；
 // 截图/隔离报告/模型调用台账归档 docs/acceptance/stage3/real-evidence/（沿 stage2 real-evidence 模式）。
 import { test, expect, _electron, type ElectronApplication, type Locator, type Page } from "@playwright/test";
-import { copyFileSync, type Dirent, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, type Dirent, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { homedir, tmpdir } from "node:os";
 import { execSync } from "node:child_process";
 import { join, relative, resolve } from "node:path";
 import { artifactPath, shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const REAL = process.env.KANBAN_REAL_E2E === "1";
 test.skip(!REAL, "真实验收：需 KANBAN_REAL_E2E=1 且本机 Claude/Codex 已装已认证");
@@ -54,19 +55,6 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
   mkdirSync(join(repoDir, ".git"), { recursive: true });
   writeFileSync(join(repoDir, "NOTES.md"), NOTES_MD, "utf8");
   return { userData, repoDir, repoRoot };
-}
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[real-e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动真实应用（不打 KANBAN_DISABLE_*：Claude/Codex 走真实 Adapter；userData 与 pick 目录隔离） */

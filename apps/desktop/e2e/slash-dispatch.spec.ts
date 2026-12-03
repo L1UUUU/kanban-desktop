@@ -1,10 +1,11 @@
 // 用途：斜杠派发闭环整机 E2E（issue #92 / spec #82 E 块；ADR 0004 零内置）—— 真 preload/IPC/Main/FakeAdapter 全链：codex 匹配客户端展开（展开文本为用户气泡与 wire 载荷）、未匹配原样发送（/foo 与 claude 会话未匹配透传）、命令文件缺失 fail-closed 错误卡（不静默）
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, unlinkSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "kb-slash-dispatch";
 /** codex prompt fixture 正文（占位符 $ARGUMENTS/$1 随发送期展开替换） */
@@ -39,6 +40,7 @@ async function launchApp(): Promise<{ app: ElectronApplication; win: Page; goneF
       KANBAN_DISABLE_CODEX: "1",
     },
   });
+  const proc = app.process();
   const win = await app.firstWindow();
   // 注册项目（斜杠命令目录与 PTY 草稿的 cwd 都挂项目）
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
@@ -48,16 +50,8 @@ async function launchApp(): Promise<{ app: ElectronApplication; win: Page; goneF
     win,
     goneFile,
     cleanup: async () => {
-      for (let i = 0; i < 20; i += 1) {
-        try {
-          rmSync(userData, { recursive: true, force: true });
-          rmSync(join(repoDir, ".."), { recursive: true, force: true });
-          return;
-        } catch {
-          await new Promise((r) => setTimeout(r, 500));
-        }
-      }
-      console.warn(`[e2e] 临时目录仍被占用，跳过清理：${userData}`);
+      await rmBestEffort(userData, proc);
+      await rmBestEffort(join(repoDir, ".."));
     },
   };
 }

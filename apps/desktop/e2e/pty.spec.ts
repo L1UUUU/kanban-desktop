@@ -1,24 +1,12 @@
 // 用途：PTY 终端全链 E2E（#12 验收第 2 条 + 工单 E2E 项；#60 草稿语义）—— 真实 ConPTY PowerShell：点「＋」只开草稿（不落库不进侧栏）→ 首个键入触发创建 → 回显 → 切结构化会话再切回（终端内容保留、进程仍活）→ 显式停止 → 重启恢复断开态条目
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "e2e-pty";
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
-}
 
 /** 建隔离 fixture：独立 userData + 伪 git 主仓库目录 */
 function makeFixture(): { userData: string; repoDir: string } {

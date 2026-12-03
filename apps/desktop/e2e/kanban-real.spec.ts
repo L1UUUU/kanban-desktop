@@ -1,11 +1,12 @@
 // 用途：真实最小集 E2E（issue #22 / spec #15 Testing 7）—— env-gated（KANBAN_REAL_E2E=1）：真实 Claude 会话 Skill 真调用 → hook verified design-feature 自动建卡（hook 链路端到端）；真实 OpenCode /implement-spec → self_reported → uncertain → UI 手动确认 → 后续 Claude verified implement-spec 转正；截图/hook 日志/CLI 版本留证 docs/acceptance/stage2/real-evidence/
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { execSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { artifactPath, shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const REAL = process.env.KANBAN_REAL_E2E === "1";
 test.skip(!REAL, "真实最小集：需 KANBAN_REAL_E2E=1 且本机三 CLI 已装已认证");
@@ -40,19 +41,6 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
     "utf8",
   );
   return { userData, repoDir, repoRoot };
-}
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[real-e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动真实应用（不打 KANBAN_DISABLE_*：Claude/OpenCode 走真实 Adapter；userData 与 pick 目录隔离） */

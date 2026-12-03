@@ -1,9 +1,10 @@
 // 用途：Fake 链路 E2E（#6 验收第 3 条自动化）—— 多轮对话 + 审批三键真实改变后续输出 + 取消保留会话 + 权限切换，全部经真 preload/IPC 全链（#7 起：先注册项目再建会话，userData 按测试隔离）
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "fake-chat-repo";
 
@@ -30,6 +31,7 @@ async function launchApp(): Promise<{ app: ElectronApplication; win: Page; clean
       KANBAN_DISABLE_OPENCODE: "1",
     },
   });
+  const proc = app.process();
   const win = await app.firstWindow();
   // 空态引导 → 注册 → 项目行；再经「＋」菜单建首个会话（原型一致项 2；exact=项目行文本精确匹配，侧栏「看板」入口的项目指示不含项目名整串）
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
@@ -37,18 +39,9 @@ async function launchApp(): Promise<{ app: ElectronApplication; win: Page; clean
   return {
     app,
     win,
-    // Windows 下 electron/Crashpad 子进程退出有延迟锁 userData：尽力清理，仍锁则告警放行（%TEMP% 由系统清理）
     cleanup: async () => {
-      for (let i = 0; i < 20; i += 1) {
-        try {
-          rmSync(userData, { recursive: true, force: true });
-          rmSync(join(repoDir, ".."), { recursive: true, force: true });
-          return;
-        } catch {
-          await new Promise((r) => setTimeout(r, 500));
-        }
-      }
-      console.warn(`[e2e] 临时目录仍被占用，跳过清理：${userData}`);
+      await rmBestEffort(userData, proc);
+      await rmBestEffort(join(repoDir, ".."));
     },
   };
 }

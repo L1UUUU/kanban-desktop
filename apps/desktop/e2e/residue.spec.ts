@@ -1,9 +1,10 @@
 // 用途：残留通知条整机 E2E（#49 spec #40 US19–22 / I-4）—— 预置 fake 检测结果（KANBAN_TEST_RESIDUE_JSON 种子 JSON，参照 memory-seed.ts 预置思路）驱动：通知条与进程表呈现（原型 d4 必须一致项）、「无会话记录」默认不勾选、勾选清理流程（fake kill 全 killed → 表清空条消失）、忽略本次；无种子（KANBAN_USER_DATA 隔离跳过机器级枚举）时不出现任何残留 UI（无残留不打扰）
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 /** fake 残留清单（与 jsdom 密封测试样本同形；pid 取独立值避免与真实进程混淆；第三条为「疑似」回落行——不精确匹配、默认不勾选） */
 const SEED_PROCESSES = [
@@ -24,19 +25,6 @@ function makeFixture(withSeed: boolean): { userData: string; seedPath?: string; 
     writeFileSync(seedPath, JSON.stringify(SEED_PROCESSES), "utf8");
   }
   return { userData, seedPath, roots };
-}
-
-/** 尽力删除目录：Windows 下 electron 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 主工作区（侧栏 + 中央区）须铺满顶部条之下的全部剩余高度：底部与视口齐平，不露应用底色 */

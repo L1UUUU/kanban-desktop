@@ -3,7 +3,7 @@
 // 模型全部来自测试进程内启动的可控本机测试网关（KANBAN_TEST_GATEWAY_URL），不碰真实模型。驱动方式：真 UI 操作 + preload→main→worker IPC 断言；
 // Pi 会话经现有聊天 IPC 的隔离入口（session:create cli="pi"）创建——「＋」菜单在分阶段启用前不出现 Pi。
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,6 +12,7 @@ import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { descendantsOf, processesWithMarker, queryNamedJob, snapshotProcesses, waitForCondition } from "./helpers/job-object";
 import { PACKAGED_EXE, PACKAGED_SKIP_REASON, launchPackagedApp, packagedAppInfo, waitForUserLog } from "./helpers/packaged-app";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 test.skip(!PACKAGED_EXE, PACKAGED_SKIP_REASON);
 test.setTimeout(240_000);
@@ -23,18 +24,6 @@ const ARCHIVE_DIR = resolve(__dirname, "../../../docs/acceptance/pi-packaged");
 const PI_SDK_VERSION = "1.7.0";
 /** JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE */
 const KILL_ON_JOB_CLOSE = 0x2000;
-
-/** 尽力删除临时目录（Windows 下 Electron/Crashpad 子进程退出有延迟锁） */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-}
 
 type AppInfo = Awaited<ReturnType<typeof packagedAppInfo>>;
 
@@ -246,7 +235,7 @@ test("工具调用：批准前文件不存在 → 允许一次后存在；再来
   } finally {
     await closeApp(app);
     await t.cleanup();
-    for (const f of [fileA, fileB]) rmSync(f, { force: true });
+    for (const f of [fileA, fileB]) await rmBestEffort(f);
   }
 });
 

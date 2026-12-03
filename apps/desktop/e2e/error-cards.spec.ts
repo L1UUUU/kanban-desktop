@@ -2,11 +2,12 @@
 // 四类 + 未知兜底卡呈现与动作流转（重试重发 / 打开 PTY 终端 / 恢复会话 / 知道了）+ spawn 创建失败侧栏卡（KANBAN_FAKE_CREATE_FAIL_FIRST 注入，重试创建成功收敛）
 // + #56（spec #52 验收 2 C 类）：spawn 失败日志留痕断言（E_SPAWN_NOT_FOUND + kind/cli 关联标识）
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readRunEntries } from "./log-run";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "kb-errcard";
 
@@ -17,19 +18,6 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
   const repoDir = join(repoRoot, PROJECT_NAME);
   mkdirSync(join(repoDir, ".git"), { recursive: true });
   return { userData, repoDir, repoRoot };
-}
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离） */

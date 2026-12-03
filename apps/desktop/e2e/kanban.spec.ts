@@ -1,10 +1,11 @@
 // 用途：看板视图 E2E（#18/#19/#20 验收 + #22 全流程串测 + #84 卡片行内重命名）—— 侧栏「看板」入口 → 五列看板（Fake 全链）；verified design-feature 自动建卡实时出现；视图切换回聊天会话仍在；重启后 kanban:list 再水化看板与退出前一致（#18，对照原型一致项 1/2/3）；#19 详情面板全套操作往返（编辑/修正/确认/删除/建卡，对照原型一致项 4/5）；#20 关联管理往返（关联已有/解除/卡片建会话/跳转/会话徽标，对照原型一致项 4 关联区/6）；#22 单条连续旅程串完全部环节（入口→建卡→关联→修正→确认→删除→重启）；#84 建卡即命名 + 悬浮重命名 → 重启标题不回退
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "kb-kanban-board";
 
@@ -15,19 +16,6 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
   const repoDir = join(repoRoot, PROJECT_NAME);
   mkdirSync(join(repoDir, ".git"), { recursive: true });
   return { userData, repoDir, repoRoot };
-}
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离） */

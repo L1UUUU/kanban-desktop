@@ -1,10 +1,11 @@
 // 用途：生命周期与退出治理 E2E（#13 验收 1/2/3/5）—— 切页/并行不停止（流式中回切增量无缝）、正常退出无孤儿进程（OS 句柄级断言）、重启恢复（断开会话读取原生历史并恢复→续聊）、主仓库并行冲突提示条出现/消失
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "kb-lifecycle";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
@@ -18,19 +19,6 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
   const repoDir = join(repoRoot, PROJECT_NAME);
   mkdirSync(join(repoDir, ".git"), { recursive: true });
   return { userData, repoDir, repoRoot };
-}
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离） */

@@ -3,26 +3,14 @@
 // 重启后历史与配置正确；失败注入：Fake 创建失败可重试（KANBAN_FAKE_CREATE_FAIL_FIRST）与终端启动失败回删无孤儿行可重试。
 // 草稿 UI 级失败重试（缓冲保留/继续输入即重试）由 A 类 terminal-draft.test.ts / ChatWorkspace.test.tsx 覆盖，本 spec 走 Main 编排面（直连 invoke 先例 lifecycle.spec）。
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { FAKE_SUMMARY_TITLE } from "./helpers/fake-summary";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "kb-lc-repo";
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
-}
 
 /** 建隔离 fixture：独立 userData + 伪 git 主仓库目录 */
 function makeFixture(): { userData: string; repoDir: string; repoRoot: string } {

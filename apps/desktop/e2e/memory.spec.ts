@@ -4,27 +4,14 @@
 // 原型一致项 1–8 逐条真实渲染走查，截图归档 docs/acceptance/stage3/screenshots/（沿 #22 模式）。
 // 已知边界：四步进度/取消的进行中态需真实模型调用（run-once 仅真实 CLI，无 fake），由 #31/#32 B 类 e2e 与 #33 组件测试覆盖；本票预置数据只能走到失败/取消终态卡。
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { SEED, SEED_PROJECT_NAME, SEED_REQ2_TITLE, SEED_REQ_TITLE, seedMemoryFixture, type MemorySeed } from "./memory-seed";
 import { shot } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 /** 截图归档目录（docs/acceptance/stage3/screenshots，沿 #22 阶段 2 验收目录约定） */
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage3/screenshots");
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
-}
 
 /** 启动被测应用（种子 userData + 伪 git 仓库目录；Fake 演示链路） */
 async function launchApp(seed: MemorySeed): Promise<{ app: ElectronApplication; win: Page }> {

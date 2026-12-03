@@ -1,9 +1,10 @@
 // 用途：斜杠补全菜单整机 E2E（issue #90 / spec #82 E 块；ADR 0004 零内置）—— 真 preload/IPC/Main CommandCatalog/FakeAdapter 全链：输入 / 弹菜单为空态引导（fake 会话无命令源，不填充占位命令）、Esc 关闭同 token 不重开（token 改变复弹）
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 /** 建隔离 fixture：独立 userData（无项目无会话 → boot 自动打开 Fake 演示草稿，草稿态即被测面） */
 function makeFixture(): { userData: string } {
@@ -22,20 +23,13 @@ async function launchApp(): Promise<{ app: ElectronApplication; win: Page; clean
       KANBAN_DISABLE_OPENCODE: "1",
     },
   });
+  const proc = app.process();
   const win = await app.firstWindow();
   return {
     app,
     win,
     cleanup: async () => {
-      for (let i = 0; i < 20; i += 1) {
-        try {
-          rmSync(userData, { recursive: true, force: true });
-          return;
-        } catch {
-          await new Promise((r) => setTimeout(r, 500));
-        }
-      }
-      console.warn(`[e2e] 临时目录仍被占用，跳过清理：${userData}`);
+      await rmBestEffort(userData, proc);
     },
   };
 }

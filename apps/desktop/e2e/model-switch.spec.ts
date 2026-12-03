@@ -3,11 +3,12 @@
 // 失败回滚（KANBAN_FAKE_SETMODEL_FAIL_FIRST 注入）：chip 回滚切换前值 + 会话内错误卡原文展示（含模型名）+ 会话仍可继续。
 // 截图归档 docs/acceptance/model-combobox/（KANBAN_UPDATE_SCREENSHOTS=1 时写回）。
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "kb-model-switch";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/model-combobox");
@@ -19,19 +20,6 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
   const repoDir = join(repoRoot, PROJECT_NAME);
   mkdirSync(join(repoDir, ".git"), { recursive: true });
   return { userData, repoDir, repoRoot };
-}
-
-/** 尽力删除目录：Windows 下 electron 子进程退出有延迟，重试后仍锁则告警放行（不应判定测试失败） */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离；extraEnv 透传切换失败注入） */

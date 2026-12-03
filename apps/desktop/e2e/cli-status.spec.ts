@@ -1,9 +1,10 @@
 // 用途：CLI 安装状态「＋」菜单禁用态整机 E2E（#80 spec #75）—— KANBAN_TEST_CLI_STATUS_JSON 种子驱动（Fake 会话链路与菜单显示状态解耦）：侧栏项目「＋」与详情面板「＋新建会话」两处菜单未装项灰置 + 「未安装」标注 + 点击无效（不出现草稿）；已装项与 PTY 恒可选；种子翻转（模拟装完）后重开菜单恢复可选（无需重启应用）
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "e2e-cli-status";
 
@@ -17,19 +18,6 @@ function makeFixture(): { userData: string; repoDir: string; seedPath: string; r
   const seedPath = join(seedDir, "cli-status.json");
   writeFileSync(seedPath, JSON.stringify({ codex: true, claude: false, opencode: true }), "utf8");
   return { userData, repoDir, seedPath, roots: [userData, repoRoot, seedDir] };
-}
-
-/** 尽力删除目录：Windows 下 electron 子进程退出有延迟，重试后仍锁则告警放行（不应判定测试失败） */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动应用：Fake 会话链路（DISABLE_*）+ userData 隔离 + 固定目录选择 + cli:status 种子探测 */

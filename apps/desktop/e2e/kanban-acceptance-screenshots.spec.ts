@@ -1,10 +1,11 @@
 // 用途：阶段 2 验收截图编排（issue #22 / spec #15 H 节验证要求）—— Fake 链路注入目标状态后截图存 docs/acceptance/stage2/screenshots/，逐条覆盖原型 7 条必须一致项 + 无项目空板；断言随截图进行，兼作关键交互实测记录（建卡/关联/修正/确认/删除/卡片建会话/同名提示/视图切换）
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
+import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const PROJECT_NAME = "kb-s2-shot-repo";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage2/screenshots");
@@ -23,19 +24,6 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string; c
   const claudeCfg = mkdtempSync(join(tmpdir(), "kb-s2-claude-cfg-"));
   mkdirSync(join(claudeCfg, "skills", "design-feature"), { recursive: true });
   return { userData, repoDir, repoRoot, claudeCfg };
-}
-
-/** 尽力删除目录：Windows 下 electron/Crashpad 子进程退出有延迟，重试后仍锁则告警放行 */
-async function rmBestEffort(target: string): Promise<void> {
-  for (let i = 0; i < 20; i += 1) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 500));
-    }
-  }
-  console.warn(`[e2e] 临时目录仍被占用，跳过清理：${target}`);
 }
 
 /** 启动应用（Fake 演示链路 + CLAUDE_CONFIG_DIR 指向隔离用户级基准 → 同名检测可触发且不污染真实用户目录） */
