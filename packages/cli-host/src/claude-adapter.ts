@@ -5,7 +5,7 @@ import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import type { LogKind, AdapterEvent, ApprovalSuggestion, ChatEvent, ChatEventSeed, CommandEntry, ModelEntry, PermMode, SessionStatus, SkillObservation, TranscriptEvent } from "@kanban/ipc-schema";
 import { transformHookEvents } from "@kanban/tracker";
-import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type CreateSessionInput, type CreateSessionResult, type DisposeInput, type ListCommandsInput, type ListModelsInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput } from "./adapter";
+import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type CreateSessionInput, type CreateSessionResult, type DisposeInput, type ListCommandsInput, type ListModelsInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput, type SetPermModeInput } from "./adapter";
 import { ExeResolveCache, mapSpawnFailure } from "./exe-chain";
 import { CLAUDE_EXE_CHAIN } from "./claude/exe";
 import { listClaudeSkillCommands } from "./claude/skill-commands";
@@ -269,6 +269,11 @@ export class ClaudeAdapter implements CliAdapter, CliDirectory {
     }
     s.model = actual; // 回写实际名：resume 重 spawn 以 --model 携带（spec #75：切换不因进程重启丢失）
     return { model: actual };
+  }
+
+  /** 运行中切档（#102）：原生 CLI 的权限档位在进程启动参数里已定——只记录会话档位（恢复 / 重启后按它拉起），当前进程不变 */
+  async setPermMode(input: SetPermModeInput): Promise<void> {
+    this.requireSession(input.sessionId).permMode = input.permMode;
   }
 
   /**

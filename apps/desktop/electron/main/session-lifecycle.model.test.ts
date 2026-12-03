@@ -43,6 +43,7 @@ function makeProcs(modelByCreate = "fake/model-a"): { procs: SessionProcesses; a
     disposeAll: async () => undefined,
     killAll: () => undefined,
     hasPersistedHistory: () => false,
+    setPermMode: async () => undefined,
   };
   return { procs, adopted, created };
 }

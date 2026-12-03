@@ -188,6 +188,7 @@ describe.skipIf(!E2E)("OpenCodeAdapter 真实集成（env-gated）", () => {
     listModels: (i) => adapter.listModels(i),
     listCommands: (i) => adapter.listCommands(i),
     setModel: (i) => adapter.setModel(i),
+    setPermMode: (i) => adapter.setPermMode(i),
     summarizeTitle: (id) => adapter.summarizeTitle(id),
     interruptTurn: (id) => adapter.interruptTurn(id),
     resolveApproval: (i) => adapter.resolveApproval(i),

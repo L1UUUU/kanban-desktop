@@ -90,7 +90,8 @@ export function Composer({
             <ModelCombobox cli={session.cli} cwd={session.cwd} value={session.model} onChange={actions.onModelChange} catalog={models} disabled={busy} />
           )}
           <span className="flex-1" />
-          {running ? (
+          {/* #102 / US08：等待审批时也可取消（running 与 waiting 都显示停止）；等待期间仍可发消息（进入排队），故 waiting 下「发送」并存 */}
+          {busy ? (
             <button
               type="button"
               className="h-[30px] rounded-full border border-destructive px-4 text-xs text-destructive hover:bg-destructive/10"
@@ -98,7 +99,8 @@ export function Composer({
             >
               ⏹ 停止输出
             </button>
-          ) : (
+          ) : null}
+          {running ? null : (
             <button
               type="button"
               disabled={text.trim().length === 0 || piModel.blocked}

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { LogKind, AdapterEvent, ApprovalDecision, ApprovalSuggestion, ChatEvent, ChatEventSeed, CommandEntry, ModelEntry, PermMode, SessionStatus, SkillObservation, TranscriptEvent } from "@kanban/ipc-schema";
-import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type CreateSessionInput, type CreateSessionResult, type DisposeInput, type ListCommandsInput, type ListModelsInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput } from "./adapter";
+import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type CreateSessionInput, type CreateSessionResult, type DisposeInput, type ListCommandsInput, type ListModelsInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput, type SetPermModeInput } from "./adapter";
 import { mapSpawnFailure } from "./exe-chain";
 import type { OpenCodeSseEvent, OpenCodeServerClientLike } from "./opencode/client";
 import { OpenCodeServerHost, type OpenCodeServerHostLike, type OpenCodeServerHostOptions } from "./opencode/server-host";
@@ -263,6 +263,11 @@ export class OpenCodeAdapter implements CliAdapter, CliDirectory {
     const s = this.requireSession(input.sessionId);
     s.model = input.model;
     return { model: input.model };
+  }
+
+  /** 运行中切档（#102）：原生 CLI 的权限档位在进程启动参数里已定——只记录会话档位（恢复 / 重启后按它拉起），当前进程不变 */
+  async setPermMode(input: SetPermModeInput): Promise<void> {
+    this.requireSession(input.sessionId).permMode = input.permMode;
   }
 
   /** 一次性标题摘要（#95 / ADR 0003 决策 3）：opencode 降级返回 null——prompt API 需会话上下文，一次性摘要不适用（保留 fallback 派生标题） */

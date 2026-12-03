@@ -5,7 +5,7 @@ import type { AgentSession, DefaultResourceLoader, ModelRuntime, SessionManager 
 import type { LogKind, PermMode } from "@kanban/ipc-schema";
 import type { PiSdk } from "./load-sdk";
 import { createPiResourceLoader, createPiSettings } from "./session-resources";
-import { ToolGate, createAskAlwaysPolicy, type ApprovalBridge, type ToolPolicy } from "./tool-gate";
+import { ToolGate, createAskAlwaysPolicy, type ApprovalBridge, type ToolCallRequest, type ToolPolicy } from "./tool-gate";
 
 /** 启用的 Pi 工具集（P6）：read / edit / write / bash，Windows 另加 powershell；不启用 grep / find（执行期会联网下载二进制）与 ls */
 export const PI_TOOL_NAMES: string[] = process.platform === "win32" ? ["read", "edit", "write", "bash", "powershell"] : ["read", "edit", "write", "bash"];
@@ -26,8 +26,10 @@ export interface PiSessionOptions {
   sessionManager: SessionManager;
   /** 会话当前权限档位（运行中切档后下次工具调用即生效） */
   getMode(): PermMode;
-  /** 档位判定策略（#102 的扩展入口）；缺省「每个工具调用都询问」 */
+  /** 档位判定策略（#102 的三档策略经 PiAdapter 按会话范围构造后传入）；缺省「每个工具调用都询问」 */
   policy?: ToolPolicy;
+  /** 「总是允许」的操作键算法（#102：工具名 + 规范化后的目标）；缺省「工具名 + 规范化参数」 */
+  keyOf?: (call: ToolCallRequest) => string;
   /** 宿主审批桥 */
   bridge: ApprovalBridge;
   /** Skill 目录（#103 / US10）：只从这些目录加载 Skill，顺序即同名优先级（项目近 → 远，用户级最后）；缺省不加载任何 Skill */
@@ -50,6 +52,7 @@ export async function openPiSession(sdk: PiSdk, options: PiSessionOptions): Prom
     policy: options.policy ?? createAskAlwaysPolicy(),
     bridge: options.bridge,
     getMode: options.getMode,
+    ...(options.keyOf ? { keyOf: options.keyOf } : {}),
   });
   const resourceLoader = createPiResourceLoader(sdk, {
     cwd: options.cwd,

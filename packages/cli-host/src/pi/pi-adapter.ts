@@ -23,6 +23,7 @@ import {
   type ResolveApprovalInput,
   type SendTurnInput,
   type SetModelInput,
+  type SetPermModeInput,
 } from "../adapter";
 import {
   fetchGatewayCatalog,
@@ -44,7 +45,8 @@ import { catalogFromSkills, listSkillEntries, toSkillCommandEntries, type SkillE
 import { orderedSkillRoots, resolveSkillDirs, type SkillDirs } from "./skill-dirs";
 import { resolveSkillCommand, unreadableSkillFile } from "./skill-command";
 import { emptySkillEvidence, noteLoadedSkill, settleSkillObservation, skillBlockText, type SkillTurnEvidence, type SkillTurnStatus } from "./skill-observation";
-import { ToolGate, operationKey, type ApprovalBridge, type ToolCallRequest, type ToolPolicy } from "./tool-gate";
+import { ToolGate, type ApprovalBridge, type ToolCallRequest } from "./tool-gate";
+import { permissionKey, threeModePolicy, type ToolPolicyFactory, type ToolScope } from "./tool-policy";
 import { KernelApproval, TurnKernel, type TurnState } from "../turn-kernel";
 
 /** 能力面：Skill 信号自 #103 起接通（运行时确认的 Skill 调用 → 可信观察）、一次性摘要未接（#104）、无法枚举工具子进程 pid；resume / readHistory 自 #100 起接通 */
@@ -105,8 +107,8 @@ export interface PiAdapterOptions {
   homeDir?: string;
   /** 诊断日志（worker 形态经 {log} 上报 Main） */
   log?: (kind: LogKind, detail: string) => void;
-  /** 档位判定策略（#102 的扩展入口）；缺省「每个工具调用都询问」 */
-  policy?: ToolPolicy;
+  /** 三档策略工厂（#102）：按会话范围（工作目录 + 已加载 Skill 目录）构造判定策略；缺省三档策略，测试可注入固定判定 */
+  policy?: ToolPolicyFactory;
 }
 
 /** SDK 加载失败的日志 kind */
@@ -218,6 +220,11 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     this.settle(s, "interrupted");
   }
 
+  /** 会话级权限档位变更（#102 / US07）：只改本会话的档位，工具拦截点在下一次调用时读到——断开（收养）的会话同样可切，恢复后按新档位判定 */
+  async setPermMode(input: SetPermModeInput): Promise<void> {
+    this.requireSession(input.sessionId).permMode = input.permMode;
+  }
+
   async resolveApproval(input: ResolveApprovalInput): Promise<void> {
     const s = this.requireSession(input.sessionId);
     // 非法时序：无待决审批或 requestId 不匹配（已决 / 已取消 / 已过期）→ 明确错误码，不放行
@@ -225,7 +232,7 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     if (!entry || entry.decided) throw new AdapterError("E_APPROVAL_EXPIRED", `审批请求不存在或已终结：${input.requestId}`);
     s.pendingApprovals.delete(input.requestId);
     if (input.decision === "deny") s.blocked.add(entry.itemId);
-    else if (input.decision === "allow-always") s.gate?.alwaysAllowed.add(operationKey(entry.call)); // 有效范围 = 本会话的同一实际操作
+    else if (input.decision === "allow-always") s.gate?.remember(entry.call); // 有效范围 = 本会话的同一实际操作（工具名 + 规范化后的目标）
     this.emit(s, { type: "session_status", status: "running" });
     entry.resolve(input.decision !== "deny");
   }
@@ -398,6 +405,8 @@ export class PiAdapter implements CliAdapter, CliDirectory {
   private async attachPiSession(s: SessionState, sdk: PiSdk, piModel: PiModel, sessionManager: SessionManager): Promise<void> {
     const bridge: ApprovalBridge = { request: (call, signal) => this.requestApproval(s, call, signal) };
     const skillDirs = resolveSkillDirs(s.cwd, this.options.homeDir ?? null);
+    // 三档权限的作用范围 = 本会话的工作目录 + 已加载的 Skill 目录（Skill 目录随 #103 接入后在此给出，与资源加载器同源）
+    const scope: ToolScope = { cwd: s.cwd, skillDirs: [] };
     const handle = await openPiSession(sdk, {
       cwd: s.cwd,
       agentDir: this.paths.agentDir,
@@ -405,7 +414,9 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       modelRuntime: this.runtime!,
       sessionManager,
       getMode: () => s.permMode,
-      ...(this.options.policy ? { policy: this.options.policy } : {}),
+      policy: (this.options.policy ?? threeModePolicy)(scope),
+      // 「总是允许」的操作键 = 工具名 + 规范化后的目标（见 tool-policy.permissionKey），与会话范围同源解析
+      keyOf: (call) => permissionKey(call, scope),
       bridge,
       skillDirs: orderedSkillRoots(skillDirs).map((r) => r.dir),
       ...(this.options.log ? { log: this.options.log } : {}),

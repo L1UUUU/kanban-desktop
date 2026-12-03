@@ -62,6 +62,8 @@ function makeProcs(
     spawnFirst?: number;
     /** 持久历史探针回报「首条已落盘」（模拟 Worker 在首条落盘后、回执到达前死亡） */
     persistedHistory?: boolean;
+    /** 运行时拒绝权限档位下发 */
+    setPermMode?: boolean;
   } = {},
 ) {
   const calls: string[] = [];
@@ -119,6 +121,11 @@ function makeProcs(
           },
     // #100 持久历史探针：按注入回报（缺省 = 无持久历史 → 未落盘）
     hasPersistedHistory: () => fails.persistedHistory === true,
+    // #102 权限档位下发：记录并透传（可注入运行时拒绝）
+    setPermMode: async (input) => {
+      calls.push(`perm:${input.sessionId}:${input.permMode}`);
+      if (fails.setPermMode) throw new AdapterError("E_SESSION_NOT_FOUND", "会话不存在（注入）");
+    },
     // arch C11 全量形态：lifecycle 编排不消费（退出序列专用），fake 仅记录保持接口完整
     disposeAll: async () => {
       calls.push("dispose-all");
