@@ -28,6 +28,7 @@ async function launchApp(userData: string, repoDir?: string): Promise<{ app: Ele
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       ...(repoDir ? { KANBAN_TEST_PICK_DIRECTORY: repoDir } : {}),
@@ -37,14 +38,12 @@ async function launchApp(userData: string, repoDir?: string): Promise<{ app: Ele
   return { app, win };
 }
 
-/** 注册项目 + 建首个 Claude（Fake）会话（#94：会话行标题=首条消息派生） */
+/** 注册项目 + 建首个 Claude（Fake）会话（#94：会话行标题=首条消息派生；#105：项目行「＋」直接开草稿） */
 async function registerAndCreate(win: Page): Promise<void> {
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
   await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
-  // #59 草稿：点 CLI 只开草稿，发出首条消息才创建会话（侧栏行出现）
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
+  // #59 草稿：点「＋」直接开草稿，发出首条消息才创建会话（侧栏行出现）
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await send(win, "首条消息（建立会话）");
   await expect(win.locator("aside").getByText("首条消息（建立会话）")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
@@ -76,9 +75,7 @@ test("切页不停止（§6.1）：A 流式中切 B 再切回，增量无缝、�
     // 会话 A 发送后立即进入流式 → 切到 B（再建）→ 切回 A
     await send(win, "拆类型");
     await expect(win.getByText("运行中").first()).toBeVisible({ timeout: 10_000 });
-    await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await win.getByRole("button", { name: "＋", exact: true }).click();
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    await win.getByRole("button", { name: "新建会话", exact: true }).click();
     // #59 草稿：第二会话以「第二轮：再确认一遍导出面」为首条（随创建原子发出，行出现）
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "第二轮：再确认一遍导出面");
@@ -186,10 +183,8 @@ test("冲突提示条（spec I-4）：主仓库两会话并行运行出现（列
     const { app, win } = await launchApp(userData, repoDir);
     await registerAndCreate(win);
 
-    // 第二个会话（同项目同主仓库目录；#59 草稿：首条消息随创建发出，行出现）
-    await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await win.getByRole("button", { name: "＋", exact: true }).click();
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    // 第二个会话（同项目同主仓库目录；#59/#105 草稿：点「＋」直接开草稿，首条消息随创建发出）
+    await win.getByRole("button", { name: "新建会话", exact: true }).click();
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "首条消息（建立会话）");
     await expect(win.locator('aside [data-testid="session-row"]').nth(1)).toContainText("首条消息（建立会话）", { timeout: 10_000 }); // B 行=其首条派生（#95：按行序断言，A 行或已翻转）

@@ -31,6 +31,7 @@ async function launchApp(userData: string, pickDir?: string, extraEnv?: Record<s
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CODEX: "1",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
@@ -48,11 +49,9 @@ async function send(win: Page, text: string): Promise<void> {
   await win.getByRole("button", { name: "发送 ➤" }).click();
 }
 
-/** 经项目行「＋」→ 菜单选 CLI：草稿语义——发出首条消息才创建会话（行出现） */
-async function createSession(win: Page, cliLabel: string, text = "首条消息（建立会话）"): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: cliLabel, exact: true }).click();
+/** 经项目行「＋」直接打开草稿并发首条消息（#59/#105） */
+async function createSession(win: Page, text = "首条消息（建立会话）"): Promise<void> {
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await send(win, text);
   await expect(win.locator("aside").getByText(text).first()).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
@@ -85,9 +84,7 @@ test("原型对照①②：草稿态 + 提交失败卡 + 行 hover 归档/删除
     // 第二次运行注入创建失败：草稿提交失败卡（输入保留、重试发送）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_CREATE_FAIL_FIRST: "1" });
     const win = second.win;
-    await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await win.getByRole("button", { name: "＋", exact: true }).click();
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    await win.getByRole("button", { name: "新建会话", exact: true }).click();
 
     // 草稿态：提示行（不落库、未启 CLI）+ 首条消息 composer；侧栏仍无行
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
@@ -138,16 +135,14 @@ test("原型对照③⑤ + 布局基线：断开恢复引导条 + 设置面板�
     const first = await launchApp(userData, repoDir);
     await first.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(first.win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await createSession(first.win, "Claude");
+    await createSession(first.win);
     const rowA = sessionRow(first.win, "首条消息（建立会话）");
     await rowA.hover();
     await rowA.getByRole("button", { name: "归档", exact: true }).click();
     await expect(first.win.locator("aside").getByText("首条消息（建立会话）")).toHaveCount(0, { timeout: 10_000 });
-    await createSession(first.win, "Codex", "码字会话首条");
-    await createSession(first.win, "OpenCode", "开码会话首条");
-    await first.win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await first.win.getByRole("button", { name: "＋", exact: true }).click();
-    await first.win.getByRole("button", { name: /PTY 终端/ }).click();
+    await createSession(first.win, "码字会话首条");
+    await createSession(first.win, "开码会话首条");
+    await first.win.getByTestId("open-pty-button").click();
     await first.win.locator(".xterm").first().click();
     await first.win.keyboard.type("echo kb-s5-pty");
     await first.win.keyboard.press("Enter");

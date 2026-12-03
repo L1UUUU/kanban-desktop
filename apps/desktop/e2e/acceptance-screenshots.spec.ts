@@ -31,6 +31,7 @@ async function launchApp(userData: string, pickDir?: string): Promise<{ app: Ele
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       ...(pickDir ? { KANBAN_TEST_PICK_DIRECTORY: pickDir } : {}),
@@ -47,12 +48,9 @@ async function send(win: Page, text: string): Promise<void> {
   await win.getByRole("button", { name: "发送 ➤" }).click();
 }
 
-/** 经项目行「＋」新建指定 CLI 会话并等待会话行出现（nth 用于多会话场景）；exact 避免与会话行按钮名（含 Claude 子串）冲突；
- *  #59 草稿：点 CLI 只开草稿，发出首条消息才创建会话（行出现） */
-async function createSession(win: Page, cli: string, nth = 0): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: cli, exact: true }).click();
+/** 经项目行「＋」直接打开草稿并发送首条消息建会话（nth 用于多会话场景；#105 起不再弹 CLI 菜单） */
+async function createSession(win: Page, nth = 0): Promise<void> {
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await send(win, "首条消息（建立会话）");
   // #95：旧会话行在首轮 idle 后标题翻转为摘要固定值——新行就绪改按行数断言（nth=新行下标，行序=创建序）
@@ -73,14 +71,8 @@ test("原型一致项截图集：布局/新建菜单/聊天区三卡/composer/�
     await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
 
-    // 一致项 2（项目行「＋」→ CLI 菜单）：悬浮出「＋」，点击弹菜单（Codex/Claude/OpenCode/PTY 终端）
-    await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await win.getByRole("button", { name: "＋", exact: true }).click();
-    for (const item of ["Codex", "Claude", "OpenCode", /PTY 终端/]) {
-      await expect(win.getByRole("button", { name: item, exact: false }).first()).toBeVisible();
-    }
-    await shot(win, SHOT_DIR, "02-new-session-menu.png");
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    // 一致项 2（项目行「＋」直接打开草稿，#105 起不再弹 CLI 菜单）
+    await win.getByRole("button", { name: "新建会话", exact: true }).click();
     // #59 草稿：发首条消息才创建会话（行出现）
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "首条消息（建立会话）");
@@ -124,7 +116,7 @@ test("原型一致项截图集：布局/新建菜单/聊天区三卡/composer/�
     await expect(win.getByText("空闲").first()).toBeVisible({ timeout: 20_000 });
 
     // 一致项 4（冲突提示条）：主仓库两会话并行 → 顶部提示条列出会话名
-    await createSession(win, "Claude", 1);
+    await createSession(win, 1);
     await send(win, "拆类型");
     await expect(win.getByRole("button", { name: "⏹ 停止输出" })).toBeVisible({ timeout: 10_000 });
     await win.locator('aside [data-testid="session-row"]').nth(0).click(); // 切回 A（#95：按行序定位）
@@ -135,7 +127,7 @@ test("原型一致项截图集：布局/新建菜单/聊天区三卡/composer/�
     await shot(win, SHOT_DIR, "04-conflict-banner.png");
 
     // 一致项 7（取消）：停止输出 → 「本轮已取消」+ 已中断，会话保留
-    await createSession(win, "Claude", 2);
+    await createSession(win, 2);
     await send(win, "默认演示");
     await win.getByRole("button", { name: "⏹ 停止输出" }).click({ timeout: 10_000 });
     await expect(win.getByText("— 本轮已取消，会话保留，可继续发消息 —")).toBeVisible({ timeout: 10_000 });
@@ -145,10 +137,8 @@ test("原型一致项截图集：布局/新建菜单/聊天区三卡/composer/�
     await send(win, "中断后继续");
     await expect(win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件，并在 index 里保持原导出面不变。")).toBeVisible({ timeout: 30_000 });
 
-    // PTY 终端面板（可调整范围项，留档）：真实 ConPTY 回显
-    await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await win.getByRole("button", { name: "＋", exact: true }).click();
-    await win.getByRole("button", { name: /PTY 终端/ }).click();
+    // PTY 终端面板（可调整范围项，留档）：经侧栏独立「＋ 打开终端」入口，真实 ConPTY 回显
+    await win.getByTestId("open-pty-button").click();
     await expect(win.locator(".xterm").first()).toBeVisible({ timeout: 15_000 });
     await win.locator(".xterm").first().click();
     await win.keyboard.type("echo kb-shot-pty");
@@ -170,7 +160,7 @@ test("徽标与断开恢复截图：主仓库绿/worktree 蓝 + 重开断开会�
     const first = await launchApp(userData, repoDir);
     await first.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(first.win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await createSession(first.win, "Claude");
+    await createSession(first.win);
     await send(first.win, "拆类型");
     await expect(first.win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
     await closeApp(first.app);
@@ -179,11 +169,9 @@ test("徽标与断开恢复截图：主仓库绿/worktree 蓝 + 重开断开会�
     const second = await launchApp(userData, worktreeDir);
     await second.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(second.win.locator("aside").getByText("kb-shot-wt", { exact: true })).toBeVisible({ timeout: 15_000 });
-    // 双项目并存：每项目行一个悬浮「＋」，须限定 kb-shot-wt 行内点击（strict mode；6ab2a88 悬浮按钮后引入）
+    // 双项目并存：每项目行一个常驻「＋」，须限定 kb-shot-wt 行内点击
     const wtRow = second.win.locator("aside").locator("div.group").filter({ hasText: "kb-shot-wt" });
-    await wtRow.getByText("kb-shot-wt", { exact: true }).hover();
-    await wtRow.getByRole("button", { name: "＋", exact: true }).click();
-    await second.win.getByRole("button", { name: "Claude", exact: true }).click();
+    await wtRow.getByRole("button", { name: "新建会话", exact: true }).click();
     // #59 草稿：发首条消息才创建会话（行出现）
     await expect(second.win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(second.win, "首条消息（建立会话）");

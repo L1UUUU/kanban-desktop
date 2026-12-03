@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { closeApp } from "./helpers/close-app";
 import { rmBestEffort } from "./helpers/rm-best-effort";
 
+// #105（DECISIONS §7 / §8）：生产装配已停止整机 CLI 残留扫描与顶部横幅；本 spec 留待 #106 随停用代码删除
+test.skip(true, "#105 生产装配已停止整机 CLI 残留扫描与顶部横幅；本文件留待 #106 随停用代码删除");
+
 /** fake 残留清单（与 jsdom 密封测试样本同形；pid 取独立值避免与真实进程混淆；第三条为「疑似」回落行——不精确匹配、默认不勾选） */
 const SEED_PROCESSES = [
   { pid: 28432, exePath: "C:\\fake-npm\\@openai\\codex\\codex.exe", startedAt: "2026-11-09T01:12:00.000Z", sessionTitle: "实现 Diff 解析" },

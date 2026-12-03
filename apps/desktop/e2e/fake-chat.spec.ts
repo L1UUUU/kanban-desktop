@@ -27,6 +27,7 @@ async function launchApp(): Promise<{ app: ElectronApplication; win: Page; clean
       ...process.env,
       KANBAN_USER_DATA: userData,
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
     },
@@ -55,9 +56,7 @@ async function send(win: Page, text: string): Promise<void> {
 /** 经项目行「＋」新建 Claude 会话（原型一致项 2；#59 草稿：点 CLI 只开草稿，发出首条消息才创建会话；#94：行标题=首条派生）
  *  #95：旧会话行在首轮 idle 后标题翻转为摘要固定值——新行断言取 .first() 之前的同文行已被摘要取代（不再按 nth 计数） */
 async function createSession(win: Page, firstText = "首条消息（建立会话）"): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover(); // 悬浮项目行显示「＋」
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 }); // 草稿面板出现（侧栏无新行）
   await send(win, firstText); // 首条消息 = 创建+落库+发送原子链（#94：行标题=首条派生，侧栏限定避开同文气泡）
   await expect(win.locator("aside").getByText(firstText).first()).toBeVisible({ timeout: 10_000 });

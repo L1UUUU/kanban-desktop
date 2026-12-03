@@ -33,6 +33,7 @@ async function launchApp(userData: string, repoDir: string, claudeCfg: string): 
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
@@ -66,9 +67,7 @@ test("原型一致项截图集（spec #15 H 节 7 条 + S2-18 空板）：入口
     // 注册项目 + 建 Claude 会话（Fake）→ 同名 skill 检测触发提示条（一致项 7）
     await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await win.getByRole("button", { name: "＋", exact: true }).click();
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    await win.getByRole("button", { name: "新建会话", exact: true }).click();
     // #59 草稿：发首条消息才创建会话（行出现；banner 在会话视图）
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "看板联动的会话");
@@ -121,14 +120,8 @@ test("原型一致项截图集（spec #15 H 节 7 条 + S2-18 空板）：入口
     await expect(win.getByTestId("confirm-stage-button")).toBeVisible();
     await shot(win, SHOT_DIR, "07-detail-uncertain-confirm.png");
 
-    // 一致项 4b：「＋新建会话」四 CLI 菜单（PTY 项标注「无 skill 信号」）→ 选 OpenCode 创建即自动关联
-    await win.getByTestId("new-session-menu").click();
-    for (const cli of ["codex", "claude", "opencode", "pty"]) {
-      await expect(win.getByTestId(`new-session-item-${cli}`)).toBeVisible();
-    }
-    await expect(win.getByTestId("new-session-item-pty")).toContainText("无 skill 信号");
-    await shot(win, SHOT_DIR, "06-detail-new-session-menu.png");
-    await win.getByTestId("new-session-item-opencode").click();
+    // 一致项 4b：「＋ 新建会话（自动关联）」直接打开草稿（#105 起不再弹 CLI 菜单）→ 发首条消息创建即自动关联
+    await win.getByTestId("card-new-session").click();
     // #59 草稿：卡片入口只开草稿（切到聊天视图）——发首条消息才创建（requirementId 随之落自动关联），再回看板
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "首条消息（建立会话）");

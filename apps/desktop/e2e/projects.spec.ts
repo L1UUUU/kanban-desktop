@@ -24,6 +24,7 @@ async function launchApp(userData: string, repoDir?: string): Promise<{ app: Ele
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CODEX: "1",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
@@ -40,12 +41,10 @@ async function registerProject(win: Page, projectName: string): Promise<void> {
   await expect(win.locator("aside").getByText(projectName, { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
-/** 项目行悬浮「＋」→ 菜单选 CLI 新建会话（原型一致项 2） */
-async function createSession(win: Page, cliLabel: string): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: cliLabel, exact: true }).click();
-  // #59 草稿：点 CLI 只开草稿，发出首条消息才创建会话（侧栏行出现）
+/** 项目行常驻「＋」直接打开草稿并发送首条消息建会话（#105 起不再弹 CLI 菜单） */
+async function createSession(win: Page): Promise<void> {
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
+  // #59 草稿：点「＋」直接开草稿，发出首条消息才创建会话（侧栏行出现）
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill("首条消息（建立会话）");
   await win.getByRole("button", { name: "发送 ➤" }).click();
@@ -61,22 +60,17 @@ test("注册项目 → 新建会话（主仓库徽标）→ 重启完整恢复�
     await expect(first.win.getByText("尚无项目")).toBeVisible({ timeout: 15_000 });
     await registerProject(first.win, PROJECT_NAME);
 
-    // 「＋」菜单四项可见（一致项 2）；Claude 新建 → 会话行 + 主仓库徽标 + 空闲徽标（一致项 3）
-    await first.win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await first.win.getByRole("button", { name: "＋", exact: true }).click();
-    await expect(first.win.getByText("Codex")).toBeVisible();
-    await expect(first.win.getByText("OpenCode")).toBeVisible();
-    await expect(first.win.getByRole("button", { name: /PTY 终端/ })).toBeVisible();
-    // PTY 项打开终端草稿（#60：不落库、不进侧栏）；首个键入触发创建 → 会话行 + xterm 面板挂起
-    await first.win.getByRole("button", { name: /PTY 终端/ }).click();
+    // 侧栏独立 PTY 入口「＋ 打开终端」打开终端草稿（#60/#105：不落库、不进侧栏）；首个键入触发创建 → 会话行 + xterm 面板挂起
+    await expect(first.win.getByTestId("open-pty-button")).toBeVisible();
+    await first.win.getByTestId("open-pty-button").click();
     await expect(first.win.getByText(/终端草稿 · 尚未启动进程/)).toBeVisible({ timeout: 10_000 });
     await expect(first.win.locator(".xterm").first()).toBeVisible({ timeout: 10_000 });
     // PTY 草稿首键入触发创建（#60）→ 会话行出现
     await first.win.locator(".xterm").first().click();
     await first.win.keyboard.type("x");
     await expect(first.win.getByText(/^终端 · /).first()).toBeVisible({ timeout: 15_000 });
-    // 切回 Claude 会话建结构化会话（PTY 已占位激活，重新 hover 打开菜单；#59 草稿发首条才建）
-    await createSession(first.win, "Claude");
+    // 经项目行「＋」建结构化会话（#59/#105 草稿发首条才建）
+    await createSession(first.win);
     // 主仓库徽标（cwd 为 Main 侧 canonical 化后的路径，用正则断言；PTY 终端行同徽标 → first）
     await expect(first.win.getByTitle(/工作在主仓库（.*e2e-repo）/).first()).toBeVisible();
     await expect(first.win.getByText("空闲").first()).toBeVisible();
@@ -107,10 +101,10 @@ test("多项目并存与切换、目录缺失标记", async () => {
   const secondRepo = join(repoRoot, "e2e-repo-2");
   mkdirSync(join(secondRepo, ".git"), { recursive: true });
   try {
-    // 注册第一个项目并建 Codex 会话
+    // 注册第一个项目并建会话
     const a = await launchApp(userData, repoDir);
     await registerProject(a.win, PROJECT_NAME);
-    await createSession(a.win, "Codex");
+    await createSession(a.win);
     await closeApp(a.app);
 
     // 第二次启动：常驻「＋ 注册」注册第二个项目（注册即切换为当前项目）

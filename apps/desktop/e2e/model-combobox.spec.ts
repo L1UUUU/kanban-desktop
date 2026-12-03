@@ -31,6 +31,7 @@ async function launchApp(userData: string, repoDir: string, extraEnv?: Record<st
       ...process.env,
       KANBAN_USER_DATA: userData,
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CODEX: "1",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
@@ -47,11 +48,9 @@ async function registerProject(win: Page): Promise<void> {
   await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
 }
 
-/** 经项目行「＋」打开 Claude 草稿（全局单草稿：替换 boot 演示草稿），返回草稿面板内的模型 combobox */
+/** 经项目行「＋」直接打开 Claude 草稿（#105：经 KANBAN_TEST_BOOT_DRAFT_CLI=claude 走 Fake 演示），返回草稿面板内的模型 combobox */
 async function openClaudeDraft(win: Page): Promise<Locator> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await expect(win.getByTestId("draft-hint")).toContainText("新会话 · Claude");
   return win.getByTestId("draft-pane").getByRole("combobox");
@@ -176,8 +175,8 @@ test("加载中：列表未就绪阻塞首条发送（输入可编辑、发送�
 test("拉取失败：原因行展示 + 手输列表外 id 兜底发送（列表外 id 原样展示）", async () => {
   const { userData, repoDir, repoRoot } = makeFixture();
   try {
-    // 前一次 listModels 抛 E_SPAWN_NOT_FOUND：驱动 combobox 失败态（boot 演示草稿消费 fake 实例，Claude 实例独立计数同样失败）
-    const { app, win } = await launchApp(userData, repoDir, { KANBAN_FAKE_MODELS_FAIL_FIRST: "1" });
+    // 前 5 次 listModels 抛 E_SPAWN_NOT_FOUND：驱动 combobox 失败态（KANBAN_TEST_BOOT_DRAFT_CLI=claude 下 boot 草稿也会先拉一次目录，取 5 避免被提前消耗）
+    const { app, win } = await launchApp(userData, repoDir, { KANBAN_FAKE_MODELS_FAIL_FIRST: "5" });
     await registerProject(win);
 
     const combo = await openClaudeDraft(win);

@@ -6,6 +6,9 @@ import { join } from "node:path";
 import { closeApp } from "./helpers/close-app";
 import { rmBestEffort } from "./helpers/rm-best-effort";
 
+// #105（DECISIONS §7）：新建入口已切为直接打开草稿（不再弹 CLI 菜单）；本 spec 留待 #106 随安装探测代码删除
+test.skip(true, "#105 新建入口已切为直接打开草稿（不再弹 CLI 菜单）；本文件留待 #106 随安装探测代码删除");
+
 const PROJECT_NAME = "e2e-cli-status";
 
 /** 建隔离 fixture：独立 userData + 伪 git 主仓库 + cli:status 种子 JSON（初始 claude 未装） */

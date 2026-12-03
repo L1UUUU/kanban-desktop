@@ -75,6 +75,7 @@ async function launchApp(userData: string, pickDir?: string, extraEnv?: Record<s
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       ...(pickDir ? { KANBAN_TEST_PICK_DIRECTORY: pickDir } : {}),
@@ -92,14 +93,12 @@ async function send(win: Page, text: string): Promise<void> {
   await win.getByRole("button", { name: "发送 ➤" }).click();
 }
 
-/** 注册项目 + 建首个 Claude（Fake）会话 */
+/** 注册项目 + 建首个 Claude（Fake）会话（#105：项目行「＋」直接开草稿，经 KANBAN_TEST_BOOT_DRAFT_CLI=claude 走 Fake 演示） */
 async function registerAndCreate(win: Page, projectName: string): Promise<void> {
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
   await expect(win.locator("aside").getByText(projectName, { exact: true })).toBeVisible({ timeout: 15_000 });
-  await win.locator("aside").getByText(projectName, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
-  // #59 草稿：点 CLI 只开草稿，发出首条消息才创建会话（行出现）
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
+  // #59 草稿：点「＋」直接开草稿，发出首条消息才创建会话（行出现）
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await send(win, "首条消息（建立会话）");
   await expect(win.locator("aside").getByText("首条消息（建立会话）")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
@@ -257,9 +256,7 @@ test("I-2 补充：spawn 创建失败侧栏卡（F1 形态，无会话视图可�
     // 第二次运行注入 E_SPAWN_NOT_FOUND → 草稿提交失败卡（#59：草稿面板中央区，输入保留；信息结构对齐原型 d2 卡 3）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_CREATE_FAIL_FIRST: "1" });
     const win = second.win;
-    await win.locator("aside").getByText("kb-s4-spawncard", { exact: true }).hover();
-    await win.getByRole("button", { name: "＋", exact: true }).click();
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    await win.getByRole("button", { name: "新建会话", exact: true }).click();
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "要重试的首条");
     const card = win.getByTestId("create-error-card");
@@ -355,6 +352,8 @@ test("I-3 恢复条失败流转：失败原因 + 重试 + 复制错误详情（�
 });
 
 test("I-4 残留通知条 + 进程表：警示条 + 五列表 + 默认勾选 + 确认式清理实测", async () => {
+  // #105（DECISIONS §7 / §8）：生产装配已停止整机 CLI 残留扫描与顶部横幅；本用例留待 #106 随停用代码删除
+  test.skip(true, "#105 生产装配已停止整机 CLI 残留扫描与顶部横幅；本用例留待 #106 随停用代码删除");
   const { userData, seedPath, roots } = makeResidueFixture();
   try {
     const { app, win } = await launchApp(userData, undefined, { KANBAN_TEST_RESIDUE_JSON: seedPath });

@@ -24,6 +24,7 @@ async function launchApp(userData: string, repoDir?: string): Promise<{ app: Ele
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       ...(repoDir ? { KANBAN_TEST_PICK_DIRECTORY: repoDir } : {}),
@@ -49,9 +50,8 @@ test("PTY 终端：草稿 → 首输入创建 → 回显 → 切结构化会话�
     await first.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(first.win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
 
-    await first.win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await first.win.getByRole("button", { name: "＋", exact: true }).click();
-    await first.win.getByRole("button", { name: /PTY 终端/ }).click();
+    // 侧栏独立 PTY 入口「＋ 打开终端」只打开终端草稿（#60/#105）
+    await first.win.getByTestId("open-pty-button").click();
 
     // 草稿态：提示可见 + xterm 面板可交互 + 侧栏 PTY 分组仍为空态
     await expect(first.win.getByText(/终端草稿 · 尚未启动进程/)).toBeVisible({ timeout: 15_000 });
@@ -64,10 +64,8 @@ test("PTY 终端：草稿 → 首输入创建 → 回显 → 切结构化会话�
     await expect(first.win.getByText("空闲").first()).toBeVisible();
     await expect(first.win.getByText(/kb-pty-marker-1/).first()).toBeVisible({ timeout: 20_000 });
 
-    // 建结构化会话并切换（#59 草稿：发首条消息才建）：PTY 面板卸载（xterm 元素消失），PTY 会话行保留
-    await first.win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await first.win.getByRole("button", { name: "＋", exact: true }).click();
-    await first.win.getByRole("button", { name: "Claude", exact: true }).click();
+    // 建结构化会话并切换（#59/#105 草稿：点项目行「＋」直接开草稿，发首条消息才建）：PTY 面板卸载，PTY 会话行保留
+    await first.win.getByRole("button", { name: "新建会话", exact: true }).click();
     await expect(first.win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await first.win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill("首条消息（建立会话）");
     await first.win.getByRole("button", { name: "发送 ➤" }).click();

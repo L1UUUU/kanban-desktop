@@ -27,6 +27,7 @@ async function launchApp(extraEnv: Record<string, string> = {}): Promise<{ app: 
       ...process.env,
       KANBAN_USER_DATA: userData,
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       ...extraEnv,
@@ -52,11 +53,9 @@ async function send(win: Page, text: string): Promise<void> {
   await win.getByRole("button", { name: "发送 ➤" }).click();
 }
 
-/** 经项目行「＋」建 Claude 草稿并发首条消息（行标题=首条派生，#94） */
+/** 经项目行「＋」直接建草稿并发首条消息（行标题=首条派生，#94 / #105） */
 async function createSession(win: Page, firstText: string): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await send(win, firstText);
 }
@@ -94,12 +93,10 @@ test("PTY 豁免：终端标题保持 shell 回写（终端 · pwsh），PTY 行
   const t = await launchApp();
   const { app, win } = t;
 
-  // 先建结构化会话（对照组：有铅笔）+ PTY 终端（首输入触发创建）
+  // 先建结构化会话（对照组：有铅笔）+ PTY 终端（侧栏独立入口「＋ 打开终端」，首输入触发创建）
   await createSession(win, "对照用的结构化会话首条");
   await expect(win.locator("aside").getByText("对照用的结构化会话首条")).toBeVisible({ timeout: 10_000 });
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "PTY 终端", exact: true }).click();
+  await win.getByTestId("open-pty-button").click();
   await expect(win.locator(".xterm").first()).toBeVisible({ timeout: 15_000 });
   await win.locator(".xterm").first().click();
   await win.keyboard.type("x");

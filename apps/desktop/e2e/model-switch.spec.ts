@@ -30,6 +30,7 @@ async function launchApp(userData: string, repoDir: string, extraEnv?: Record<st
       ...process.env,
       KANBAN_USER_DATA: userData,
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CODEX: "1",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
@@ -46,13 +47,11 @@ async function send(win: Page, text: string): Promise<void> {
   await win.getByRole("button", { name: "发送 ➤" }).click();
 }
 
-/** 注册项目并建首个 Claude 会话（发首条消息才创建），等首轮流式完成回到空闲 */
+/** 注册项目并建首个 Claude 会话（#105：项目行「＋」直接开草稿，发首条消息才创建），等首轮流式完成回到空闲 */
 async function createSession(win: Page): Promise<void> {
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
   await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await send(win, "首条消息（建立会话）");
   await expect(win.locator("aside").getByText("首条消息（建立会话）")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生

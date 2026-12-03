@@ -26,15 +26,16 @@ function makeFixture(): { userData: string; repoDir: string; goneFile: string } 
   return { userData, repoDir, goneFile };
 }
 
-async function launchApp(): Promise<{ app: ElectronApplication; win: Page; goneFile: string; cleanup(): Promise<void> }> {
+async function launchApp(bootDraftCli: "codex" | "claude" = "codex"): Promise<{ app: ElectronApplication; win: Page; goneFile: string; cleanup(): Promise<void> }> {
   const { userData, repoDir, goneFile } = makeFixture();
   const app = await _electron.launch({
     args: [resolve(__dirname, "..")],
-    // 三真实 CLI 全回落 Fake：codex 目录模拟（扫描项目 .codex/prompts）驱动展开链路；claude 用固定集驱动透传
+    // 三真实 CLI 全回落 Fake：经 KANBAN_TEST_BOOT_DRAFT_CLI 选择 codex（扫描 .codex/prompts 驱动展开）或 claude（透传）
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
+      KANBAN_TEST_BOOT_DRAFT_CLI: bootDraftCli,
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       KANBAN_DISABLE_CODEX: "1",
@@ -65,20 +66,18 @@ async function send(win: Page, text: string): Promise<void> {
   await btn.click();
 }
 
-/** 经项目行「＋」菜单打开指定 CLI 草稿（点 CLI 只开草稿；#59 语义） */
-async function openDraft(win: Page, cliLabel: string): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: cliLabel, exact: true }).click();
+/** 经项目行「＋」直接打开草稿（#59/#105 语义） */
+async function openDraft(win: Page): Promise<void> {
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
 }
 
 test("codex 匹配展开 → 未匹配原样（codex /foo 与 claude 会话）→ 文件缺失 fail-closed 错误卡", async () => {
-  const t = await launchApp();
+  const t = await launchApp("codex");
   const { app, win, goneFile } = t;
 
   // —— codex 草稿：菜单选中命令 → 补实参 → 发送 = 客户端展开（气泡与 wire 均为展开文本）
-  await openDraft(win, "Codex");
+  await openDraft(win);
   const box = win.getByPlaceholder("输入消息，/ 开头触发 Skill…");
   await box.click();
   await box.pressSequentially("/kb-e2e-p");
@@ -102,7 +101,7 @@ test("codex 匹配展开 → 未匹配原样（codex /foo 与 claude 会话）�
   await expect(win.getByText("基线全绿。现在把 chat 与 session 两个命名空间拆成独立文件")).toBeVisible({ timeout: 20_000 });
 
   // —— 文件缺失 fail-closed：目录已列出 kb-e2e-gone（菜单缓存）但文件已删 → 展开失败走错误卡，输入保留
-  await openDraft(win, "Codex");
+  await openDraft(win);
   const box2 = win.getByPlaceholder("输入消息，/ 开头触发 Skill…");
   await box2.click();
   await box2.pressSequentially("/kb-e2e-g");
@@ -117,12 +116,18 @@ test("codex 匹配展开 → 未匹配原样（codex /foo 与 claude 会话）�
   await expect(box2).toHaveValue("/kb-e2e-gone 参数"); // 输入保留可重试
   await expect(win.locator("aside").getByText(FAKE_SUMMARY_TITLE)).toBeVisible(); // 首个会话仍在（#95：首轮后标题=摘要固定值）、第二个未创建（草稿保留，无原子提交）
 
-  // —— claude 会话未匹配透传：fake 目录空集（ADR 0004）→ /fake-plan 未匹配原样发送（气泡=原文，降级判据）
-  await openDraft(win, "Claude");
-  await send(win, "/fake-plan 透传参数");
-  await expect(win.locator("aside").getByText("/fake-plan 透传参数")).toBeVisible({ timeout: 15_000 }); // #94：标题=首条原文派生
-  await expect(win.getByText("/fake-plan 透传参数").first()).toBeVisible(); // 未匹配：气泡=原文（未展开、未改写）
-
   await closeApp(app);
   await t.cleanup();
+
+  // —— claude 会话未匹配透传：fake 目录空集（ADR 0004）→ /fake-plan 未匹配原样发送（气泡=原文，降级判据）
+  const tClaude = await launchApp("claude");
+  try {
+    await openDraft(tClaude.win);
+    await send(tClaude.win, "/fake-plan 透传参数");
+    await expect(tClaude.win.locator("aside").getByText("/fake-plan 透传参数")).toBeVisible({ timeout: 15_000 }); // #94：标题=首条原文派生
+    await expect(tClaude.win.getByText("/fake-plan 透传参数").first()).toBeVisible(); // 未匹配：气泡=原文（未展开、未改写）
+    await closeApp(tClaude.app);
+  } finally {
+    await tClaude.cleanup();
+  }
 });

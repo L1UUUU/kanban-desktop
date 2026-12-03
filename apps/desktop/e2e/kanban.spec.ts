@@ -25,6 +25,7 @@ async function launchApp(userData: string, repoDir?: string): Promise<{ app: Ele
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       ...(repoDir ? { KANBAN_TEST_PICK_DIRECTORY: repoDir } : {}),
@@ -34,14 +35,12 @@ async function launchApp(userData: string, repoDir?: string): Promise<{ app: Ele
   return { app, win };
 }
 
-/** 注册项目 + 建首个 Claude（Fake）会话 */
+/** 注册项目 + 建首个 Claude（Fake）会话（#105：项目行「＋」直接开草稿） */
 async function registerAndCreate(win: Page): Promise<void> {
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
   await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
-  // #59 草稿：点 CLI 只开草稿，发出首条消息才创建会话（侧栏行出现）
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
+  // #59 草稿：点「＋」直接开草稿，发出首条消息才创建会话（侧栏行出现）
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill("看板联动的会话");
   await win.getByRole("button", { name: "发送 ➤" }).click();
@@ -112,13 +111,8 @@ test("关联管理往返（#20）：卡片建会话自动关联 → 解除（会
     await expect(claudeRow.getByText("空闲", { exact: true })).toBeVisible();
     await expect(claudeRow.getByTestId("related-jump")).toBeVisible();
 
-    // ＋新建会话：四 CLI 菜单 + PTY 项标注「无 skill 信号」；OpenCode 创建即自动关联（session:create+requirementId）
-    await panel.getByTestId("new-session-menu").click();
-    for (const cli of ["codex", "claude", "opencode", "pty"]) {
-      await expect(panel.getByTestId(`new-session-item-${cli}`)).toBeVisible();
-    }
-    await expect(panel.getByTestId("new-session-item-pty")).toContainText("无 skill 信号");
-    await panel.getByTestId("new-session-item-opencode").click();
+    // ＋新建会话（#105：直接打开草稿并带 requirementId，不再弹 CLI 菜单）
+    await panel.getByTestId("card-new-session").click();
     // #59 草稿：卡片入口只开草稿（切到聊天视图，requirementId 随首条消息落到新会话）——发首条消息才创建+自动关联
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill("首条消息（建立会话）");
@@ -221,9 +215,8 @@ test("全流程串测（#22 验收）：入口→看板→手动建卡→卡片�
     await noneCol.getByText("全流程演示需求").click();
     await expect(win.getByTestId("detail-panel")).toBeVisible();
 
-    // ③ 关联 = 卡片建会话（S2-11）：详情「＋新建会话」OpenCode → #59 草稿：发首条消息才创建（requirementId 随之落关联）
-    await win.getByTestId("new-session-menu").click();
-    await win.getByTestId("new-session-item-opencode").click();
+    // ③ 关联 = 卡片建会话（S2-11 / #105）：详情「＋ 新建会话（自动关联）」直接开草稿，发首条消息才创建（requirementId 随之落关联）
+    await win.getByTestId("card-new-session").click();
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill("首条消息（建立会话）");
     await win.getByRole("button", { name: "发送 ➤" }).click();

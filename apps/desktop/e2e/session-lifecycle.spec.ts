@@ -28,6 +28,7 @@ async function launchApp(userData: string, pickDir?: string, extraEnv?: Record<s
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CODEX: "1",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
@@ -45,20 +46,17 @@ async function send(win: Page, text: string): Promise<void> {
   await win.getByRole("button", { name: "发送 ➤" }).click();
 }
 
-/** 经项目行「＋」→ 菜单选 CLI：#59 草稿语义——点 CLI 只开草稿，发出首条消息才创建会话（侧栏行出现；#94：行标题=首条消息派生，text 参数区分多会话） */
-async function createSession(win: Page, cliLabel: string, nth = 0, text = "首条消息（建立会话）"): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: cliLabel, exact: true }).click();
+/** 经项目行「＋」直接开草稿并发送首条消息建会话（#59/#105；#94：行标题=首条消息派生，text 参数区分多会话） */
+async function createSession(win: Page, nth = 0, text = "首条消息（建立会话）"): Promise<void> {
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await send(win, text);
   await expect(win.locator("aside").getByText(text).nth(nth)).toBeVisible({ timeout: 10_000 });
 }
 
-/** 项目行悬浮「＋」打开新建菜单（hover 复用） */
-async function openCreateMenu(win: Page): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
+/** 项目行常驻「＋」直接打开聊天草稿 */
+async function openStructuredDraft(win: Page): Promise<void> {
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
 }
 
 /** 定位侧栏某标题的会话行容器（含 hover 操作区；div.group 同时匹配项目行，靠标题区分） */
@@ -80,30 +78,25 @@ test("草稿优先：点「＋」只开草稿（结构化与 PTY）→ 单草稿
     await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
 
-    // 结构化草稿：点 CLI 后中央区出草稿提示，侧栏结构化分组仍空（不落库、不进列表）
-    await openCreateMenu(win);
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    // 结构化草稿：点项目行「＋」后中央区出草稿提示，侧栏结构化分组仍空（不落库、不进列表）
+    await openStructuredDraft(win);
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await expect(win.getByTestId("draft-hint")).toContainText("新会话 · Claude");
     await expect(win.locator("aside").getByText("暂无会话")).toBeVisible();
 
     // 结构化→结构化替换：明确提示「已替换上一个草稿：全局仅一个」
-    await openCreateMenu(win);
-    await win.getByRole("button", { name: "Codex", exact: true }).click();
-    await expect(win.getByTestId("draft-hint")).toContainText("新会话 · Codex", { timeout: 10_000 });
-    await expect(win.getByTestId("draft-hint")).toContainText("已替换上一个草稿：全局仅一个");
+    await openStructuredDraft(win);
+    await expect(win.getByTestId("draft-hint")).toContainText("已替换上一个草稿：全局仅一个", { timeout: 10_000 });
 
-    // 结构化→PTY 替换：终端草稿占位中央区（面板整体切换即替换信号），PTY 分组仍空（不起进程、不落库）
-    await openCreateMenu(win);
-    await win.getByRole("button", { name: /PTY 终端/ }).click();
+    // 结构化→PTY 替换：点侧栏独立「＋ 打开终端」，终端草稿占位中央区，PTY 分组仍空（不起进程、不落库）
+    await win.getByTestId("open-pty-button").click();
     await expect(win.getByText(/终端草稿 · 尚未启动进程/)).toBeVisible({ timeout: 15_000 });
     await expect(win.locator(".xterm").first()).toBeVisible({ timeout: 15_000 });
     await expect(win.getByText("暂无终端会话")).toBeVisible();
     await expect(win.getByTestId("draft-hint")).toHaveCount(0); // 结构化草稿已被替换
 
     // PTY→结构化替换（双向）：草稿面板回到中央区，终端面板卸载
-    await openCreateMenu(win);
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    await openStructuredDraft(win);
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await expect(win.locator(".xterm")).toHaveCount(0);
 
@@ -113,8 +106,7 @@ test("草稿优先：点「＋」只开草稿（结构化与 PTY）→ 单草稿
     await expect(win.locator('aside [data-testid="session-row"][data-active="true"]')).toContainText("首条消息（建立会话）");
 
     // PTY 草稿首输入才创建：键入首个字符 → 终端行落库出现在 PTY 分组
-    await openCreateMenu(win);
-    await win.getByRole("button", { name: /PTY 终端/ }).click();
+    await win.getByTestId("open-pty-button").click();
     await expect(win.getByText(/终端草稿 · 尚未启动进程/)).toBeVisible({ timeout: 15_000 });
     await typeInTerminal(win, "echo kb-lc-pty");
     await expect(win.getByText(/^终端 · /).first()).toBeVisible({ timeout: 15_000 });
@@ -133,7 +125,7 @@ test("归档 → 设置面板按项目分组 → 取消归档回列表（已断�
     const { app, win } = await launchApp(userData, repoDir);
     await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await createSession(win, "Claude");
+    await createSession(win);
     await send(win, "拆类型");
     await expect(win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
 
@@ -187,10 +179,10 @@ test("删除二次确认与激活切换：取消不发请求 → 删激活切相
     const { app, win } = await launchApp(userData, repoDir);
     await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    // 三会话按创建序 A(Codex) B(Claude) C(OpenCode)；创建后激活 = C（#94：各会话用不同首条消息区分派生标题）
-    await createSession(win, "Codex", 0, "甲会话首条");
-    await createSession(win, "Claude", 0, "乙会话首条");
-    await createSession(win, "OpenCode", 0, "丙会话首条");
+    // 三会话按创建序 A / B / C；创建后激活 = C（#94：各会话用不同首条消息区分派生标题）
+    await createSession(win, 0, "甲会话首条");
+    await createSession(win, 0, "乙会话首条");
+    await createSession(win, 0, "丙会话首条");
     const activeRow = win.locator('aside [data-testid="session-row"][data-active="true"]');
     await expect(activeRow).toContainText("丙会话首条");
 
@@ -244,8 +236,8 @@ test("重启后历史与配置正确：会话恢复断开态 + autoArchive 开�
     const first = await launchApp(userData, repoDir);
     await first.win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(first.win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await createSession(first.win, "Claude", 0, "重启可见的会话");
-    await createSession(first.win, "Codex", 0, "码字会话首条");
+    await createSession(first.win, 0, "重启可见的会话");
+    await createSession(first.win, 0, "码字会话首条");
     await expect(first.win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
 
     await first.win.getByRole("button", { name: "设置", exact: true }).click();
@@ -295,8 +287,7 @@ test("失败注入：Fake 创建失败（E_SPAWN_NOT_FOUND）→ 草稿与输入
     // 第二次运行注入：Fake 前一次 createSession 抛 E_SPAWN_NOT_FOUND → 首条消息触发「创建+发送」失败
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_CREATE_FAIL_FIRST: "1" });
     const win = second.win;
-    await openCreateMenu(win);
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    await openStructuredDraft(win);
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "要重试的首条");
 

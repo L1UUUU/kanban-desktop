@@ -26,6 +26,7 @@ async function launchApp(userData: string, repoDir: string): Promise<{ app: Elec
       ...process.env,
       KANBAN_USER_DATA: userData,
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CODEX: "1",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
@@ -35,13 +36,11 @@ async function launchApp(userData: string, repoDir: string): Promise<{ app: Elec
   return { app, win };
 }
 
-/** 注册项目并经项目行「＋」打开 Claude 草稿（权限 chip 与模型 combobox 同在草稿 composer），返回草稿面板根 */
+/** 注册项目并经项目行「＋」直接打开 Claude 草稿（权限 chip 与模型 combobox 同在草稿 composer），返回草稿面板根 */
 async function openClaudeDraftPane(win: Page): Promise<Locator> {
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
   await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
+  await win.getByRole("button", { name: "新建会话", exact: true }).click();
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   return win.getByTestId("draft-pane");
 }

@@ -27,6 +27,7 @@ async function launchApp(userData: string, repoDir?: string, extraEnv?: Record<s
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_DISABLE_CLAUDE: "1",
       KANBAN_DISABLE_OPENCODE: "1",
       ...(repoDir ? { KANBAN_TEST_PICK_DIRECTORY: repoDir } : {}),
@@ -37,16 +38,11 @@ async function launchApp(userData: string, repoDir?: string, extraEnv?: Record<s
   return { app, win };
 }
 
-/** 打开项目行的悬浮「＋」新建会话菜单（两处入口同口径）
- *  ＋ 按钮 opacity-0 pointer-events-none，仅 group-hover 时可交互（#51 修布局抖动的一致项，产品 UI 不改）：
- *  hover 项目行使按钮可交互 → 过渡断言消除竞态 → 再对按钮本身 hover 保持 group-hover → click，
- *  避免「hover 行后指针移动离开行一瞬」按钮立即回 pointer-events-none 导致 click 被拦截。 */
-async function openCreateMenu(win: Page): Promise<void> {
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  const plus = win.getByRole("button", { name: "＋", exact: true });
+/** 点项目行常驻「＋」直接打开草稿（#105 起不再弹 CLI 菜单；经 KANBAN_TEST_BOOT_DRAFT_CLI=claude 走 Fake 演示） */
+async function openCreateDraft(win: Page): Promise<void> {
+  const plus = win.getByRole("button", { name: "新建会话", exact: true });
   await expect(plus).toBeVisible();
   await expect(plus).toBeEnabled();
-  await plus.hover();
   await plus.click();
 }
 
@@ -54,9 +50,8 @@ async function openCreateMenu(win: Page): Promise<void> {
 async function registerAndCreate(win: Page): Promise<void> {
   await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
   await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-  await openCreateMenu(win);
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
-  // #59 草稿：点 CLI 只开草稿，发出首条消息才创建会话（侧栏行出现）
+  await openCreateDraft(win);
+  // #59 草稿：点「＋」直接开草稿，发出首条消息才创建会话（侧栏行出现）
   await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
   await send(win, "首条消息（建立会话）");
   await expect(win.locator("aside").getByText("首条消息（建立会话）")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
@@ -148,8 +143,7 @@ test("spawn 创建失败侧栏卡：E_SPAWN_NOT_FOUND → 卡 3 形态呈现 →
     // 第二次运行注入：Fake 前一次 createSession 抛 E_SPAWN_NOT_FOUND（协议级同码）→ 草稿提交失败卡（#59：草稿面板中央区）
     const second = await launchApp(userData, undefined, { KANBAN_FAKE_CREATE_FAIL_FIRST: "1" });
     const win = second.win;
-    await openCreateMenu(win);
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
+    await openCreateDraft(win);
     // 草稿面板出现（不落库、侧栏无新行）；发送首条消息触发创建失败
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "要重试的首条");
