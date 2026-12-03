@@ -2,6 +2,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
+// #101：白名单 env 变量名与解析语义单源（Pi 的 Magpie 目录解析与这里的真实试探共用同一份定义）
+import { ENV_CODEX_MODEL_WHITELIST, parseModelWhitelist } from "../pi/codex-model-resolve";
 
 /** 模型探测所需的最小 client 面（request + 通知订阅） */
 export interface ProbeClient {
@@ -24,21 +26,13 @@ const PROBE_CACHE_FILE = "codex-model-probe.json";
 const PROBE_TURN_TIMEOUT_MS = 60_000;
 /** model/list 兜底候选最多试探数（控制真实调用成本） */
 const MAX_LIST_CANDIDATES = 3;
-/** env 偏好白名单变量名：逗号分隔模型 id，按序真实试探（测试/CI 成本控制，用法见 docs/testing.md） */
-const ENV_MODEL_PREFERENCE = "KANBAN_CODEX_MODEL";
-
-/** 解析 env 偏好候选：逗号分隔、去空格、去重保序 */
-function preferredModelsFromEnv(raw: string | undefined): string[] {
-  if (!raw) return [];
-  return [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))];
-}
 
 /** 创建默认解析器（探测链 + 内存/磁盘缓存；options.exe/version 用于缓存键；rolloutModel/preferredModels 测试注入隔离本机环境） */
 export function createDefaultModelResolver(options: { exe?: string | null; version?: string | null; cacheDir?: string; rolloutModel?: string | null; preferredModels?: string[] }): ModelResolver {
   let cachedModel: string | null = null;
   const cachePath = options.cacheDir ? path.join(options.cacheDir, PROBE_CACHE_FILE) : null;
-  // 偏好白名单创建时读一次（进程内不变；utilityProcess worker 继承父 env）
-  const preferred = options.preferredModels ?? preferredModelsFromEnv(process.env[ENV_MODEL_PREFERENCE]);
+  // 偏好白名单创建时读一次（进程内不变；utilityProcess worker 继承父 env）；变量名与解析见 pi/codex-model-resolve（KANBAN_CODEX_MODEL，逗号分隔按序）
+  const preferred = options.preferredModels ?? parseModelWhitelist(process.env[ENV_CODEX_MODEL_WHITELIST]);
 
   return async (requested, client) => {
     // 1) 显式 requested（spec #75 存量 bug 修正）：绕过内存/磁盘缓存直接试探；失败抛错含模型名，不回退任何候选；
@@ -68,7 +62,7 @@ export function createDefaultModelResolver(options: { exe?: string | null; versi
         }
         failed.push(model);
       }
-      throw new Error(`${ENV_MODEL_PREFERENCE} 偏好模型均不可用（已尝试：${failed.join("、")}）；为控制成本已拒绝回退到缓存/最近使用/账号默认模型。请确认模型 id 可用，或去掉该环境变量。`);
+      throw new Error(`${ENV_CODEX_MODEL_WHITELIST} 偏好模型均不可用（已尝试：${failed.join("、")}）；为控制成本已拒绝回退到缓存/最近使用/账号默认模型。请确认模型 id 可用，或去掉该环境变量。`);
     }
     // 3) 磁盘缓存
     const disk = readCache(cachePath);

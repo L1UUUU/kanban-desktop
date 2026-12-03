@@ -105,6 +105,8 @@ export interface ChatController extends ChatControllerActions, SessionRegistry {
 /** useChatController 依赖注入（ChatWorkspace 用 projects+demoCwd 包 resolveSessionCwd 实现；onNotice 接 projects.setNotice） */
 export interface ChatControllerDeps {
   demoCwd: string | null;
+  /** #101 测试专用：启动演示草稿的运行时（缺省 = Fake 演示草稿；整机走查用它打开 Pi 草稿） */
+  bootDraftCli?: CliKind;
   /** cwd 解析（项目 canonicalPath / Fake 演示回落；返回 null=项目不存在拒绝新建） */
   resolveCwd(projectId: string | null, cli: SessionDraftCli): string | null;
   /** 项目不存在等新建拒绝提示（单源：3 份手抄归 1） */
@@ -166,11 +168,18 @@ export function openSessionDraftAction(env: SessionDraftEnv, input: OpenSessionD
     });
     return { ok: true, replaced };
   }
-  // 模型继承当前 composer 选定值：优先当前草稿（被替换的同类），其次当前激活会话（权限档位不继承，草稿内自选）
+  // 模型继承当前 composer 选定值：优先当前草稿（被替换的同类），其次当前激活会话（权限档位不继承，草稿内自选）；
+  // #101（裁决 B）：Pi 草稿不继承、不自动选默认模型——新草稿的模型为空，chip「选择模型」，用户手选后才能发
   const snap = store.getSnapshot();
   const activeSession = snap.activeId ? store.getSession(snap.activeId) : undefined;
   const inheritModel =
-    snap.draft?.kind === "structured" ? snap.draft.data.model : activeSession?.kind === "structured" ? activeSession.model : undefined;
+    input.cli === "pi"
+      ? undefined
+      : snap.draft?.kind === "structured"
+        ? snap.draft.data.model
+        : activeSession?.kind === "structured"
+          ? activeSession.model
+          : undefined;
   const replaced = store.openDraft({ cli: input.cli, cwd, projectId, requirementId: input.requirementId, model: inheritModel });
   return { ok: true, replaced };
 }
@@ -262,6 +271,8 @@ export function subscribeSessionEvents(store: ChatStore, transport: ChatTranspor
 export function useChatController(transport: ChatTransport | null, deps: ChatControllerDeps): ChatController {
   const { resolveCwd, onNotice } = deps;
   const demoCwd = deps.demoCwd;
+  // #101 测试专用：启动演示草稿的运行时（AppInfo 注入，身份稳定）
+  const bootDraftCli = deps.bootDraftCli;
   // store 与 TerminalManager 同初始化器原子创建（arch C8）：store 的 disposeTerminal（丢弃 PTY 草稿释放 xterm）与
   // manager 的草稿 io 门闸互指，单侧延迟绑定（manager 在 store 之后构造，闭包经 let 回线，构造期内不可达）
   // shortcut: 闭包捕获首帧 transport（App 经 useMemo 同步建桥、测试首帧给定，身份稳定）；复查触发：transport 出现「后可用」路径时一并改造
@@ -314,10 +325,10 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
     });
     if (!bootRef.current && demoCwd !== null) {
       bootRef.current = true;
-      void bootstrap(transport, store, demoCwd);
+      void bootstrap(transport, store, demoCwd, bootDraftCli);
     }
     return off;
-  }, [transport, store, demoCwd]);
+  }, [transport, store, demoCwd, bootDraftCli]);
 
   // terminal:event 订阅：data/横幅进 manager；started/exit 同步会话状态徽标（store 内部自用直调）
   useEffect(() => {
@@ -424,6 +435,9 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       resumeSession: async (sessionId) => {
         if (!transport) return;
         await resumeChain(store, transport, sessionId);
+        // #101（裁决 E）：Pi 会话重连后刷新目录——所选模型是否仍在目录要按最新目录判定；刷新不改变已选模型、不代发消息
+        const session = store.getSession(sessionId);
+        if (session?.kind === "structured" && session.cli === "pi" && session.cwd) void models.refresh("pi", session.cwd);
       },
       reloadHistory: (sessionId) => {
         if (transport) void loadHistoryChain(store, transport, sessionId);
@@ -451,7 +465,7 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       renameSession: (sessionId, title): Promise<ChatActionError | null> =>
         transport ? renameSessionChain(store, transport, sessionId, title) : Promise.resolve(transportUnavailable()),
     };
-  }, [transport, store, resolveCwd, onNotice, commands]);
+  }, [transport, store, models, resolveCwd, onNotice, commands]);
 
   const activeSession = snap.activeId ? (store.getSession(snap.activeId) ?? null) : null;
   // 草稿判别联合（arch C8）：store 单属主快照直出，中央区路由两分支的数据源
@@ -483,9 +497,10 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
 /**
  * 启动自举：恢复 DB 历史会话（统一断开态）；自动选中当前项目（issue #86：无=无项目会话）下最近活跃的
  * 未归档结构化会话——只选中不恢复（不读历史、不拉起 CLI 进程，恢复横幅常驻），用户先手（已选中会话/已开
- * 任一类草稿）则让位跳过；无项目且无会话时打开 Fake 演示草稿（#59：不落库，发第一条消息才成会话）
+ * 任一类草稿）则让位跳过；无项目且无会话时打开演示草稿（#59：不落库，发第一条消息才成会话；运行时缺省 Fake，
+ * 测试开关 KANBAN_TEST_BOOT_DRAFT_CLI 可改为其它——#101 整机走查用它打开 Pi 草稿）
  */
-async function bootstrap(transport: ChatTransport, store: ChatStore, demoCwd: string): Promise<void> {
+async function bootstrap(transport: ChatTransport, store: ChatStore, demoCwd: string, bootDraftCli: CliKind = "fake"): Promise<void> {
   const [projRes, sessRes] = await Promise.all([
     transport.invoke({ channel: "project:list" }),
     transport.invoke({ channel: "session:list" }),
@@ -502,6 +517,7 @@ async function bootstrap(transport: ChatTransport, store: ChatStore, demoCwd: st
   }
   const hasProjects = projRes.ok && (projRes.projects?.length ?? 0) > 0;
   if (!hasProjects && store.getSnapshot().sessions.length === 0) {
-    store.openDraft({ cli: "fake", cwd: demoCwd, title: "演示会话 · Fake" });
+    // Fake 演示草稿带显式草稿名；其它运行时（测试开关）不命名，提示行占位名由 defaultSessionTitle 派生
+    store.openDraft({ cli: bootDraftCli, cwd: demoCwd, ...(bootDraftCli === "fake" ? { title: "演示会话 · Fake" } : {}) });
   }
 }

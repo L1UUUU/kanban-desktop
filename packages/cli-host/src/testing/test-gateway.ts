@@ -69,6 +69,8 @@ export interface TestGateway {
   reset(): void;
   /** 让所有挂起中的流按正常收尾结束（hang 场景） */
   release(): void;
+  /** 运行中替换目录（#101：整机与接线用例驱动「模型被移除 / 目录为空 / 资料不足」等来源状态，应用侧下次拉目录即生效） */
+  setCatalog(catalog: readonly GatewayCatalogEntry[]): void;
   /** 关闭网关（挂起的连接一并结束） */
   close(): Promise<void>;
 }
@@ -283,6 +285,9 @@ export async function startTestGateway(options: TestGatewayOptions = {}): Promis
     },
     release: () => {
       for (const r of hangingNow()) finishHang(r);
+    },
+    setCatalog: (next) => {
+      catalog.splice(0, catalog.length, ...next);
     },
     close: () =>
       new Promise<void>((resolve) => {

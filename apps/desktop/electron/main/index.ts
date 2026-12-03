@@ -83,6 +83,7 @@ function createHostedAdapter(appConfig: AppConfig): CliAdapter {
         codexExe: appConfig.cliExe.codex,
         claudeExe: appConfig.cliExe.claude,
         opencodeExe: appConfig.cliExe.opencode,
+        magpieDefaultAddr: appConfig.magpie.defaultAddr,
         fullDisposeWaitMs: appConfig.shutdown.graceMs,
         log: logKind,
         onWorkerLog: logKindAsWorker,
@@ -96,7 +97,7 @@ function createHostedAdapter(appConfig: AppConfig): CliAdapter {
   }
   return new AdapterRouter(
     // #54：进程内回退形态同一工厂注入点同目标替换 —— CLI stderr 亦可达 Logger（归 worker source，spec #52 C 节）
-    createDesktopAdapterFactory({ codexExe: appConfig.cliExe.codex, claudeExe: appConfig.cliExe.claude, opencodeExe: appConfig.cliExe.opencode, cacheDir: dataDir, log: logKindAsWorker }),
+    createDesktopAdapterFactory({ codexExe: appConfig.cliExe.codex, claudeExe: appConfig.cliExe.claude, opencodeExe: appConfig.cliExe.opencode, magpieDefaultAddr: appConfig.magpie.defaultAddr, cacheDir: dataDir, log: logKindAsWorker }),
   );
 }
 
@@ -377,6 +378,8 @@ app.whenReady().then(async () => {
       fakeDemoCwd: process.env.KANBAN_FAKE_DEMO_CWD || homedir(),
       // #46：配置文件绝对路径（spawn 失败卡「复制配置路径」数据源；与配置初始化同一路径）
       configPath,
+      // #101 测试专用：启动演示草稿改用指定运行时（整机走查 Pi 草稿；生产不设）
+      ...(process.env.KANBAN_TEST_BOOT_DRAFT_CLI ? { bootDraftCli: process.env.KANBAN_TEST_BOOT_DRAFT_CLI } : {}),
     }),
   );
   ipcMain.handle(IPC_CHANNELS.kanban.name, (_event, raw: unknown) => handleIpc(deps, raw));

@@ -25,6 +25,8 @@ const reportLog = (kind: LogKind, detail: string): void => {
 const host = new CliHost(
   createDesktopAdapterFactory({
     cacheDir: process.env.KANBAN_DATA_DIR,
+    // #101：Magpie 回退默认地址（Main 经 buildWorkerEnv 从 config.magpie.defaultAddr 传入；未传时工厂用文档默认）
+    magpieDefaultAddr: process.env.KANBAN_MAGPIE_DEFAULT_ADDR,
     log: reportLog,
   }),
   reportLog,

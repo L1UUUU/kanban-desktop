@@ -1,0 +1,10 @@
+{
+  "states": [
+    "gateway-not-running",
+    "catalog-empty",
+    "insufficient-metadata",
+    "recovered"
+  ],
+  "draftRetained": true,
+  "chatRequestModels": []
+}

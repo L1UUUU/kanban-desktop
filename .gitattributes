@@ -1,0 +1,3 @@
+# #98 已确认的 UI 原型按字节入库：SHA-256 c520496590ef7575aa96b79775bc17b23905d0fc4cac8f40631f81dc6ea15ad9 是验收依据，
+# 关闭行尾转换，避免 core.autocrlf 在各平台检出时改写文件导致哈希漂移
+docs/prototypes/pi-magpie-runtime.prototype.html -text

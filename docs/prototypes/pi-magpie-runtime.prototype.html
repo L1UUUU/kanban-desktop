@@ -1,0 +1,354 @@
+<!doctype html>
+<!-- 用途：演示 Kanban 新建草稿、连接 Magpie 和通过 .agents/skills 调用 Skill 的交互。 -->
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kanban 新会话交互原型</title>
+  <style>
+    :root { color-scheme: dark; --bg: #14161a; --panel: #191c22; --surface: #20232b; --line: #30343f; --fg: #e6e6e9; --muted: #a1a6b2; --accent: #a6a3ff; --warning: #f5bf72; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--fg); background: var(--bg); font: 13px/1.5 system-ui, "Segoe UI", sans-serif; }
+    button, select, textarea { color: inherit; font: inherit; }
+    button, select { cursor: pointer; }
+    button { border: 1px solid transparent; background: transparent; border-radius: 6px; padding: 5px 9px; }
+    button:hover:not(:disabled) { background: var(--surface); }
+    button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    button:disabled { opacity: .5; cursor: default; }
+    [hidden] { display: none !important; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: 15px; }
+    h2 { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .demo-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; border-bottom: 1px solid var(--line); padding: 9px 16px; background: var(--panel); color: var(--muted); }
+    .demo-controls strong { color: var(--fg); }
+    .demo-controls select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; }
+    .topbar { display: flex; align-items: center; gap: 4px; min-height: 43px; padding: 0 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+    .topbar strong { margin-right: 14px; }
+    .topbar button[aria-pressed="true"] { background: var(--surface); color: var(--accent); }
+    .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: min(640px, calc(100vh - 93px)); }
+    aside { padding: 12px 9px; background: var(--panel); border-right: 1px solid var(--line); }
+    aside h2 { margin: 12px 6px 4px; }
+    aside p { padding: 5px 6px; color: var(--muted); }
+    .project { display: flex; align-items: center; justify-content: space-between; gap: 5px; background: var(--surface); border-radius: 6px; padding: 2px 4px 2px 6px; }
+    .project span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .shortcut { width: 100%; text-align: left; color: var(--muted); }
+    #sessions button { margin-block: 2px; background: var(--surface); }
+    .page { display: flex; flex-direction: column; min-width: 0; }
+    .content { width: min(100%, 860px); margin-inline: auto; padding: 21px 20px; }
+    .content p { color: var(--muted); margin-top: 5px; }
+    .message { border: 1px solid var(--line); border-radius: 8px; padding: 10px 13px; margin-top: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .message strong { display: block; color: var(--muted); font-size: 12px; margin-bottom: 3px; }
+    .board-link { color: var(--accent); border-color: var(--line); margin-top: 10px; }
+    .composer-area { margin-top: auto; border-top: 1px solid var(--line); background: var(--panel); padding: 12px 20px; }
+    .composer { position: relative; max-width: 820px; margin-inline: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 11px 13px; }
+    .composer textarea { display: block; width: 100%; min-height: 47px; border: 0; border-radius: 4px; resize: vertical; background: transparent; padding: 3px; }
+    .composer textarea::placeholder { color: var(--muted); }
+    .actions { position: relative; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+    .chip { padding: 4px 10px; color: var(--muted); border-color: var(--line); border-radius: 99px; background: var(--panel); }
+    .send { margin-left: auto; background: #514bcb; color: #fff; padding-inline: 14px; }
+    .send:hover:not(:disabled) { background: #6660dc; }
+    .menu { position: absolute; z-index: 2; width: min(320px, 100%); border: 1px solid var(--line); border-radius: 9px; background: var(--panel); box-shadow: 0 8px 22px #0007; padding: 5px; }
+    #model-panel { bottom: calc(100% + 5px); left: 0; }
+    #skill-panel { bottom: calc(100% + 6px); left: 13px; max-width: calc(100% - 26px); }
+    .option { display: block; width: 100%; text-align: left; }
+    .option[aria-pressed="true"] { background: var(--surface); color: var(--accent); }
+    .option small { display: block; color: var(--muted); font: 11px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+    .status { margin: 5px 2px 9px; color: var(--warning); }
+    .status button { border-color: var(--line); color: var(--fg); margin-left: 6px; }
+    .skill-note { margin: 5px 2px 9px; color: var(--muted); }
+    .requirement { max-width: 410px; border: 1px solid var(--line); margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: var(--panel); }
+    .requirement h2 { color: var(--accent); }
+    @media (max-width: 640px) { .shell { grid-template-columns: 128px minmax(0, 1fr); } .content, .composer-area { padding-inline: 10px; } aside { padding-inline: 5px; } .project { font-size: 11px; } .project button { padding-inline: 4px; } }
+  </style>
+</head>
+<body>
+  <section class="demo-controls" aria-label="原型控制">
+    <strong>新会话交互原型</strong>
+    <span>演示数据 · 先点项目旁的「＋」，再换一种 Magpie 状态试试</span>
+    <label for="gateway">模拟 Magpie</label>
+    <select id="gateway">
+      <option value="offline">未启动</option>
+      <option value="empty">已连接，暂无模型</option>
+      <option value="ready" selected>已连接，有模型</option>
+      <option value="removed">目录移除当前模型</option>
+    </select>
+    <button id="reset" type="button">重置演示</button>
+  </section>
+  <header class="topbar">
+    <strong>kanban-desktop</strong>
+    <button id="chat-tab" type="button" aria-pressed="true">聊天</button>
+    <button id="board-tab" type="button" aria-pressed="false">看板</button>
+  </header>
+  <div class="shell">
+    <aside aria-label="项目与会话">
+      <h2>项目</h2>
+      <div class="project">
+        <span>▱ kanban-desktop</span>
+        <button id="new-session" type="button" aria-label="新建会话" title="新建会话">＋</button>
+      </div>
+      <h2>会话（本应用创建）</h2>
+      <div id="sessions"><p>暂无会话</p></div>
+      <h2>PTY 终端</h2>
+      <button class="shortcut" id="terminal" type="button">＋ 打开终端</button>
+    </aside>
+    <main id="chat" class="page">
+      <div class="content">
+        <h1 id="chat-title">暂无会话</h1>
+        <p id="chat-note">点左侧项目旁的「＋」新建会话。</p>
+        <div id="messages" aria-live="polite"></div>
+      </div>
+      <footer class="composer-area" id="composer-area" hidden>
+        <form id="composer" class="composer">
+          <div id="skill-panel" class="menu" aria-label="可调用的 Skill" hidden>
+            <button type="button" class="option" id="skill"><strong>/design-feature</strong><small>.agents/skills/design-feature/SKILL.md</small></button>
+          </div>
+          <textarea id="draft" aria-label="消息" rows="2" placeholder="输入消息，以 / 查找 Skill"></textarea>
+          <p id="skill-note" class="skill-note" hidden>已识别 design-feature，发送后等待运行时确认。</p>
+          <p id="connection-status" class="status" role="status" hidden>
+            <span id="connection-message"></span><button id="retry" type="button">重试</button>
+          </p>
+          <div class="actions">
+            <button id="model" class="chip" type="button" aria-expanded="false" aria-controls="model-panel">选择模型 ▾</button>
+            <div id="model-panel" class="menu" aria-label="Magpie 模型" hidden></div>
+            <button class="send" id="send" type="submit">发送</button>
+          </div>
+        </form>
+      </footer>
+    </main>
+    <main id="board" class="page" hidden>
+      <div class="content">
+        <h1>看板</h1>
+        <p id="board-empty">暂无需求</p>
+        <div id="requirements"></div>
+      </div>
+    </main>
+  </div>
+  <script>
+    // 样例 ID 保留来源前缀，便于检查选择后传递的完整标识。
+    const models = [
+      { id: "openai/gpt-6-luna", name: "GPT-6 Luna" },
+      { id: "anthropic/claude-sonnet-4-6", name: "Claude Sonnet" },
+    ];
+
+    // 初始化原型使用的内存状态。
+    function initialState() {
+      return { gateway: "ready", removedModelId: null, draftModelId: null, active: null, sessions: [], board: false, modelOpen: false, requirements: [] };
+    }
+
+    // 模型选择归当前会话，尚未发送的草稿有独立选择。
+    function selectedModelId(state) {
+      return state.active === "new" ? state.draftModelId : state.sessions.find((session) => session.id === state.active)?.modelId;
+    }
+
+    // 按模拟网关返回的目录判断模型可用性。
+    function availableModels(state) {
+      if (state.gateway === "ready") return models;
+      if (state.gateway === "removed") return models.filter((model) => model.id !== state.removedModelId);
+      return [];
+    }
+
+    // 手输和菜单选择共用同一首词解析，只有目录里的完整命令会交给运行时。
+    function resolveSkillCommand(draft) {
+      const match = /^\/([a-z][a-z0-9-]*)(?:\s|$)/.exec(draft.trim());
+      return match?.[1] === "design-feature" ? { name: "design-feature" } : null;
+    }
+
+    // 模拟运行时加载并使用已找到的 Skill 后生成回执，聊天内容不会直接生成事件。
+    function simulateSkillUse(command) {
+      return command ? { type: "skill-used", name: command.name } : null;
+    }
+
+    // 模拟按一次首条消息生成会话，并把原样模型 ID 交给发送记录。
+    function sendMessage(state, draft) {
+      const modelId = selectedModelId(state);
+      if (!availableModels(state).some((model) => model.id === modelId) || !draft.trim()) return state;
+      const sessionId = state.active === "new" ? state.sessions.length + 1 : state.active;
+      const prior = state.sessions.find((session) => session.id === sessionId);
+      const skillEvent = simulateSkillUse(resolveSkillCommand(draft));
+      const session = {
+        id: sessionId,
+        modelId,
+        title: prior?.title ?? draft.trim().split("\n")[0].slice(0, 24),
+        messages: [...(prior?.messages ?? []), { text: draft, modelId, skillEvent }],
+      };
+      const sessions = prior ? state.sessions.map((entry) => entry.id === sessionId ? session : entry) : [...state.sessions, session];
+      const createsRequirement = skillEvent?.type === "skill-used" && !state.requirements.some((entry) => entry.sessionId === sessionId);
+      const requirements = createsRequirement ? [...state.requirements, { sessionId }] : state.requirements;
+      return { ...state, active: sessionId, sessions, modelOpen: false, requirements };
+    }
+
+    const byId = (id) => document.getElementById(id);
+    let state = initialState();
+    const draft = byId("draft");
+
+    // 打开聊天草稿，首条消息通过后才在列表中出现。
+    function newSession() {
+      state = { ...state, active: "new", board: false, modelOpen: false, draftModelId: null };
+      draft.value = "";
+      render();
+      draft.focus();
+    }
+
+    // 以会话 ID 为准进入已有会话或独立终端。
+    function openSession(sessionId) {
+      if (state.active !== sessionId) draft.value = "";
+      state = { ...state, active: sessionId, board: false, modelOpen: false };
+      render();
+    }
+
+    // 把模拟的服务状态同步到模型选择器，保留已输入的文本。
+    function retry() {
+      const gateway = byId("gateway").value;
+      const removedModelId = gateway === "removed" ? state.removedModelId ?? selectedModelId(state) ?? models[0].id : null;
+      state = { ...state, gateway, removedModelId };
+      render();
+    }
+
+    // 根据当前状态刷新聊天、模型和看板，避免替换草稿输入框。
+    function render() {
+      const activeSession = state.sessions.find((session) => session.id === state.active);
+      byId("chat").hidden = state.board;
+      byId("board").hidden = !state.board;
+      byId("chat-tab").setAttribute("aria-pressed", String(!state.board));
+      byId("board-tab").setAttribute("aria-pressed", String(state.board));
+      byId("chat-title").textContent = activeSession?.title ?? (state.active === "new" ? "新会话" : state.active === "terminal" ? "PTY 终端" : "暂无会话");
+      byId("chat-note").textContent = activeSession ? "" : state.active === "new" ? "草稿 · 发送第一条消息后创建会话" : state.active === "terminal" ? "演示 · 独立终端入口" : "点左侧项目旁的「＋」新建会话。";
+      byId("composer-area").hidden = state.active !== "new" && !activeSession;
+      byId("board-empty").hidden = state.requirements.length > 0;
+      byId("requirements").replaceChildren();
+      for (const requirement of state.requirements) renderRequirement(requirement);
+      byId("sessions").replaceChildren();
+      if (state.sessions.length === 0) {
+        const empty = document.createElement("p");
+        empty.textContent = "暂无会话";
+        byId("sessions").append(empty);
+      }
+      for (const session of state.sessions) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = "shortcut";
+        row.textContent = session.title;
+        row.setAttribute("aria-pressed", String(state.active === session.id));
+        row.onclick = () => openSession(session.id);
+        byId("sessions").append(row);
+      }
+      byId("messages").replaceChildren();
+      for (const message of activeSession?.messages ?? []) {
+        const box = document.createElement("div");
+        box.className = "message";
+        const label = document.createElement("strong");
+        label.textContent = `已发往 ${message.modelId}`;
+        box.append(label, document.createTextNode(message.text));
+        byId("messages").append(box);
+        if (message.skillEvent?.type === "skill-used") {
+          const receipt = document.createElement("p");
+          receipt.textContent = "模拟运行时确认已使用 design-feature";
+          const open = document.createElement("button");
+          open.type = "button";
+          open.className = "board-link";
+          open.textContent = "查看已建需求";
+          open.onclick = () => { state = { ...state, board: true }; render(); };
+          byId("messages").append(receipt, open);
+        }
+      }
+      const directory = availableModels(state);
+      const modelId = selectedModelId(state);
+      const removed = state.gateway === "removed" && modelId === state.removedModelId;
+      byId("connection-status").hidden = !removed && directory.length > 0;
+      const issues = {
+        offline: "无法连接 Magpie。请启动 Magpie 后重试。",
+        empty: "Magpie 暂无可用模型。请在 Magpie 配好模型后重试。",
+        removed: "当前模型已从 Magpie 目录移除。请选择另一个模型，或恢复原模型后重试。",
+      };
+      byId("connection-message").textContent = issues[state.gateway] ?? "";
+      const chosenName = models.find((model) => model.id === modelId)?.name ?? "选择模型";
+      byId("model").textContent = `${chosenName}${removed ? "（已移除）" : ""} ▾`;
+      byId("model").setAttribute("aria-expanded", String(state.modelOpen && directory.length > 0));
+      byId("model-panel").hidden = !state.modelOpen || directory.length === 0;
+      for (const button of byId("model-panel").children) {
+        button.hidden = !directory.some((model) => model.id === button.dataset.modelId);
+        button.setAttribute("aria-pressed", String(button.dataset.modelId === modelId));
+      }
+      byId("send").disabled = !directory.some((model) => model.id === modelId) || !draft.value.trim();
+      byId("skill-panel").hidden = !/^\/[a-z-]*$/.test(draft.value);
+      byId("skill-note").hidden = !resolveSkillCommand(draft.value);
+    }
+
+    // 渲染来自可信 Skill 回执的需求卡，保存并使用实际的发起会话 ID。
+    function renderRequirement(requirement) {
+      const card = document.createElement("article");
+      card.className = "requirement";
+      const phase = document.createElement("h2");
+      phase.textContent = "Design";
+      const title = document.createElement("strong");
+      title.textContent = "待命名需求";
+      const source = document.createElement("p");
+      const linked = state.sessions.find((session) => session.id === requirement.sessionId);
+      source.textContent = `演示 · 「${linked.title}」调用 design-feature 后创建`;
+      const back = document.createElement("button");
+      back.type = "button";
+      back.textContent = "返回关联会话";
+      back.onclick = () => openSession(requirement.sessionId);
+      card.append(phase, title, source, back);
+      byId("requirements").append(card);
+    }
+
+    for (const model of models) {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "option";
+      option.dataset.modelId = model.id;
+      const name = document.createElement("strong");
+      name.textContent = model.name;
+      const id = document.createElement("small");
+      id.textContent = model.id;
+      option.append(name, id);
+      option.onclick = () => {
+        const sessions = state.sessions.map((session) => session.id === state.active ? { ...session, modelId: model.id } : session);
+        const draftModelId = state.active === "new" ? model.id : state.draftModelId;
+        state = { ...state, sessions, draftModelId, modelOpen: false };
+        render();
+        byId("model").focus();
+      };
+      byId("model-panel").append(option);
+    }
+    byId("new-session").onclick = newSession;
+    byId("retry").onclick = retry;
+    byId("gateway").onchange = () => {
+      if (byId("gateway").value !== "ready" || byId("connection-status").hidden) retry();
+    };
+    byId("reset").onclick = () => { state = initialState(); byId("gateway").value = "ready"; draft.value = ""; render(); };
+    byId("terminal").onclick = () => openSession("terminal");
+    byId("chat-tab").onclick = () => { state = { ...state, board: false }; render(); };
+    byId("board-tab").onclick = () => { state = { ...state, board: true }; render(); };
+    byId("model").onclick = () => { state = { ...state, modelOpen: !state.modelOpen }; render(); };
+    byId("model").onkeydown = (event) => {
+      if (event.key === "Escape") { state = { ...state, modelOpen: false }; render(); }
+      if (event.key === "ArrowDown" && availableModels(state).length > 0) {
+        event.preventDefault();
+        state = { ...state, modelOpen: true };
+        render();
+        byId("model-panel").querySelector("button:not([hidden])")?.focus();
+      }
+    };
+    byId("model-panel").onkeydown = (event) => {
+      if (event.key !== "Escape") return;
+      state = { ...state, modelOpen: false };
+      render();
+      byId("model").focus();
+    };
+    byId("skill").onclick = () => { draft.value = "/design-feature "; render(); draft.focus(); };
+    draft.oninput = render;
+    byId("composer").onsubmit = (event) => {
+      event.preventDefault();
+      const next = sendMessage(state, draft.value);
+      if (next === state) return;
+      state = next;
+      draft.value = "";
+      render();
+      draft.focus();
+    };
+    render();
+  </script>
+</body>
+</html>

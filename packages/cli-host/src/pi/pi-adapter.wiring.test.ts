@@ -251,7 +251,7 @@ describe("一次 prompt 恰一次模型请求（P2 / P4：隐式重试、回退�
     const noModel = makeAdapter(empty);
     await expect(noModel.adapter.createSession({ cwd: tmpDir("cwd"), model: DEFAULT_MODEL_ID })).rejects.toMatchObject({
       code: "E_INTERNAL",
-      message: expect.stringContaining("模型不可用"),
+      message: expect.stringContaining("已从 Magpie 目录移除"), // #101：原因可定位（已移除 / 资料不足 / 路由组各自说明）
     });
     expect(chatRequests(empty)).toHaveLength(0);
 

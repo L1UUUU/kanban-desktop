@@ -1,6 +1,6 @@
 // 用途：renderer 根组件 —— 原型变体 A 三区布局：42px 顶栏（当前项目名）+ 退出提示条（生命周期序列 UI 提示，#13）+ 残留通知条（#49 确认式清理，全局层、退出条之下）+ 主区（可拖拽宽侧栏，默认 240px，#85 + 中央聊天/看板视图切换，#18）；transport 经 preload 桥接（不可用时聊天区降级占位）；AppShell 为可注入骨架（组件测试直挂 Fake transport）
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { AppInfo, ResidueKillResult, ResidueProcess } from "@kanban/ipc-schema";
+import type { AppInfo, CliKind, ResidueKillResult, ResidueProcess } from "@kanban/ipc-schema";
 import { AppInfoLine } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { ChatWorkspace } from "./features/chat/ChatWorkspace";
@@ -54,6 +54,7 @@ export function App() {
     <AppShell
       transport={transport}
       demoCwd={info?.fakeDemoCwd ?? null}
+      bootDraftCli={info?.bootDraftCli}
       configPath={info?.configPath ?? null}
       shutdownNotice={shutdownNotice}
       residue={residue}
@@ -74,6 +75,7 @@ export function App() {
 export function AppShell({
   transport,
   demoCwd,
+  bootDraftCli,
   configPath = null,
   shutdownNotice = null,
   residue = null,
@@ -85,6 +87,8 @@ export function AppShell({
 }: {
   transport: ChatTransport | null;
   demoCwd?: string | null;
+  /** #101 测试专用：启动演示草稿的运行时（AppInfo 注入；生产不传 = Fake 演示草稿） */
+  bootDraftCli?: CliKind;
   /** #46：配置文件绝对路径（AppInfo 注入；spawn 失败卡「复制配置路径」数据源） */
   configPath?: string | null;
   /** 退出序列提示文案（null=不渲染提示条） */
@@ -136,6 +140,7 @@ export function AppShell({
         transport={transport}
         projects={projects}
         demoCwd={demoCwd}
+        bootDraftCli={bootDraftCli}
         configPath={configPath}
         onController={(c) => {
           chatRef.current = c;

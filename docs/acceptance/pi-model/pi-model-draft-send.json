@@ -1,0 +1,10 @@
+{
+  "catalog": [
+    "openai/gpt-6-luna",
+    "anthropic/claude-sonnet-4-6"
+  ],
+  "selected": "anthropic/claude-sonnet-4-6",
+  "chatRequestModels": [
+    "anthropic/claude-sonnet-4-6"
+  ]
+}

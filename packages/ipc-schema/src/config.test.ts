@@ -84,6 +84,7 @@ describe("appConfigFileSchema（config.json 文件格式契约，issue #68）", 
       shutdown: { graceMs: 3000 },
       logging: { level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 },
       autoArchive: { enabled: false, days: 30 },
+      magpie: { defaultAddr: "127.0.0.1:3425" },
     });
   });
 

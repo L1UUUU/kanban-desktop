@@ -41,7 +41,8 @@ export class IpcCatalogCache<K, S extends CatalogState> {
   private readonly now: () => number;
   private readonly states = new Map<string, S>();
   private readonly fetchedAt = new Map<string, number>();
-  private readonly inflight = new Set<string>();
+  /** 在途拉取（按缓存键；值 = 该次拉取的完成 Promise，供 refetch 去重共享） */
+  private readonly inflight = new Map<string, Promise<void>>();
   private readonly listeners = new Map<string, Set<() => void>>();
 
   constructor(options: IpcCatalogCacheOptions<K, S>) {
@@ -62,13 +63,30 @@ export class IpcCatalogCache<K, S extends CatalogState> {
   /** 预热/确保：loading（在途去重）或 ready 未过期不再发；idle/过期/error 重发（错误不缓存语义） */
   ensure(key: K): void {
     const k = this.keyOf(key);
+    if (this.inflight.has(k)) return;
     const st = this.states.get(k);
-    if (st?.status === "loading" || this.inflight.has(k)) return;
     const at = this.fetchedAt.get(k);
     if (st?.status === "ready" && at !== undefined && this.now() - at < this.ttlMs) return;
     this.setState(k, this.loading);
-    this.inflight.add(k);
-    this.fetcher(key)
+    void this.launch(key);
+  }
+
+  /**
+   * 强制重拉（#101「重试 = 只刷新目录」）：不经 ready TTL / 错误态判定；在途去重（已有拉取在跑就共享那一次的完成 Promise）。
+   * 在途期间保留当前状态（已就绪的目录不闪空、错误原因不消失；从未预取的键照常显示 loading），结果经订阅通知；返回的 Promise 在拉取结束时 resolve。
+   */
+  refetch(key: K): Promise<void> {
+    const k = this.keyOf(key);
+    const running = this.inflight.get(k);
+    if (running) return running;
+    if ((this.states.get(k) ?? this.idle).status === "idle") this.setState(k, this.loading);
+    return this.launch(key);
+  }
+
+  /** 发起一次拉取并登记在途：成功记 fetchedAt；桥接异常经 toError 兜底；结束后注销在途 */
+  private launch(key: K): Promise<void> {
+    const k = this.keyOf(key);
+    const promise = this.fetcher(key)
       .then((next) => {
         if (next.status === "ready") this.fetchedAt.set(k, this.now());
         this.setState(k, next);
@@ -79,6 +97,8 @@ export class IpcCatalogCache<K, S extends CatalogState> {
       .finally(() => {
         this.inflight.delete(k);
       });
+    this.inflight.set(k, promise);
+    return promise;
   }
 
   /** 订阅某键状态变化（useSyncExternalStore 数据源；返回注销函数） */

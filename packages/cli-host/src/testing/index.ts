@@ -24,3 +24,5 @@ export {
   toolCallThenText,
   usableModelEntry,
 } from "./test-gateway-scripts";
+// #101：TD05 白名单 → 目录完整 ID 解析（真实运行门控的 Playwright spec 在测试进程里直接用；纯函数、零请求）
+export { CODEX_PROVIDER, ENV_CODEX_MODEL_WHITELIST, parseModelWhitelist, resolveCodexWhitelistModel, type CodexModelResolution } from "../pi/codex-model-resolve";

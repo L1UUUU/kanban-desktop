@@ -1,0 +1,12 @@
+{
+  "sessionA": {
+    "initial": "openai/gpt-6-luna",
+    "switchedTo": "fake/model-c",
+    "afterRestart": "removed → re-selected anthropic/claude-sonnet-4-6"
+  },
+  "sessionB": "anthropic/claude-sonnet-4-6",
+  "chatRequestModels": [
+    "fake/model-c",
+    "anthropic/claude-sonnet-4-6"
+  ]
+}

@@ -8,6 +8,8 @@ import { useComposerPanelHeight } from "../../../lib/use-panel-size";
 import { PermChip } from "./ComposerControls";
 import { ComposerTextarea } from "./ComposerTextarea";
 import { ModelCombobox } from "./ModelCombobox";
+// #101：Pi 会话的模型选择器（Magpie 目录）、来源状态行与发送门控
+import { PiModelChip, PiModelStatusBar, usePiModelView } from "./PiModelPicker";
 
 export interface ComposerActions {
   /** 发送编排含斜杠派发（issue #92）：返回 true=输入已消费（清空输入框）；false=保留输入（派发失败错误卡已展示，可重试） */
@@ -36,10 +38,12 @@ export function Composer({
   const running = session.status === "running";
   // #79：模型切换在 turn 进行中（含审批待决 waiting）被禁用——main 侧同语义校验拒绝；忙态经 isSessionBusy 单源（arch D10）
   const busy = isSessionBusy(session.status);
+  // #101：Pi 会话的模型来源状态（状态行原因 + 发送门控 + chip 文案）；非 Pi 会话 cwd 传 null，不订阅目录、不禁发
+  const piModel = usePiModelView(models, session.cli === "pi" ? session.cwd : null, session.model);
 
   // #92：发送编排含斜杠派发（await 展开完成后再决定是否清空；fail-closed/展开失败返回 false 保留输入可重试）
   const send = async (): Promise<void> => {
-    if (text.trim().length === 0) return;
+    if (text.trim().length === 0 || piModel.blocked) return;
     const consumed = await actions.onSend(text);
     if (consumed) setText("");
   };
@@ -65,11 +69,26 @@ export function Composer({
           style={{ height: Math.round(composer.size) }}
           className="w-full resize-none bg-transparent text-[13px] outline-none placeholder:text-fg-faint disabled:text-muted-foreground"
         />
+        {/* #101：Pi 会话的模型来源状态行（网关未启动 / 目录为空 / 资料不足 / 所选已移除…）+「重试」= 只刷新目录 */}
+        {piModel.issue ? <PiModelStatusBar issue={piModel.issue} onRetry={() => models.refresh("pi", session.cwd ?? "")} /> : null}
         <div className="mt-2 flex items-center gap-2">
           {/* 权限档位 chip + 下拉菜单（三档带说明） */}
           <PermChip value={session.permMode} onChange={actions.onPermChange} />
-          {/* 模型 combobox：真实目录数据源；已建会话模型为空（恢复会话）时仅派生显示默认名，不写 store（中途切换走 session:setModel，#79） */}
-          <ModelCombobox cli={session.cli} cwd={session.cwd} value={session.model} onChange={actions.onModelChange} catalog={models} disabled={busy} />
+          {/* 模型选择槽位：Pi 会话 = Magpie 目录选择器（button chip + 面板，无手输）；其它 CLI 沿用 combobox（真实目录数据源；
+              已建会话模型为空（恢复会话）时仅派生显示默认名，不写 store，中途切换走 session:setModel，#79） */}
+          {session.cli === "pi" ? (
+            <PiModelChip
+              catalog={models}
+              cwd={session.cwd}
+              value={session.model}
+              label={piModel.chipLabel}
+              canOpen={piModel.canOpen}
+              onChange={actions.onModelChange}
+              disabled={busy}
+            />
+          ) : (
+            <ModelCombobox cli={session.cli} cwd={session.cwd} value={session.model} onChange={actions.onModelChange} catalog={models} disabled={busy} />
+          )}
           <span className="flex-1" />
           {/* #102 / US08：等待审批时也可取消（running 与 waiting 都显示停止）；等待期间仍可发消息（进入排队），故 waiting 下「发送」并存 */}
           {busy ? (
@@ -84,7 +103,7 @@ export function Composer({
           {running ? null : (
             <button
               type="button"
-              disabled={text.trim().length === 0}
+              disabled={text.trim().length === 0 || piModel.blocked}
               className="h-[30px] rounded-full bg-primary px-4 text-xs text-primary-foreground hover:bg-accent2 disabled:opacity-50"
               onClick={() => void send()}
             >

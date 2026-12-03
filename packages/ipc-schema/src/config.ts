@@ -109,6 +109,15 @@ export type LoggingConfig = z.infer<typeof loggingConfigSchema>;
 /** 节级 catch 帮助函数：节缺失/非对象 → 整节默认（parse({}) 汇集各字段 .catch 默认，默认值单一来源）；节内坏字段由字段级 .catch 单独回退（保持字段级合并语义：一坏只牵连该字段） */
 const sectioned = <T extends z.ZodType>(schema: T) => schema.catch(schema.parse({}));
 
+/** Magpie 本机网关的文档默认监听地址（#101）：gateway.json 缺失 / 陈旧时的回退候选 */
+export const MAGPIE_DEFAULT_ADDR = "127.0.0.1:3425";
+
+/** Magpie 本机网关节（#101 / spec #98 ID03）：回退默认地址 host:port——监听地址首先取 Magpie 写下的 gateway.json，这里只做兜底；非法值回退文档默认 */
+export const magpieConfigSchema = z.object({
+  defaultAddr: nonEmptyString.catch(MAGPIE_DEFAULT_ADDR),
+});
+export type MagpieConfig = z.infer<typeof magpieConfigSchema>;
+
 /** config.json 文件格式全契约：顶层字段非法回退默认；autoArchive 节用宽松版（字段级回退），wire 的 autoArchiveConfigSchema 保持严格拒绝 */
 export const appConfigFileSchema = z.object({
   cliExe: sectioned(cliExeConfigSchema),
@@ -126,5 +135,6 @@ export const appConfigFileSchema = z.object({
       days: z.number().int().min(AUTO_ARCHIVE_DAYS_BOUNDS.min).max(AUTO_ARCHIVE_DAYS_BOUNDS.max).catch(30),
     }),
   ),
+  magpie: sectioned(magpieConfigSchema),
 });
 export type AppConfig = z.infer<typeof appConfigFileSchema>;
