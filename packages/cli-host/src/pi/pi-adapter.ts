@@ -405,8 +405,11 @@ export class PiAdapter implements CliAdapter, CliDirectory {
   private async attachPiSession(s: SessionState, sdk: PiSdk, piModel: PiModel, sessionManager: SessionManager): Promise<void> {
     const bridge: ApprovalBridge = { request: (call, signal) => this.requestApproval(s, call, signal) };
     const skillDirs = resolveSkillDirs(s.cwd, this.options.homeDir ?? null);
-    // 三档权限的作用范围 = 本会话的工作目录 + 已加载的 Skill 目录（Skill 目录随 #103 接入后在此给出，与资源加载器同源）
-    const scope: ToolScope = { cwd: s.cwd, skillDirs: [] };
+    // Skill 根目录（项目各级从近到远 + 用户级，只含实际存在的）：既是资源加载器可加载 Skill 的目录，也是三档权限的作用范围——同一组目录同源
+    const skillRootDirs = orderedSkillRoots(skillDirs).map((r) => r.dir);
+    // 三档权限的作用范围 = 本会话的工作目录 + 已加载的 Skill 目录（#103 / US07：自动档放行这些目录内可确认的只读操作，
+    // Skill 的引用文件不必逐次审批；目录外的读、任何写与命令仍进审批）
+    const scope: ToolScope = { cwd: s.cwd, skillDirs: skillRootDirs };
     const handle = await openPiSession(sdk, {
       cwd: s.cwd,
       agentDir: this.paths.agentDir,
@@ -418,7 +421,7 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       // 「总是允许」的操作键 = 工具名 + 规范化后的目标（见 tool-policy.permissionKey），与会话范围同源解析
       keyOf: (call) => permissionKey(call, scope),
       bridge,
-      skillDirs: orderedSkillRoots(skillDirs).map((r) => r.dir),
+      skillDirs: skillRootDirs,
       ...(this.options.log ? { log: this.options.log } : {}),
     });
     s.gate = handle.gate;

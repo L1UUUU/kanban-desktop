@@ -2,6 +2,7 @@
 // 断言：菜单数据源 = 会话实际工作目录的项目各级 .agents/skills + 用户级目录；会话只从这两类目录加载 Skill；
 // 另设的「扩展了的本机环境」（~/.pi 与项目 .pi 下的 skills / 扩展 / 带安装脚本的包、别处的 .agents/skills）不会被自动加载或安装。
 // 另含 Skill 目录表（listSkillEntries / catalogFromSkills / toSkillCommandEntries）经 SDK 公开读取能力的直测——与本文件的适配器接线共用同一次 SDK 加载（vitest 按文件隔离模块，少一个加载点）。
+// 另含三档权限作用范围的接线（#103 / US07）：本会话已加载的 Skill 目录内的只读操作在自动档放行、目录外的读与目录内的写仍进审批。
 // 夹具全部建在临时目录（用户级目录经注入的假 home 指向临时目录，不读本机真实 ~/.agents/skills）；真实 SDK + 进程内测试网关。
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -9,8 +10,8 @@ import { basename, join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { ChatEvent, CommandEntry } from "@kanban/ipc-schema";
 import { createDesktopAdapterFactory } from "../host/desktop-adapters";
-import { startTestGateway, type GatewayRequest, type TestGateway } from "../testing/test-gateway";
-import { textStream, usableModelEntry } from "../testing/test-gateway-scripts";
+import { startTestGateway, type ChatScript, type GatewayRequest, type TestGateway } from "../testing/test-gateway";
+import { DEFAULT_MODEL_ID, hasToolResult, textStream, usableModelEntry } from "../testing/test-gateway-scripts";
 import { ENV_TEST_GATEWAY_URL } from "./gateway-config";
 import { PiAdapter } from "./pi-adapter";
 import { catalogFromSkills, listSkillEntries, toSkillCommandEntries, type SkillEntry } from "./skill-catalog";
@@ -345,4 +346,90 @@ describe("toSkillCommandEntries：Skill 目录表 → 斜杠命令目录条目",
     });
     expect(basename(row.sourcePath!)).toBe("SKILL.md");
   });
+});
+
+describe("三档权限的作用范围：本会话已加载的 Skill 目录（#103 接线，US07）", () => {
+  /** 对话脚本：不带工具结果的请求依次发 toolCalls 里的下一个调用；带工具结果的请求回一段收尾文本（每回合一次工具调用） */
+  function oneToolCallPerTurn(toolCalls: Array<{ name: string; arguments: Record<string, unknown> }>): ChatScript {
+    let next = 0;
+    return (request) => (hasToolResult(request) ? { kind: "text", chunks: ["好"] } : { kind: "toolCall", tool: toolCalls[next++], chunks: [] });
+  }
+
+  it("自动档：落在会话目录之外的项目级（祖先目录）与用户级 Skill 目录里的引用文件可直接读（不弹审批、确实读到）；范围外的读与 Skill 目录内的写仍进审批", async () => {
+    const base = tmp("scope");
+    const repo = join(base, "repo");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    // 会话目录在子包：仓库根的 .agents/skills 在 cwd 之外（经祖先遍历发现），只能靠「已加载 Skill 目录」这条规则放行
+    const cwd = join(repo, "packages", "app");
+    mkdirSync(cwd, { recursive: true });
+    const home = join(base, "home");
+    skill(join(repo, ".agents", "skills", "design-feature"), "design-feature");
+    const projectRef = join(repo, ".agents", "skills", "design-feature", "references", "formats.md");
+    mkdirSync(join(repo, ".agents", "skills", "design-feature", "references"), { recursive: true });
+    writeFileSync(projectRef, "FORMATS-V1 项目 Skill 的引用文件\n", "utf8");
+    skill(join(home, ".agents", "skills", "user-skill"), "user-skill");
+    const userRef = join(home, ".agents", "skills", "user-skill", "references", "notes.md");
+    mkdirSync(join(home, ".agents", "skills", "user-skill", "references"), { recursive: true });
+    writeFileSync(userRef, "NOTES-V1 用户 Skill 的引用文件\n", "utf8");
+    // 范围外：既不在会话目录下，也不在任何 Skill 目录下
+    const outside = join(base, "outside");
+    mkdirSync(outside, { recursive: true });
+    const secret = join(outside, "secret.txt");
+    writeFileSync(secret, "TOP-SECRET\n", "utf8");
+    const writeInSkill = join(repo, ".agents", "skills", "design-feature", "references", "new.md");
+
+    const gw = await startTestGateway({
+      catalog: [usableModelEntry()],
+      chat: oneToolCallPerTurn([
+        { name: "read", arguments: { path: projectRef } },
+        { name: "read", arguments: { path: userRef } },
+        { name: "read", arguments: { path: secret } },
+        { name: "write", arguments: { path: writeInSkill, content: "x" } },
+      ]),
+    });
+    opened.push(gw);
+    const { adapter, events } = makeAdapter(gw, home);
+    const { sessionId } = await adapter.createSession({ cwd, model: DEFAULT_MODEL_ID }); // permMode 缺省 = 自动档
+    const chat = () => events.filter((e) => e.sessionId === sessionId);
+    const approvals = () => chat().filter((e) => e.type === "approval_requested");
+    const lastTool = () => chat().filter((e) => e.type === "tool_completed").at(-1);
+    const waitIdle = async () => {
+      await waitFor(() => {
+        const last = chat().at(-1);
+        return last?.type === "session_status" && last.status === "idle";
+      }, "回合结束");
+    };
+
+    // ① 祖先目录里的项目级 Skill 引用文件：不弹审批，文件内容回到了模型（确实读到）
+    await adapter.sendTurn({ sessionId, text: "读项目 Skill 的引用文件" });
+    await waitIdle();
+    expect(approvals()).toHaveLength(0);
+    expect(lastTool()).toMatchObject({ status: "completed" });
+    expect(JSON.stringify(chatRequests(gw).at(-1)!.body)).toContain("FORMATS-V1");
+
+    // ② 用户级 Skill 的引用文件：同样直接读到
+    await adapter.sendTurn({ sessionId, text: "读用户 Skill 的引用文件" });
+    await waitIdle();
+    expect(approvals()).toHaveLength(0);
+    expect(lastTool()).toMatchObject({ status: "completed" });
+    expect(JSON.stringify(chatRequests(gw).at(-1)!.body)).toContain("NOTES-V1");
+
+    // ③ 范围外的读：进审批；拒绝后文件内容没有外流
+    await adapter.sendTurn({ sessionId, text: "读范围外的文件" });
+    await waitFor(() => approvals()[0], "范围外读的审批");
+    expect(approvals()[0].command).toContain("secret.txt");
+    await adapter.resolveApproval({ sessionId, requestId: approvals()[0].requestId, decision: "deny" });
+    await waitIdle();
+    expect(lastTool()).toMatchObject({ status: "denied" });
+    expect(JSON.stringify(chatRequests(gw).map((r) => r.body))).not.toContain("TOP-SECRET");
+
+    // ④ Skill 目录内的写：仍进审批；拒绝后文件不存在
+    await adapter.sendTurn({ sessionId, text: "往 Skill 目录写文件" });
+    await waitFor(() => approvals()[1], "Skill 目录内写的审批");
+    expect(approvals()[1].command).toContain("new.md");
+    await adapter.resolveApproval({ sessionId, requestId: approvals()[1].requestId, decision: "deny" });
+    await waitIdle();
+    expect(existsSync(writeInSkill)).toBe(false);
+    expect(lastTool()).toMatchObject({ status: "denied" });
+  }, 60_000);
 });
