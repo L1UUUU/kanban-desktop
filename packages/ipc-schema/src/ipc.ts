@@ -100,6 +100,12 @@ export const ipcRequestSchema = z.discriminatedUnion("channel", [
     requestId: z.string().min(1),
     decision: approvalDecisionSchema,
   }),
+  /** 会话级权限档位变更（#102 / spec #98 US07）：落库（重启读回）并下发到运行时——Pi 会话的下一个工具动作即按新档位判定；PTY 行拒绝 */
+  z.object({
+    channel: z.literal("session:setPermMode"),
+    sessionId: sessionIdSchema,
+    permMode: permModeSchema,
+  }),
   /** 断开会话「读取原生历史并恢复」：readHistory 快照（不变量 4，消息流恢复，缓存不替代原生历史） */
   z.object({ channel: z.literal("session:readHistory"), sessionId: sessionIdSchema }),
   /** 断开会话恢复续连：Adapter.resume 重连原生会话（真实 CLI 由 #8/#10/#11 实现，Fake 复位语义） */
