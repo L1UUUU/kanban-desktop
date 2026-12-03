@@ -1,7 +1,8 @@
 // 用途：日志系统整机验收 E2E（issue #56 / spec #52 验收 1/2/3/7 的 C 类证据）—— 读真实运行产出的 <userData>/logs/*.jsonl：
-// 四来源汇聚（main/worker/renderer + CLI stderr run-once）与到达顺序、worker 意外退出 vs 正常停机假阳性回归、E_SCHEMA 入站非法请求、
+// 四来源汇聚（main/worker/renderer + Worker 运行时诊断条目）与到达顺序、worker 意外退出 vs 正常停机假阳性回归、E_SCHEMA 入站非法请求、
 // KANBAN_LOG_LEVEL 两态与 env 不回写 config、顶栏设置面板（#61 由两项浮层升级为 modal）日志区两项截图 + getLogPath 主文件存在性校验、轮转分片合并读。
-// 全部 Fake 注入驱动（KANBAN_DISABLE_*；CLI stderr 经 run-once 以 where.exe 假 exe 触发，不真实调用 codex/claude 模型、不设 KANBAN_CODEX_MODEL/KANBAN_REAL_E2E）。
+// 全部注入驱动、不真实调用模型：验收 1 的 Worker 诊断条目由 Pi 会话 + 可控测试网关产生（#104 起需求经验提取经 Magpie 一次性调用、不再 spawn CLI 进程；
+// 此前用 run-once 以 where.exe 假 exe 触发 CLI stderr 的载具随之退出），其余用例走 Fake 演示链路（KANBAN_DISABLE_*；不设 KANBAN_CODEX_MODEL/KANBAN_REAL_E2E）。
 // 多启动文件选取（N17）：按启动横幅 + <pid>（app.evaluate 取真主进程 pid，与文件名 pid 一致）选当前运行文件组，禁止跨启动拼接；
 // 分片按 <pid> 前缀合并全部 .1/.2 再按到达顺序读取（M9：分片属同次运行续写）。
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
@@ -9,6 +10,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DEFAULT_MODEL_ID, httpError, routeByPrompt, startTestGateway, textStream, titleSummaryUnavailable, usableModelEntry } from "@kanban/cli-host/testing";
 import { readRunEntries, runPrefixOf, type LogEntry } from "./log-run";
 import { shot } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
@@ -19,9 +21,6 @@ const PROJECT_NAME = "kb-logging";
 /** 浮层展开态截图归档目录（沿用 stage4 截图惯例：docs/acceptance/ 下按主题建目录） */
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/logging");
 
-/** run-once 假 exe：Windows 自带 where.exe，对 claude headless 参数（-p --session-id <uuid>）必然写 stderr 且非零退出（本地化文本不定，断言只认 run-once[ 前缀） */
-const FAKE_CLAUDE_EXE = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "where.exe");
-
 /** 建隔离 fixture：独立 userData + 伪 git 主仓库目录 */
 function makeFixture(): { userData: string; repoDir: string; repoRoot: string } {
   const userData = mkdtempSync(join(tmpdir(), "kb-logging-user-"));
@@ -31,7 +30,7 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
   return { userData, repoDir, repoRoot };
 }
 
-/** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离；extraEnv 透传 KANBAN_LOG_LEVEL / KANBAN_CLAUDE_BIN 等） */
+/** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离；extraEnv 透传 KANBAN_LOG_LEVEL / 测试网关地址等） */
 async function launchApp(userData: string, repoDir?: string, extraEnv?: Record<string, string>): Promise<{ app: ElectronApplication; win: Page }> {
   const app = await _electron.launch({
     args: [join(__dirname, "..")],
@@ -72,25 +71,6 @@ async function waitForEntry(userData: string, pid: number, predicate: (e: LogEnt
   }
 }
 
-/** 注册项目 + 建首个 Claude（Fake）会话 */
-async function registerAndCreate(win: Page): Promise<void> {
-  await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
-  await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-  await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-  await win.getByRole("button", { name: "＋", exact: true }).click();
-  await win.getByRole("button", { name: "Claude", exact: true }).click();
-  // #59 草稿：点 CLI 只开草稿，发出首条消息才创建会话（侧栏行出现）
-  await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
-  await send(win, "首条消息（建立会话）");
-  await expect(win.locator("aside").getByText("首条消息（建立会话）")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
-}
-
-/** 在 composer 输入并发送 */
-async function send(win: Page, text: string): Promise<void> {
-  await win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill(text);
-  await win.getByRole("button", { name: "发送 ➤" }).click();
-}
-
 /** 经 preload 桥发一条 renderer 日志探针（真 log:write 通道，非 mock） */
 async function sendRendererProbe(win: Page, level: "warn" | "debug" | "info", message: string): Promise<void> {
   await win.evaluate(
@@ -103,46 +83,64 @@ async function sendRendererProbe(win: Page, level: "warn" | "debug" | "info", me
   );
 }
 
-test("验收 1：四来源汇聚 —— 同一启动文件含 main/worker/renderer 三 source 与 CLI stderr 条目，按到达顺序排列", async () => {
+test("验收 1：四来源汇聚 —— 同一启动文件含 main/worker/renderer 三 source 与 Worker 运行时诊断条目，按到达顺序排列", async () => {
   const { userData, repoDir, repoRoot } = makeFixture();
+  // 可控测试网关：经验提取请求回 500 → Worker 侧 Pi 运行时记一条 pi-error 诊断（#104 起提取经 Magpie 一次性调用、不再 spawn CLI 进程；
+  // 「Worker 诊断经 {log} 汇聚 Main」这条通道由它验证）。不真实调用模型。
+  const gw = await startTestGateway({
+    catalog: [usableModelEntry()],
+    chat: routeByPrompt({ extraction: httpError(500, "extraction probe for logging"), title: titleSummaryUnavailable(), chat: textStream(["日志验收回复"]) }),
+  });
   try {
-    // KANBAN_CLAUDE_BIN 指 where.exe 假 exe：memory 提取的 run-once（claude headless）spawn 它必然写 stderr（不真实调用模型）
-    const { app, win } = await launchApp(userData, repoDir, { KANBAN_CLAUDE_BIN: FAKE_CLAUDE_EXE });
-    const pid = await mainPid(app);
-    await registerAndCreate(win);
-
-    // 会话跑一个完整 turn（transcript 非空，提取管线才有 chunk 可跑 run-once）
-    await send(win, "拆类型");
-    await expect(win.getByText("空闲").first()).toBeVisible({ timeout: 30_000 });
-
-    // 经 preload 桥建需求 + 关联会话 + 触发提取 → worker 内 run-once spawn 假 exe → stderr 经 {log} 汇聚 Main
-    const extractStarted = await win.evaluate(async () => {
-      const api = (window as unknown as {
-        api?: {
-          invoke: (req: unknown) => Promise<{ ok: boolean; projects?: Array<{ id: string }>; currentProjectId?: string | null }>;
-          invokeMemory: (req: unknown) => Promise<{ ok: boolean; reason?: string }>;
-        };
-      }).api;
-      if (!api) throw new Error("window.api 不可用");
-      const listed = await api.invoke({ channel: "project:list" });
-      const projectId = listed.projects?.find((p) => p.id === listed.currentProjectId)?.id ?? listed.projects?.[0]?.id;
-      if (!projectId) throw new Error("无项目");
-      const created = (await api.invoke({ channel: "kanban:create", projectId, title: "日志验收需求" })) as { ok: boolean; requirementId: string };
-      const sessions = (await api.invoke({ channel: "session:list", projectId })) as { ok: boolean; sessions: Array<{ id: string }> };
-      const sessionId = sessions.sessions?.[0]?.id;
-      if (!sessionId) throw new Error("无会话");
-      const linked = (await api.invoke({ channel: "kanban:link", sessionId, requirementId: created.requirementId })) as { ok: boolean; linked: boolean };
-      if (!linked.linked) throw new Error(`关联被拒绝：${JSON.stringify(linked)}`);
-      return api.invokeMemory({ channel: "memory:extract", requirementId: created.requirementId });
+    const { app, win } = await launchApp(userData, repoDir, {
+      KANBAN_DISABLE_CODEX: "1",
+      KANBAN_TEST_GATEWAY_URL: gw.baseUrl,
+      KANBAN_TEST_SKILLS_HOME: join(repoRoot, "no-skills-home"),
     });
+    const pid = await mainPid(app);
+    await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
+    await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
+
+    // 经 preload 桥：建需求 → 需求卡入口创建 Pi 会话（原子关联 + 首条消息）→ 等首轮结束 → 触发提取 → Worker 内一次性调用失败留痕
+    const extractStarted = await win.evaluate(
+      async ({ cwd, model }) => {
+        const api = (window as unknown as {
+          api?: {
+            invoke: (req: unknown) => Promise<Record<string, unknown>>;
+            invokeMemory: (req: unknown) => Promise<Record<string, unknown>>;
+          };
+        }).api;
+        if (!api) throw new Error("window.api 不可用");
+        const listed = await api.invoke({ channel: "project:list" });
+        const projectId =
+          (listed.projects as Array<{ id: string }> | undefined)?.find((p) => p.id === listed.currentProjectId)?.id ??
+          (listed.projects as Array<{ id: string }> | undefined)?.[0]?.id;
+        if (!projectId) throw new Error("无项目");
+        const created = await api.invoke({ channel: "kanban:create", projectId, title: "日志验收需求" });
+        const session = await api.invoke({ channel: "session:create", cli: "pi", cwd, projectId, requirementId: created.requirementId, model, firstMessage: "日志验收首条" });
+        if (!session.ok) throw new Error(`session:create 失败：${JSON.stringify(session.error)}`);
+        for (let i = 0; i < 300; i += 1) {
+          const rows = await api.invoke({ channel: "session:list", projectId });
+          const row = (rows.sessions as Array<{ id: string; status?: string }> | undefined)?.find((s) => s.id === session.sessionId);
+          if (row?.status === "idle") break;
+          await new Promise((r) => setTimeout(r, 100));
+        }
+        return api.invokeMemory({ channel: "memory:extract", requirementId: created.requirementId });
+      },
+      { cwd: repoDir, model: DEFAULT_MODEL_ID },
+    );
     expect(extractStarted.ok).toBe(true);
 
     // renderer 探针（真 log:write 通道 fire-and-forget）
     await sendRendererProbe(win, "warn", "renderer 探针条目");
 
-    // CLI stderr 条目（worker {log} → Main kind=stderr → source=worker/scope=cli-host/level=warn；消息前缀 run-once[cli#runId]）
-    const stderrHit = await waitForEntry(userData, pid, (e) => e.source === "worker" && e.scope === "cli-host" && e.message.includes("run-once[claude#"));
-    expect(stderrHit.level).toBe("warn");
+    // Worker 诊断条目（worker {log} → Main kind=pi-error → source=worker/scope=pi/level=error）：提取的一次性模型调用失败留痕
+    const workerHit = await waitForEntry(
+      userData,
+      pid,
+      (e) => e.source === "worker" && e.scope === "pi" && e.message.includes("一次性模型调用未完成") && !e.message.includes("callId=title:"),
+    );
+    expect(workerHit.level).toBe("error");
 
     await closeApp(app);
 
@@ -151,12 +149,12 @@ test("验收 1：四来源汇聚 —— 同一启动文件含 main/worker/render
     expect(entries[0]?.message).toBe("启动横幅");
     expect(entries[0]?.source).toBe("main");
     expect(entries[0]?.level).toBe("info");
-    // 三 source + CLI stderr（Q2：CLI stderr 归 worker，由产生它的执行体归属）
+    // 三 source + Worker 诊断（Q2：由产生它的执行体归属——worker 的 {log} 上报在 Main 强制记 source=worker）
     const sources = new Set(entries.map((e) => e.source));
     expect(sources.has("main")).toBe(true);
     expect(sources.has("worker")).toBe(true);
     expect(sources.has("renderer")).toBe(true);
-    expect(entries.some((e) => e.source === "worker" && e.message.includes("run-once[claude#"))).toBe(true);
+    expect(entries.some((e) => e.source === "worker" && e.scope === "pi" && e.message.includes("一次性模型调用未完成"))).toBe(true);
     // renderer 探针经真桥落盘（source 由 Main 强制）
     expect(entries.some((e) => e.source === "renderer" && e.scope === "e2e" && e.message === "renderer 探针条目")).toBe(true);
     // 每条带 level/scope/ts（Q4），且 ts 非严格递增（文件顺序 = 到达顺序；同毫秒相等）
@@ -169,6 +167,7 @@ test("验收 1：四来源汇聚 —— 同一启动文件含 main/worker/render
     // 正常停机（app.close 走有序退出序列）不得记 worker 意外退出（M2 假阳性回归）
     expect(entries.some((e) => e.message.includes("CliHost worker 意外退出"))).toBe(false);
   } finally {
+    await gw.close();
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
   }

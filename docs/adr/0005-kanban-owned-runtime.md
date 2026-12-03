@@ -61,3 +61,19 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
   - shortcut: 重启后若所选模型已不在目录，chip 用完整 ID 而不是显示名标「（已移除）」（显示名只取目录与本进程记忆，不持久化）；复查触发条件：用户反馈可读性问题，或 `sessions` 表需要持久化显示名
   - shortcut: 目录不做自动轮询——所选模型在会话运行中被移除且用户未刷新目录时，发送仍按原完整 ID 发出并由网关回 404（回合以明确失败结束、错误卡显示网关原文）；刷新入口是「重试」、打开面板与重连；复查触发条件：用户反馈需要自动探测目录变化
 - **原型入库**：`docs/prototypes/pi-magpie-runtime.prototype.html`，SHA-256 `c520496590ef7575aa96b79775bc17b23905d0fc4cac8f40631f81dc6ea15ad9`（与 spec #98「UI 原型验收」一致）；根 `.gitattributes` 对该文件关闭行尾转换，各平台检出字节一致。
+
+## 实施记录（#104，2026-12-03）
+
+> 依据 spec #98 的 US12 / US13、ID06、TD03–TD05 与调度员裁决 §6；证据见 `docs/acceptance/magpie-one-shot/ACCEPTANCE.md`。本票未跑真实模型（真实 Magpie 验证单独授权）。
+
+- **一次性无工具模型调用（ID06）**：`packages/cli-host/src/pi/one-shot-completion.ts` 的 `OneShotCompleter` 是标题摘要与需求经验提取共用的窄接口（完整模型 ID + 消息 + 超时 → 文本，或明确错误）。它与聊天共用同一个 Magpie 网关配置对象和同一个 `ModelRuntime`（发现网关 → 拉目录 → 注册 provider），请求不带工具、`maxRetries: 0`，失败不重试、不换模型、不启动任何 CLI 进程；取消与超时经同一个 `AbortSignal` 中止在途请求（调用级结果：取消 → `cancelled`，超时 → `timeout`，请求失败 → `failed` 带网关原文）。发请求前先按最新目录校验所选模型：已移除 / 资料不足 / 路由组 → 零请求并以可定位原因失败；网关不可达 / 连到的不是 Magpie 沿用 #101 的来源状态错误码（`E_GATEWAY_UNREACHABLE` / `E_GATEWAY_MISMATCH`）。
+- **wire 扩展**：`CliDirectory` 新增可选的 `completeOnce` / `cancelCompleteOnce`（目录级命令：有 cli 维度、无会话上下文），`HostCommand` 自动派生两个 kind；无此能力的运行时按明确错误拒绝。Main 侧命令摘要只记 `callId`，消息正文不进日志。
+- **需求经验提取（US12；取代原先固定拉起 Claude headless 的生成）**：提取管线只在 `extractSegment` 一处换了生成来源——`bridges.completeOnce({ callId, model, messages, timeoutMs })` 取代 `bridges.runOnce({ cli: "claude", … })`；读取、分段、校验、来源 clamp、合并、落库、事件与取消全部原样复用，进程形态的三层隔离（临时 cwd、全新 session id）随进程一起消失。桥的接线不再绑在 `adapter.capabilities.runOnce` 上：`apps/desktop/electron/main/extraction-bridges.ts`（`createExtractionBridges`）把 Pi 运行时目录面的一次性调用（`adapter.forCli("pi")`，经 cli-host wire 到 Worker）装配为提取桥。
+- **提取用模型（裁决 §6，调度员的假设）**：需求下最近活跃、且已登记模型选择的关联 Pi 会话的已选模型完整 ID（`pickExtractionModel`；活跃 = 会话行的最近活跃时间，从未活跃的会话排在有活跃记录的之后）。解析不出（关联里没有 Pi 会话 / 都没有模型选择）时批次 `failed` 并显示原因，不拿别的运行时的会话顶替、不换模型、不用路由组。
+- **读取范围**：读取桥只放行 Kanban 托管的 Pi 会话（#100 的只读历史投影）；其它运行时的关联会话（旧原生 CLI / 演示 Fake）在读之前就列为缺项并给出原因——不启动其进程、不提取旧会话历史（Out of Scope）。来源 Session 的 cli 标签按会话关联时的口径（Pi 会话标 `pi`；`TRACKER_CLI_BY_APP` 自 #100 起含该映射）。
+- **标题摘要（ADR 0003 决策 3 在 Pi 路径的实现）**：`PiAdapter.summarizeTitle` 的素材是该会话只读历史的双视角转录（复用 `buildSummaryTranscript` / `buildSummaryPrompt` / `toTitleLine`），模型是该会话自己的已选模型（已登记的选择，否则会话历史记录的最后一次选择）；能力位 `summarizeTitle` 自 #104 起为 true。触发点（`adapter-events.ts` 的首轮 idle）、`title_source` 四态门控、手动标题权威、失败退回派生标题、「每会话本进程一次、失败静默不重试」全部不变（这两个模块未改）。CLI 专属的 `runTitleOneShot` 不再被 Pi 路径使用，随 #107 清理。
+- **取代 / 更新关系（ADR 0003）**：决策 3 里「`CliAdapter.summarizeTitle` 由各 CLI 以一次性进程实现」在 Pi 路径上由本记录的一次性无工具调用取代；决策 1 / 2 / 4 / 5（四态状态机、派生挂 IPC 层与单一写者门控、手动重命名入口、迁移）不变。ADR 0003 顶部的状态说明行随 #105–#107 统一补。
+- **测试基建**：测试网关脚本新增 `routeByPrompt` / `isTitleSummaryRequest` / `lastUserText` / `titleSummaryUnavailable`——Pi 会话首轮后多出的标题摘要请求，在只验证其它特性的整机用例里一律回 500（标题保持派生标题）且不占用对话脚本的序号。`apps/desktop/tests/e2e/memory.e2e.test.ts`（真实 Claude headless 提取预演）验证的路径已不存在，随本票移除。
+- **已接受的实现限制**
+  - shortcut: 一次性调用的模型输出因达到最大输出长度被截断时直接按失败处理（原因可定位），不做续写；复查触发条件：用户实际遇到长段提取被截断的失败
+  - shortcut: 一次性调用不设独立的并发上限（需求内提取本就串行；标题摘要每会话至多一次）；复查触发条件：出现多需求并行提取压垮网关的反馈

@@ -1,0 +1,28 @@
+{
+  "runtime": "开发态构建（electron-vite out/）+ 进程内可控本机测试网关",
+  "extractionRequest": {
+    "model": "fake/model-a",
+    "tools": false,
+    "promptHasSourceLabel": true
+  },
+  "batch": {
+    "status": "completed",
+    "sourceSessions": 1,
+    "missing": 0,
+    "chunks": 1,
+    "modelCalls": 1
+  },
+  "review": {
+    "构建脚本必须走 pnpm 的 filter 过滤": "accepted",
+    "验证构建命令可用后再提交": "edited",
+    "提交前先跑严格 lint": "ignored"
+  },
+  "knowledge": [
+    "accepted",
+    "edited"
+  ],
+  "title": {
+    "title": "构建脚本提速改造",
+    "titleSource": "summarized"
+  }
+}

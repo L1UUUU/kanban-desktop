@@ -1,0 +1,19 @@
+{
+  "summarized": {
+    "title": "构建脚本提速改造",
+    "titleSource": "summarized"
+  },
+  "summaryFailed": {
+    "title": "摘要失败用例",
+    "titleSource": "derived"
+  },
+  "manualKept": {
+    "title": "手动标题优先",
+    "titleSource": "manual"
+  },
+  "titleRequestModels": [
+    "fake/model-a",
+    "fake/model-a",
+    "fake/model-a"
+  ]
+}

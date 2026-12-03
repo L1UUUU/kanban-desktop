@@ -39,6 +39,7 @@ import { defaultGitDiffDeps, readWorkspaceDiff } from "./git-diff-service";
 import { handleLogWrite } from "./log-write";
 import { createLogger, registerCrashHandlers, resolveKindLog, type Logger } from "./logger";
 import { openMemoryService } from "./memory-service";
+import { createExtractionBridges } from "./extraction-bridges";
 import { createPtyHost } from "./pty-host";
 import { ProjectStore } from "./project-store";
 import { createResidueController } from "./residue-controller";
@@ -215,17 +216,20 @@ app.whenReady().then(async () => {
   // 启动探测：全部项目目录存在性落库（missing 标记，工单 #7 验收第 1 条）
   projects.refreshStatuses();
   // CliHost 托管 adapter（utilityProcess 优先；config 手动覆盖 exe + env 开关在工厂内生效）
-  // —— #32 起先于 memory 装配：提取双桥（readTranscript/runOnce）经它接线
+  // —— #32 起先于 memory 装配：提取双桥（readTranscript / 一次性模型调用）经它接线
   adapter = createHostedAdapter(appConfig);
 
   // #32 memory 面装配（spec #27 A/C 节）：打开库即对账（running 批次→failed 等四规则，崩溃窗口收敛不锁死需求）；
-  // dataRoot=<userData>/memory（D 节布局根，亦是提取临时 cwd 根）；需求关联会话/标题/项目归属/存在性由 Main 查 tracker 后传入（memory 不依赖 tracker）
-  // #32 提取双桥：readTranscript 经 CliAdapter 契约（托管/进程内皆有）；runOnce/cancelRunOnce 缺席判定单源 = 能力面 capabilities.runOnce
-  //（arch C13：托管形态 true / 进程内回退 false——CLI 形态知识归 adapter/router 能力声明，main 只查能力不探测方法）
+  // dataRoot=<userData>/memory（D 节布局根）；需求关联会话/标题/项目归属/存在性由 Main 查 tracker 后传入（memory 不依赖 tracker）
+  // #104 提取双桥：readTranscript 只读 Kanban 托管的 Pi 会话历史；生成经 Pi 运行时的一次性无工具模型调用（与聊天同一 Magpie 网关，
+  // 不启动 CLI 进程）；提取用模型按需求的关联会话解析——装配细节在 extraction-bridges.ts（arch C10：装配根只接线）
   // #72 C1 Step3：事件发送器经共享工厂（出站过 schema 校验失败 throw；窗口不在时静默丢弃转发）
   const sendMemoryEvent = createValidatedSender(memoryEventSchema, "memory:event", getMainWindow);
-  const runOnceBridge = adapter.capabilities.runOnce && adapter.runOnce ? adapter.runOnce.bind(adapter) : undefined;
-  const cancelRunOnceBridge = adapter.capabilities.runOnce && adapter.cancelRunOnce ? adapter.cancelRunOnce.bind(adapter) : undefined;
+  const extractionBridges = createExtractionBridges({
+    sessions,
+    readTranscript: (sessionId) => adapter.readTranscript(sessionId),
+    oneShot: adapter.forCli("pi"),
+  });
   // 需求当前关联会话查询（arch C10 出舱至 linked-sessions.ts：tracker 反查 + kind 分流 + CLI 口径归一收进模块，装配根不再触碰 tracker 内部结构）
   const linkedSessions = createLinkedSessionQueries({ tracker: trackerEngine.tracker, sessions });
   const memoryService = openMemoryService({
@@ -236,9 +240,7 @@ app.whenReady().then(async () => {
     getRequirementProjectId: (requirementId) => trackerEngine.tracker.req(requirementId)?.projectId ?? null,
     getRequirementTitle: (requirementId) => trackerEngine.tracker.req(requirementId)?.title ?? null,
     requirementExists: (requirementId) => trackerEngine.tracker.req(requirementId) != null,
-    readTranscriptBridge: (sessionId) => adapter.readTranscript(sessionId),
-    runOnceBridge,
-    cancelRunOnceBridge,
+    ...extractionBridges,
     emitMemoryEvent: sendMemoryEvent,
   }).service;
 

@@ -1,9 +1,9 @@
-// 用途：memory 测试共享装配 —— 独立「应用实例」（文件库 + 独立 memory dataRoot + 真实 handleIpc/handleMemoryIpc 路由与 index.ts 同款 tracker 查询注入）与预置数据/等待辅助；供 tests/memory-ipc.test.ts（fake 桥，默认跑）与 tests/e2e/memory.e2e.test.ts（真实 claude，KANBAN_E2E 门控）复用
+// 用途：memory 测试共享装配 —— 独立「应用实例」（文件库 + 独立 memory dataRoot + 真实 handleIpc/handleMemoryIpc 路由与 index.ts 同款 tracker 查询注入）与预置数据/等待辅助；供 tests/memory-ipc.test.ts（fake 桥，默认跑）复用。提取桥自 #104 起是一次性无工具模型调用（completeOnce），fixture 以 fake 桥注入；真实模型的提取验证走可控测试网关（electron/main/memory-extraction.pi.test.ts）与单独授权的真实运行门禁
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect } from "vitest";
-import { type CliAdapter, FakeAdapter, VirtualClock } from "@kanban/cli-host";
+import { type CliAdapter, FakeAdapter, VirtualClock, type OneShotCall, type OneShotOutcome } from "@kanban/cli-host";
 import type { MemoryEventWire, TranscriptEvent } from "@kanban/ipc-schema";
 import type { MemoryBatchRecord } from "@kanban/memory";
 import { TrackerEngine } from "@kanban/tracker";
@@ -11,7 +11,6 @@ import { openDatabase } from "../electron/main/db";
 import { handleIpc, handleMemoryIpc, type IpcDeps } from "../electron/main/ipc";
 import { createLinkedSessionQueries } from "../electron/main/linked-sessions";
 import { openMemoryService } from "../electron/main/memory-service";
-import type { RunOnceCall, RunOnceOutcome } from "../electron/main/memory-pipeline";
 import { ProjectStore } from "../electron/main/project-store";
 import { createAdapterSessionProcesses, createSessionLifecycle } from "../electron/main/session-lifecycle";
 import { SessionStore } from "../electron/main/session-store";
@@ -59,10 +58,10 @@ export function assemble(dbPath: string, dataRoot: string, projectDir: string, o
   events?: MemoryEventWire[];
   /** readTranscript 桥覆盖（缺省：每个会话返回一段固定双视角历史） */
   readTranscript?: (sessionId: string) => Promise<TranscriptEvent[]>;
-  /** runOnce 桥覆盖（缺省：记录调用并返回单段合法 JSON 输出） */
-  runOnce?: (input: RunOnceCall) => Promise<RunOnceOutcome>;
-  /** cancelRunOnce 桥覆盖 */
-  cancelRunOnce?: (runId: string) => Promise<void>;
+  /** 一次性模型调用桥覆盖（缺省：返回单段合法 JSON 输出） */
+  completeOnce?: (input: OneShotCall) => Promise<OneShotOutcome> | OneShotOutcome;
+  /** 取消桥覆盖 */
+  cancelCompleteOnce?: (callId: string) => Promise<void>;
 }) {
   const db = openDatabase(dbPath);
   const adapter: CliAdapter = new FakeAdapter({ clock: new VirtualClock() });
@@ -72,22 +71,19 @@ export function assemble(dbPath: string, dataRoot: string, projectDir: string, o
   const projects = new ProjectStore(db);
   // 与 index.ts 生产装配一致的 tracker 查询（arch C10 起共用 linked-sessions.ts 同一实现，memory 不依赖 tracker，由 Main 查询后传入）
   const linkedSessions = createLinkedSessionQueries({ tracker: engine.tracker, sessions });
-  // fake 提取双桥（runOnce seam 注入点：无真实 CLI，缺省行为可覆盖；调用记录统一在装配层，覆盖亦可见）
-  const runCalls: RunOnceCall[] = [];
-  const cancelRunOnceCalls: string[] = [];
+  // fake 提取双桥（completeOnce seam 注入点：无真实模型，缺省行为可覆盖；调用记录统一在装配层，覆盖亦可见）
+  const calls: OneShotCall[] = [];
+  const cancelCalls: string[] = [];
   const defaultReadTranscript = async (): Promise<TranscriptEvent[]> => [
     { role: "user", text: "e2e 历史：用户提出构建提速诉求" },
     { role: "assistant", text: "e2e 历史：完成了构建脚本改造" },
   ];
-  const defaultRunOnce = async (): Promise<RunOnceOutcome> => ({
+  const defaultCompleteOnce = async (): Promise<OneShotOutcome> => ({
     status: "completed",
-    exitCode: 0,
-    stdout: JSON.stringify({
+    text: JSON.stringify({
       summary: "e2e 段小结：完成构建脚本改造并验证。",
       candidates: [{ claim: "e2e 候选：构建必须走 pnpm filter", evidence: "e2e 历史实证", scope: "构建", sourceSessionIds: [] }],
     }),
-    stderr: "",
-    durationMs: 5,
   });
   const { service } = openMemoryService({
     db,
@@ -98,15 +94,17 @@ export function assemble(dbPath: string, dataRoot: string, projectDir: string, o
     getRequirementTitle: (requirementId) => engine.tracker.req(requirementId)?.title ?? null,
     requirementExists: (requirementId) => engine.tracker.req(requirementId) != null,
     readTranscriptBridge: over?.readTranscript ?? defaultReadTranscript,
-    runOnceBridge: async (input) => {
-      runCalls.push(input);
-      return (over?.runOnce ?? defaultRunOnce)(input);
+    completeOnceBridge: async (input) => {
+      calls.push(input);
+      return (over?.completeOnce ?? defaultCompleteOnce)(input);
     },
-    cancelRunOnceBridge:
-      over?.cancelRunOnce ??
-      (async (runId) => {
-        cancelRunOnceCalls.push(runId);
+    cancelCompleteOnceBridge:
+      over?.cancelCompleteOnce ??
+      (async (callId) => {
+        cancelCalls.push(callId);
       }),
+    // fake 桥下的提取用模型：固定可解析（解析规则本身见 extraction-bridges.test.ts 与 memory-extraction.pi.test.ts）
+    pickExtractionModel: () => ({ ok: true, model: "fake/model-a" }),
     emitMemoryEvent: (event) => over?.events?.push(event),
   });
   const ptyHost = makeFakePtyHost();
@@ -130,8 +128,8 @@ export function assemble(dbPath: string, dataRoot: string, projectDir: string, o
     dataRoot,
     projectDir,
     service,
-    runCalls,
-    cancelRunOnceCalls,
+    calls,
+    cancelCalls,
     handleKanban: (raw: unknown) => handleIpc(deps, raw),
     handleMemory: (raw: unknown) => handleMemoryIpc({ memory: service }, raw),
   };

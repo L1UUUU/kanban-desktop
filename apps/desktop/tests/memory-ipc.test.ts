@@ -1,9 +1,9 @@
-// 用途：memory IPC 集成测试（默认跑）—— fake 桥经 runOnce seam 注入，经真实 handleIpc（kanban:ipc）与 handleMemoryIpc（memory:ipc）完成「提取（含进度事件序列与取消/删除竞态）→ 审核 → 检索 → 重启保持」与删除级联（issue #31/#32/#35/#38）；自 tests/e2e/memory.e2e.test.ts 迁出——无真实进程依赖的用例不带 .e2e 后缀（docs/testing.md 后缀即 runner / ADR 0002），共享装配在 ./memory-fixture
+// 用途：memory IPC 集成测试（默认跑）—— fake 桥经一次性模型调用（completeOnce）seam 注入，经真实 handleIpc（kanban:ipc）与 handleMemoryIpc（memory:ipc）完成「提取（含进度事件序列与取消/删除竞态）→ 审核 → 检索 → 重启保持」与删除级联（issue #31/#32/#35/#38）；无真实进程依赖的用例不带 .e2e 后缀（docs/testing.md 后缀即 runner / ADR 0002），共享装配在 ./memory-fixture
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import type { OneShotOutcome } from "@kanban/cli-host";
 import type { MemoryEventWire, TranscriptEvent } from "@kanban/ipc-schema";
-import type { RunOnceOutcome } from "../electron/main/memory-pipeline";
 import {
   assemble,
   cleanupTmpRoot,
@@ -243,8 +243,8 @@ describe("memory:ipc 集成：审核 → 检索 → 重启保持（预置数据�
   });
 });
 
-describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经 runOnce seam 注入）", () => {
-  it("真实通道提取：双会话两段 → completed（元信息/候选/总结）+ 四步进度事件序列 + 临时执行隔离参数", async () => {
+describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经一次性模型调用 seam 注入）", () => {
+  it("真实通道提取：双会话两段 → completed（元信息/候选/总结）+ 四步进度事件序列 + 一次性调用参数", async () => {
     const events: MemoryEventWire[] = [];
     const app = makeApp();
     const { projectId, requirementId } = await seedRequirement(app);
@@ -258,7 +258,7 @@ describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经 ru
     });
     expect(s2.ok).toBe(true);
 
-    // 按会话区分的 transcript + 按调用序产出段小结的 runOnce（记录调用供隔离断言）
+    // 按会话区分的 transcript + 按调用序产出段小结的一次性模型调用（记录调用供参数断言）
     const transcripts = new Map<string, TranscriptEvent[]>();
     const first = await app.handleKanban({ channel: "session:list", projectId });
     if (first.ok && first.sessions && first.sessions.length >= 2) {
@@ -273,17 +273,14 @@ describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经 ru
     const app2 = assemble(app.dbPath, app.dataRoot, app.projectDir, {
       events,
       readTranscript: async (sessionId) => transcripts.get(sessionId) ?? [],
-      runOnce: async () => {
+      completeOnce: async (): Promise<OneShotOutcome> => {
         callNo += 1;
         return {
           status: "completed",
-          exitCode: 0,
-          stdout: JSON.stringify({
+          text: JSON.stringify({
             summary: `e2e 段小结 ${callNo}：完成构建改造。`,
             candidates: [{ claim: `e2e 候选 ${callNo}：构建走 pnpm filter`, evidence: "e2e 实证", scope: "构建", sourceSessionIds: [] }],
           }),
-          stderr: "",
-          durationMs: 4,
         };
       },
     });
@@ -310,14 +307,14 @@ describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经 ru
     expect(detail.summary?.content).toContain("e2e 段小结 2");
     expect(detail.summary?.content).toContain("来源 Session");
 
-    // 三层隔离：临时执行 cwd 在应用数据目录（dataRoot/<projectId>/extract-tmp/<batchId>）
-    expect(app2.runCalls.length).toBe(2);
-    for (const call of app2.runCalls) {
-      expect(call.cwd).toBe(join(app2.dataRoot, projectId, "extract-tmp", batchId));
-      expect(existsSync(call.cwd)).toBe(true);
-      expect(call.cli).toBe("claude");
-      expect(call.args[0]).toBe("-p");
+    // 一次性调用参数：每段一次，携带解析出的模型完整 ID 与 300s 超时；不再产生进程形态的临时执行目录
+    expect(app2.calls.length).toBe(2);
+    for (const call of app2.calls) {
+      expect(call.model).toBe("fake/model-a");
+      expect(call.timeoutMs).toBe(300_000);
+      expect(call.messages[0].content).toContain("----- 历史开始 -----");
     }
+    expect(existsSync(join(app2.dataRoot, projectId, "extract-tmp"))).toBe(false);
 
     // 进度事件序列（US8 四步 + i/n 段进度 + 批次状态首尾）
     expect(events).toEqual([
@@ -334,16 +331,16 @@ describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经 ru
     }
   }, 15_000);
 
-  it("真实通道取消：进行中批次 memory:cancel → 终止当前段临时执行、整批丢弃无产物", async () => {
+  it("真实通道取消：进行中批次 memory:cancel → 中止当前段一次性调用、整批丢弃无产物", async () => {
     const events: MemoryEventWire[] = [];
     const app = makeApp();
     const { requirementId } = await seedLiveRequirement(app);
-    let resolveRun!: (r: RunOnceOutcome) => void;
+    let resolveCall!: (r: OneShotOutcome) => void;
     const app2 = assemble(app.dbPath, app.dataRoot, app.projectDir, {
       events,
-      runOnce: () =>
-        new Promise<RunOnceOutcome>((r) => {
-          resolveRun = r;
+      completeOnce: () =>
+        new Promise<OneShotOutcome>((r) => {
+          resolveCall = r;
         }),
     });
     app.db.close();
@@ -351,11 +348,11 @@ describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经 ru
     const started = await app2.handleMemory({ channel: "memory:extract", requirementId });
     expect(started).toMatchObject({ ok: true, started: true });
     if (!started.ok || !started.batchId) return;
-    await waitUntilE2E(() => app2.runCalls.length === 1);
+    await waitUntilE2E(() => app2.calls.length === 1);
 
     const cancelP = app2.handleMemory({ channel: "memory:cancel", requirementId });
-    expect(app2.cancelRunOnceCalls).toEqual([app2.runCalls[0].runId]); // 终止当前段临时执行
-    resolveRun({ status: "cancelled", exitCode: null, stdout: "", stderr: "", durationMs: 3 });
+    expect(app2.cancelCalls).toEqual([app2.calls[0].callId]); // 中止当前段的一次性调用
+    resolveCall({ status: "cancelled" });
     expect(await cancelP).toMatchObject({ ok: true, cancelled: true });
 
     const batch = await waitBatchTerminal(app2, started.batchId);
@@ -375,12 +372,12 @@ describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经 ru
     const events: MemoryEventWire[] = [];
     const app = makeApp();
     const { projectId, requirementId } = await seedRequirement(app);
-    let resolveRun!: (r: RunOnceOutcome) => void;
+    let resolveCall!: (r: OneShotOutcome) => void;
     const app2 = assemble(app.dbPath, app.dataRoot, app.projectDir, {
       events,
-      runOnce: () =>
-        new Promise<RunOnceOutcome>((r) => {
-          resolveRun = r;
+      completeOnce: () =>
+        new Promise<OneShotOutcome>((r) => {
+          resolveCall = r;
         }),
     });
     app.db.close();
@@ -388,17 +385,14 @@ describe("memory:ipc 集成：提取管线全流程（issue #32，fake 桥经 ru
     const started = await app2.handleMemory({ channel: "memory:extract", requirementId });
     expect(started).toMatchObject({ ok: true, started: true });
     if (!started.ok || !started.batchId) return;
-    await waitUntilE2E(() => app2.runCalls.length === 1);
+    await waitUntilE2E(() => app2.calls.length === 1);
 
     // 真实删除通道：级联清 running 批次行 + requirements 目录，tracker 除名
     const del = await app2.handleKanban({ channel: "kanban:delete", requirementId });
     expect(del.ok).toBe(true);
-    resolveRun({
+    resolveCall({
       status: "completed",
-      exitCode: 0,
-      stdout: JSON.stringify({ summary: "迟到的总结。", candidates: [{ claim: "迟到的候选", evidence: "e", scope: "s", sourceSessionIds: [] }] }),
-      stderr: "",
-      durationMs: 3,
+      text: JSON.stringify({ summary: "迟到的总结。", candidates: [{ claim: "迟到的候选", evidence: "e", scope: "s", sourceSessionIds: [] }] }),
     });
     await new Promise((r) => setTimeout(r, 50));
 

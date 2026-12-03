@@ -39,8 +39,8 @@
 | 各包 `src/**`（紧邻被测源码） | `*.test.ts` / `*.test.tsx` | vitest | 见下行环境映射 | A 类密封测试 |
 | `packages/cli-host/tests/e2e/` | `*.e2e.test.ts` | vitest（单 project） | node | claude / codex / opencode / lifecycle 四件套 + run-once-claude / run-once-job |
 | `apps/desktop/tests/`（根） | `*.test.ts` | vitest node project | node | memory-ipc.test.ts（IPC 集成，默认跑）+ e2e-background.test.ts（隐藏桌面启动器的判定规则与命令行转义）+ close-app.test.ts / rm-best-effort.test.ts / rm-tmp-dir.test.ts（e2e 与 vitest 共用的关闭、清理辅助）；非测试文件：memory-fixture.ts（共享装配）、rm-tmp-dir.ts（测试临时目录清理辅助，vitest 单测与 Playwright 侧的同步 helper 共用） |
-| `apps/desktop/tests/e2e/` | `*.e2e.test.ts` | vitest node project | node | conpty.e2e.test.ts + memory.e2e.test.ts + slash-command-trigger.e2e.test.ts（三 CLI 命令触发，issue #91） |
-| `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 31 个整机 spec（90 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`；#100 起含 Pi 会话重启恢复与 Worker 中断 `pi-session`；#101 起含 Pi 模型选择器与来源状态 `pi-model-picker`） |
+| `apps/desktop/tests/e2e/` | `*.e2e.test.ts` | vitest node project | node | conpty.e2e.test.ts + slash-command-trigger.e2e.test.ts（三 CLI 命令触发，issue #91）；memory 的真实 claude headless 提取预演自 #104 起随提取改走 Magpie 一次性调用而移除（真实模型的提取验证走测试网关的整机 spec `magpie-one-shot` 与单独授权的真实运行门禁） |
+| `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 32 个整机 spec（93 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`；#100 起含 Pi 会话重启恢复与 Worker 中断 `pi-session`；#101 起含 Pi 模型选择器与来源状态 `pi-model-picker`；#104 起含需求经验提取与标题摘要走 Magpie `magpie-one-shot`） |
 
 环境映射靠目录不靠文件内声明：
 
@@ -60,12 +60,12 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 
 | 变量 | 作用位置 | 语义 | 性质 |
 |---|---|---|---|
-| `KANBAN_E2E` | 全部 B 类文件（cli-host：四件套 + run-once-claude/run-once-job + 探针类；desktop：conpty + memory + slash-command-trigger 三 CLI 命令触发） | `=== "1"` 才跑；否则 `describe.skipIf` 整套显示 skipped | **B 类主开关** |
+| `KANBAN_E2E` | 全部 B 类文件（cli-host：四件套 + run-once-claude/run-once-job + 探针类；desktop：conpty + slash-command-trigger 三 CLI 命令触发） | `=== "1"` 才跑；否则 `describe.skipIf` 整套显示 skipped | **B 类主开关** |
 | `KANBAN_PROTOCOL_PROBE` | `packages/cli-host/tests/e2e/codex-adapter.e2e.test.ts` 内「协议探针」套 | `!== "1"` 时该子套 skip；叠加在 `KANBAN_E2E` 之上的第二道细粒度开关 | 附属（细粒度） |
 | `KANBAN_SESSION_PROBE` | `packages/cli-host/tests/e2e/session-clue-probe.e2e.test.ts`（会话线索探针，issue #48） | `!== "1"` 时整套 skip；叠加在 `KANBAN_E2E` 之上的第二道细粒度开关（真实驱动三 CLI 采集工具事件样本，一次性取证性质，避免随 B 类例行重跑花 token；结论见 `docs/acceptance/stage4/session-clue-probe.md`） | 附属（细粒度） |
 | `KANBAN_REAL_E2E` | `apps/desktop/e2e/kanban-real.spec.ts`、`apps/desktop/e2e/memory-real.spec.ts` | `=== "1"` 才跑真实最小集（需本机 CLI 已装已认证） | C 类门禁 |
 | `KANBAN_PACKAGED_EXE` | `apps/desktop/e2e/pi-packaged.spec.ts`（#99 Pi 运行时打包冒烟，共享 helper `e2e/helpers/packaged-app.ts` 与进程级查询 `e2e/helpers/job-object.ts`） | 指向 electron-builder `pack:dir` 产物 exe（约定 `apps/desktop/dist/win-unpacked/Kanban Desktop.exe`）才运行：Playwright 以它为 `executablePath` 拉起**打包应用**（`isPackaged: true`），未设则整文件 skip；开发态 `out/` 能加载不算打包证据（TD01）。先 `pnpm --filter @kanban/desktop pack:dir` 再设变量跑 | C 类门禁（打包产物） |
-| `KANBAN_TEST_GATEWAY_URL` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts` → 网关发现 `packages/cli-host/src/pi/gateway-discovery.ts`（#99 起；#101 起为发现流程的「测试 env」候选）；`apps/desktop/e2e/pi-packaged.spec.ts`、`apps/desktop/e2e/pi-session.spec.ts`、`apps/desktop/e2e/pi-model-picker.spec.ts` 经 launch env 注入 | 指向**可控本机测试网关**的根地址（`http://127.0.0.1:<随机端口>`，由 `@kanban/cli-host/testing` 的 `startTestGateway` 在测试进程内启动，见「可控本机测试网关」）：设了即 Pi 运行时的**唯一**网关候选（不读 Magpie 的 gateway.json、不试配置的默认地址——测试永不触碰真实 Magpie；provider 名 `magpie`、应用 key `magpie-kanban-desktop`），仍经 `GET /api/hello` 校验身份。地址上没有服务 = 「网关未启动」（`E_GATEWAY_UNREACHABLE`，`pi-session` 用它在同一地址关闭 / 重启网关验证只读历史与恢复）；有服务应答但不是 Magpie = 「连到的不是 Magpie」（`E_GATEWAY_MISMATCH`）。生产装配不设，走真实 Magpie 发现流程（见「可控本机测试网关」末段） | launch env（非 skip 门禁） |
+| `KANBAN_TEST_GATEWAY_URL` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts` → 网关发现 `packages/cli-host/src/pi/gateway-discovery.ts`（#99 起；#101 起为发现流程的「测试 env」候选）；`apps/desktop/e2e/pi-packaged.spec.ts`、`apps/desktop/e2e/pi-session.spec.ts`、`apps/desktop/e2e/pi-model-picker.spec.ts`、`apps/desktop/e2e/magpie-one-shot.spec.ts` 经 launch env 注入 | 指向**可控本机测试网关**的根地址（`http://127.0.0.1:<随机端口>`，由 `@kanban/cli-host/testing` 的 `startTestGateway` 在测试进程内启动，见「可控本机测试网关」）：设了即 Pi 运行时的**唯一**网关候选（不读 Magpie 的 gateway.json、不试配置的默认地址——测试永不触碰真实 Magpie；provider 名 `magpie`、应用 key `magpie-kanban-desktop`），仍经 `GET /api/hello` 校验身份。地址上没有服务 = 「网关未启动」（`E_GATEWAY_UNREACHABLE`，`pi-session` 用它在同一地址关闭 / 重启网关验证只读历史与恢复）；有服务应答但不是 Magpie = 「连到的不是 Magpie」（`E_GATEWAY_MISMATCH`）。生产装配不设，走真实 Magpie 发现流程（见「可控本机测试网关」末段） | launch env（非 skip 门禁） |
 | `KANBAN_TEST_BOOT_DRAFT_CLI` | Main `app:getInfo`（`apps/desktop/electron/main/index.ts`）→ AppInfo `bootDraftCli` → `apps/desktop/src/features/chat/use-chat.ts` 的 `bootstrap`；`apps/desktop/e2e/pi-model-picker.spec.ts` 经 launch env 注入 | 启动演示草稿（无项目且无会话时自动打开的那个草稿）改用该运行时（取值 = `CliKind`，如 `pi`；cwd 取 `KANBAN_FAKE_DEMO_CWD`）：分阶段启用期 Pi 不在「＋」菜单，整机走查用它打开 Pi 草稿。生产不设 = Fake 演示草稿；#105 切换默认入口后由其草稿运行时开关取代 | launch env（非 skip 门禁） |
 | `KANBAN_DISABLE_CLAUDE` | 8 个演示型 Playwright spec（fake-chat、kanban、lifecycle、pty、projects、memory、acceptance-screenshots、kanban-acceptance-screenshots） | `"1"` 时禁用真实 claude，回落 Fake 演示模式 | launch env（非 skip 门禁） |
 | `KANBAN_DISABLE_OPENCODE` | 同上 | `"1"` 时禁用真实 opencode，回落 Fake 演示模式 | launch env（非 skip 门禁） |
@@ -100,6 +100,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 - 场景：目录由调用方给定（可用模型 / 空目录 / 资料不足 / 路由组条目），对话由 `ChatScript` 按请求决定——预设 `textStream`、`toolCallThenText`、`httpError`、`streamBreak`、`hangUntilReleased`、`scriptSequence`；流里必带 `finish_reason`（Pi 否则报错）。
 - 断言原料：`gw.requests()` 记录每个入站请求（方法、路径、头部、请求体、`model`），辅助端点 `GET /__requests`、`POST /__reset`、`POST /__release`（释放挂起流）。典型断言：「只请求了网关」「`model` 等于所选完整 ID」「一次 prompt 恰一次对话请求」。
 - 运行中改变来源状态（#101 起）：`gw.setCatalog(entries)` 原地替换目录（应用侧下次拉目录即生效），配合「先起再关拿到确定无服务的地址」「同一 `port` 重启」「`hello` 选项覆盖」三种原料，可以驱动六种来源状态——网关未启动（地址上无服务）、连到的不是 Magpie（`hello` 返回别的 `name`）、目录为空（`catalog: []`）、模型资料不足（`insufficientMetadataEntry`）、所选模型被移除（`setCatalog` 去掉该条）、路由组（`routingGroupEntry`）。对话端点对目录外模型按真实网关同形错误体回 404：脚本返回 `{ kind: "httpError", status: 404, message: "unknown model <id>", type: "not_found_error" }`（注意 `httpError(...)` 预设返回的是整支脚本 `ChatScript`，不是单次应答 `ChatReply`）。
+- 按用途分流（#104 起）：Pi 会话首轮回到空闲后会多一类**标题摘要**请求，需求详情的手动提取另有一类**经验提取**请求——两者都是不带工具的一次性请求。`routeByPrompt({ title?, extraction?, chat? })` 按 prompt 分流并给各用途**各自**的序号（标题请求不占用 `scriptSequence` 等按序脚本的对话序号）；`isTitleSummaryRequest(request)` / `lastUserText(request)` 供计数与断言时把标题请求排除在外；`titleSummaryUnavailable()` 让标题请求一律回 500（只验证其它特性、希望会话标题保持派生标题的整机用例用它）。
 - 真实 Magpie 的发现流程（生产，#101 起；`packages/cli-host/src/pi/gateway-discovery.ts`）：候选地址 = `<配置目录>/gateway.json` 的 `addr`（配置目录 = `$XDG_CONFIG_HOME/magpie`，否则 `~/.config/magpie`）→ 回退 `config.json` 的 `magpie.defaultAddr`（缺省 `127.0.0.1:3425`，Main 经 worker env `KANBAN_MAGPIE_DEFAULT_ADDR` 传给 worker）；每个候选 `GET /api/hello` 且 `name === "magpie"` 才采用；全部落空按来源状态区分：都连不上 = 未运行（`E_GATEWAY_UNREACHABLE`），有服务应答但不是 Magpie = 连错了服务（`E_GATEWAY_MISMATCH`）。只连本机回环地址（非本机 `addr` 不采用），不读 `settings.json`。测试里要走到这条路径时给 `createGatewaySource({ env, defaultAddr, configDir })` 传临时目录或 `configDir: null`，不要让它读到你机器上的真实配置。
 
 ## 真实模型运行门禁（TD05，Pi + Magpie）
@@ -122,7 +123,7 @@ A 类密封验证在 `packages/cli-host/src/pi/codex-model-resolve.test.ts`（�
 | 级别 | 命令 | 实际展开 | 跑什么 |
 |---|---|---|---|
 | 根 | `pnpm test` | `pnpm -r test` | 5 包 vitest 全量：A 类执行，B 类显示 skipped |
-| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 31 spec / 90 用例（先 electron-vite build，再经隐藏桌面启动器跑 playwright test，见「整机 e2e 后台运行」；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
+| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 32 spec / 93 用例（先 electron-vite build，再经隐藏桌面启动器跑 playwright test，见「整机 e2e 后台运行」；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
 | 根 | `pnpm test:e2e:no-build` | `pnpm --filter @kanban/desktop test:e2e:no-build` | **C 类增量**：跳过 build 跑上次构建产物（同样经隐藏桌面启动器），支持 spec 文件名/`-g` 用例名过滤（日常迭代跑子集，收尾验收再全量） |
 | 根 | `pnpm typecheck` | `pnpm -r typecheck` | 各包 `tsc --noEmit`（含 tests/ 目录） |
 | 根 | `pnpm lint` | `oxlint apps packages` | oxlint（范围含新 tests/ 目录） |
@@ -131,7 +132,7 @@ A 类密封验证在 `packages/cli-host/src/pi/codex-model-resolve.test.ts`（�
 | desktop | `pnpm --filter @kanban/desktop test` | 包内 `vitest run` | renderer（jsdom）+ node 双 project；B 类 skipped |
 | desktop | `pnpm --filter @kanban/desktop test:e2e` | `electron-vite build && node ../../scripts/e2e-background.mjs -- playwright test` | **C 类**：整机 Playwright（经隐藏桌面启动器） |
 | desktop | `pnpm --filter @kanban/desktop test:e2e:no-build` | `node ../../scripts/e2e-background.mjs -- playwright test` | **C 类增量**：跳过 build，直接跑 `out/` 上次构建产物（改 renderer/main 代码后须先 `pnpm build` 或走 `test:e2e`）；`--` 之后的参数经启动器原样透传给 playwright，支持 `pnpm test:e2e:no-build kanban -g "用例名"` 过滤跑法 |
-| desktop | `KANBAN_E2E=1 pnpm --filter @kanban/desktop exec vitest run tests/e2e` | vitest run tests/e2e | **B 类**：conpty 真实 ConPTY 冒烟（零 token）+ memory 真实 claude headless 提取（花 token；claude exe 不可解析时跳过）+ slash-command-trigger 三 CLI 命令触发（claude 透传 skill / codex 展开送达 wire / opencode 原生 /command；花少量 token，codex 须 luna 白名单） |
+| desktop | `KANBAN_E2E=1 pnpm --filter @kanban/desktop exec vitest run tests/e2e` | vitest run tests/e2e | **B 类**：conpty 真实 ConPTY 冒烟（零 token）+ slash-command-trigger 三 CLI 命令触发（claude 透传 skill / codex 展开送达 wire / opencode 原生 /command；花少量 token，codex 须 luna 白名单） |
 
 双 e2e 目录对照（`apps/desktop` 下两个 e2e 目录，不要混淆）：
 
@@ -178,7 +179,7 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 1. 文件放所属包 `tests/e2e/`（cli-host → `packages/cli-host/tests/e2e/`，desktop → `apps/desktop/tests/e2e/`）；
 2. 命名 `*.e2e.test.ts`；
 3. 文件头门禁：`const E2E = process.env.KANBAN_E2E === "1";` + `describe.skipIf(!E2E)("套名", ...)`；
-4. 导入走包内相对路径：cli-host 侧 `../../src/...`，desktop 侧 `../../electron/main/...`（现有 8 个文件均为此形态；memory.e2e 经同包 `../memory-fixture` 共享装配间接引用，fixture 内即此形态）；
+4. 导入走包内相对路径：cli-host 侧 `../../src/...`，desktop 侧 `../../electron/main/...`（现有 12 个文件均为此形态）；
 5. 完成后 `pnpm test` 应看到该文件以 skipped 列出（验证被 include 收到）。
 
 ## poc/ 出界声明

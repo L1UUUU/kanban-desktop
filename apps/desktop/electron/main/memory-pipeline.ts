@@ -1,7 +1,5 @@
-// 用途：手动提取全管线编排（issue #32，spec #27 F/C 节）—— 批次生命周期内编排：readTranscript 桥逐会话读取（PTY/失败列 missingSessions）→ chunkEvents 分段 → 逐段 claude headless（经 runOnce 桥：全新 session id + 应用数据目录临时 cwd + 300s 超时 + zod 校验失败重试一次 + 来源 clamp 段内）→ 段小结合并总结 + 候选跨段去重 → #30 store 双写落库 → memory:event 四步进度推送；本模块不 spawn 进程（进程治理全归 #29 runOnce 桥）
-import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
-import { join } from "node:path";
+// 用途：手动提取全管线编排（issue #32，spec #27 F/C 节；#104 起生成走 Magpie）—— 批次生命周期内编排：readTranscript 桥逐会话读取（PTY/失败列 missingSessions）→ chunkEvents 分段 → 逐段一次性无工具模型调用（经 completeOnce 桥：调用方解析好的所选模型完整 ID + 300s 超时 + zod 校验失败重试一次 + 来源 clamp 段内；不启动 CLI 进程、不改写来源会话与项目文件）→ 段小结合并总结 + 候选跨段去重 → #30 store 双写落库 → memory:event 四步进度推送；模型来源与请求细节归一次性调用模块，本模块不 spawn 进程
+import type { OneShotCall, OneShotOutcome } from "@kanban/cli-host";
 import {
   memorySegmentOutputSchema,
   type MemoryEventWire,
@@ -22,42 +20,32 @@ import {
 /** 单段提取超时（spec F：默认 300s，超时归批次 failed） */
 export const SEGMENT_TIMEOUT_MS = 300_000;
 
-/** runOnce 桥调用形状（与 #29 RunOnceInput 同形；本模块结构性声明，不依赖 cli-host） */
-export interface RunOnceCall {
-  runId: string;
-  cli: string;
-  args: string[];
-  cwd: string;
-  stdin?: string;
-  timeoutMs?: number;
-}
+/**
+ * 提取用模型的解析结果（#104、DECISIONS §6）：ok 时为需求下最近活跃的关联 Pi 会话的已选模型完整 ID；
+ * 解析不出即给出原因，批次 failed 并显示原因——不换别的模型、不用路由组。
+ */
+export type ExtractionModelResolution = { ok: true; model: string } | { ok: false; reason: string };
 
-/** runOnce 桥结果形状（与 #29 RunOnceResult 同形） */
-export interface RunOnceOutcome {
-  status: "completed" | "failed" | "timeout" | "cancelled";
-  exitCode: number | null;
-  stdout: string;
-  stderr: string;
-  durationMs: number;
-}
-
-/** 提取双桥 seam（可测注入：Main 侧由 cli-host-client 代理提供，测试注入 fake） */
+/** 提取双桥 seam（可测注入：生产装配见 extraction-bridges.ts，测试注入 fake） */
 export interface ExtractionBridges {
   /** 双视角历史读取（#28 readTranscript 经 Main 桥） */
   readTranscript(appSessionId: string): Promise<TranscriptEvent[]>;
-  /** 一次性 CLI 执行（#29 runOnce 经 Main 桥；claude exe 解析与认证 env 由其保证） */
-  runOnce(input: RunOnceCall): Promise<RunOnceOutcome>;
-  /** 取消进行中的一次性执行（缺省无操作——真实装配必接） */
-  cancelRunOnce?(runId: string): Promise<void> | void;
+  /**
+   * 一次性无工具模型调用（#104：经 Magpie 网关，与聊天同一配置对象）。调用级结果按终态返回；
+   * 调用未成立（网关不可用 / 所选模型不可用 / 宿主已退出）时抛错。
+   */
+  completeOnce(input: OneShotCall): Promise<OneShotOutcome>;
+  /** 取消进行中的一次性调用（缺省无操作——真实装配必接） */
+  cancelCompleteOnce?(callId: string): Promise<void> | void;
 }
 
-/** 批次取消控制柄：cancel/stop 置 aborted，管线在每个阶段边界检查；currentRunId 为当前段临时执行锚点 */
+/** 批次取消控制柄：cancel/stop 置 aborted，管线在每个阶段边界检查；currentRunId 为当前段一次性调用的 callId（取消锚点） */
 export interface ExtractionControl {
   aborted: boolean;
   currentRunId: string | null;
 }
 
-/** 管线输入（MemoryService 组装：批次行已建，projectId/标题/关联会话由 Main 查询注入） */
+/** 管线输入（MemoryService 组装：批次行已建，projectId/标题/关联会话/提取用模型由 Main 查询注入） */
 export interface PipelineRunInput {
   batchId: string;
   requirementId: string;
@@ -67,6 +55,8 @@ export interface PipelineRunInput {
   sessions: Array<{ sessionId: string; cli: string }>;
   /** 当前关联 PTY 会话（无结构化历史，US3 列入缺失声明） */
   ptySessions: Array<{ sessionId: string }>;
+  /** 提取用模型（DECISIONS §6）；没有分段需要提取时不使用 */
+  extractionModel: ExtractionModelResolution;
 }
 
 /** 用户取消（批次收敛 cancelled；区别于失败） */
@@ -101,7 +91,6 @@ export async function runExtractionPipeline(
     summaries: SummaryStore;
     bridges: ExtractionBridges;
     control: ExtractionControl;
-    dataRoot: string;
     emit(event: MemoryEventWire): void;
     /** 需求存在性查询（tracker 口径；终局写库前守卫删除竞态，缺省恒存在供测试） */
     requirementExists?(requirementId: string): boolean;
@@ -110,8 +99,6 @@ export async function runExtractionPipeline(
 ): Promise<void> {
   const { store, summaries, bridges, control, emit } = deps;
   const { batchId, requirementId, projectId } = input;
-  // 三层隔离之一：cwd = <dataRoot>/<projectId>/extract-tmp/<batchId>（应用数据目录，不进项目仓库）
-  const extractCwd = join(deps.dataRoot, projectId, "extract-tmp", batchId);
   // 阶段边界存活检查：用户取消优先；提取中需求被删除（#35 删除级联已清数据）→ 整批丢弃不写库，防孤儿复活
   const checkAlive = (): void => {
     throwIfAborted(control);
@@ -149,8 +136,7 @@ export async function runExtractionPipeline(
     store.updateBatch(batchId, { missingSessions: missing, chunkCount: chunks.length });
     emit({ type: "chunk-progress", batchId, requirementId, step: "chunking", chunkIndex: 0, chunkCount: 0 });
 
-    // ---- 阶段 3：逐段提取（每段独立临时 claude headless；三层隔离另两层：全新 session id、开发会话只读） ----
-    mkdirSync(extractCwd, { recursive: true });
+    // ---- 阶段 3：逐段提取（每段一次无工具一次性模型调用；来源会话只读，不启动任何 CLI 进程） ----
     const segSummaries: Array<{ index: number; sessions: string[]; summary: string }> = [];
     const allCandidates: ExtractedCandidate[] = [];
     let modelCalls = 0;
@@ -164,6 +150,8 @@ export async function runExtractionPipeline(
         throw new RequirementDeletedError();
       }
     };
+    // 提取用模型只在实际需要发请求时才要求可解析：零分段（没有可提取的历史）不需要模型
+    const extractionModel = chunks.length > 0 ? requireExtractionModel(input.extractionModel) : "";
     for (const chunk of chunks) {
       checkAlive();
       emit({ type: "chunk-progress", batchId, requirementId, step: "extracting", chunkIndex: chunk.index, chunkCount: chunks.length });
@@ -173,7 +161,7 @@ export async function runExtractionPipeline(
         requirementId,
         requirementTitle: input.requirementTitle,
         batchId,
-        cwd: extractCwd,
+        model: extractionModel,
         onModelCall: countModelCall,
       });
       segSummaries.push({ index: chunk.index, sessions: chunk.sessions.map((s) => s.id), summary: seg.summary });
@@ -222,7 +210,13 @@ export async function runExtractionPipeline(
   }
 }
 
-/** 单段提取：claude headless（prompt 经 stdin、全新 session id、段超时），输出 JSON 抠取 + zod 校验失败重试一次 */
+/** 有分段要提取时提取用模型必须已解析（解析不出 → 整批 failed 并显示原因；不换别的模型） */
+function requireExtractionModel(resolution: ExtractionModelResolution): string {
+  if (resolution.ok) return resolution.model;
+  throw new ExtractionFailedError(`无法确定提取用的模型：${resolution.reason}`);
+}
+
+/** 单段提取：一次无工具的一次性模型调用（所选模型完整 ID、300s 超时），输出 JSON 抠取 + zod 校验失败重试一次 */
 async function extractSegment(
   bridges: ExtractionBridges,
   control: ExtractionControl,
@@ -232,7 +226,8 @@ async function extractSegment(
     requirementId: string;
     requirementTitle: string | null;
     batchId: string;
-    cwd: string;
+    /** 提取用模型完整 ID（调用方解析；本段每次尝试都用它，不换模型） */
+    model: string;
     /** 每次真实发起的模型调用后回调（含重试；桥抛错不计——调用未成立） */
     onModelCall(): void;
   },
@@ -242,40 +237,40 @@ async function extractSegment(
   let lastError = "";
   for (let attempt = 1; attempt <= 2; attempt++) {
     throwIfAborted(control);
-    const runId = `${ctx.batchId}-seg${ctx.chunk.index}-a${attempt}`;
-    control.currentRunId = runId;
-    let outcome: RunOnceOutcome;
+    const callId = `${ctx.batchId}-seg${ctx.chunk.index}-a${attempt}`;
+    control.currentRunId = callId;
+    let outcome: OneShotOutcome;
     try {
-      outcome = await bridges.runOnce({
-        runId,
-        cli: "claude",
-        // 三层隔离之二：每段（每次尝试）全新 session id（poc-5 实证形态）
-        args: ["-p", "--session-id", randomUUID()],
-        cwd: ctx.cwd,
-        stdin: buildSegmentPrompt({
-          chunk: ctx.chunk,
-          total: ctx.total,
-          requirementId: ctx.requirementId,
-          requirementTitle: ctx.requirementTitle,
-          retryError: attempt > 1 ? lastError : null,
-        }),
+      outcome = await bridges.completeOnce({
+        callId,
+        model: ctx.model,
+        messages: [
+          {
+            role: "user",
+            content: buildSegmentPrompt({
+              chunk: ctx.chunk,
+              total: ctx.total,
+              requirementId: ctx.requirementId,
+              requirementTitle: ctx.requirementTitle,
+              retryError: attempt > 1 ? lastError : null,
+            }),
+          },
+        ],
         timeoutMs: SEGMENT_TIMEOUT_MS,
       });
     } catch (e) {
-      // 桥抛错 = CLI 不可用（exe 解析失败 / worker 已退出）：不重试，整批 failed（US10）
+      // 桥抛错 = 调用未成立（网关不可用 / 所选模型不可用 / worker 已退出）：不重试，整批 failed（US10）
       if (control.aborted) throw new ExtractionCancelledError();
-      throw new ExtractionFailedError(`CLI 不可用：${e instanceof Error ? e.message : String(e)}`);
+      throw new ExtractionFailedError(`模型调用不可用：${e instanceof Error ? e.message : String(e)}`);
     } finally {
       control.currentRunId = null;
     }
-    ctx.onModelCall(); // 进程已真实发起（completed/failed/timeout 都算模型调用成立）
+    ctx.onModelCall(); // 请求已真实发起（completed/failed/timeout 都算模型调用成立）
     if (outcome.status === "cancelled") throw new ExtractionCancelledError();
     if (outcome.status === "timeout") throw new ExtractionFailedError(`${segLabel} 提取超时（${SEGMENT_TIMEOUT_MS / 1000}s），批次失败`);
-    if (outcome.status === "failed") {
-      throw new ExtractionFailedError(`${segLabel} 提取进程退出码 ${outcome.exitCode ?? "unknown"}：${firstLines(outcome.stderr, 200)}`);
-    }
+    if (outcome.status === "failed") throw new ExtractionFailedError(`${segLabel} 模型调用失败：${firstLines(outcome.reason, 200)}`);
     try {
-      const parsed = parseSegmentOutput(outcome.stdout);
+      const parsed = parseSegmentOutput(outcome.text);
       return { attempts: attempt, ...clampSegment(parsed, segSessionIds) };
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);

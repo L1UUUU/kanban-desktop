@@ -1,7 +1,8 @@
-// 用途：MemoryService（spec #27 A 节）—— Main 进程内的 memory 深模块：store 级动作全量（审核三动作/终态拒绝/resolveSummary/需求一次读/项目一次读含查询过滤/知识再编辑/#35 删除级联入口；arch D7 起审核流转规则单源 @kanban/memory，本层只把类型化业务拒绝映射为 wire 方言）+ #32 提取管线编排（extract 启动真批次 / cancel 终止临时执行整批丢弃 / stop 退出序列停止）+ openMemoryService 启动对账装配；db 句柄、数据根目录与双桥（readTranscript/runOnce）经注入，需求关联会话/标题由 Main 查询后传入（memory 不依赖 tracker）
+// 用途：MemoryService（spec #27 A 节）—— Main 进程内的 memory 深模块：store 级动作全量（审核三动作/终态拒绝/resolveSummary/需求一次读/项目一次读含查询过滤/知识再编辑/#35 删除级联入口；arch D7 起审核流转规则单源 @kanban/memory，本层只把类型化业务拒绝映射为 wire 方言）+ #32 提取管线编排（extract 启动真批次 / cancel 中止当前段一次性调用整批丢弃 / stop 退出序列停止）+ openMemoryService 启动对账装配；db 句柄、数据根目录与双桥（readTranscript / 一次性模型调用 completeOnce）经注入，需求关联会话/标题/提取用模型由 Main 查询后传入（memory 不依赖 tracker）
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type { MemoryEventWire, MemorySummaryRow, TranscriptEvent } from "@kanban/ipc-schema";
+import type { OneShotCall, OneShotOutcome } from "@kanban/cli-host";
 import {
   MemoryRejectionError,
   MemoryStore,
@@ -14,7 +15,7 @@ import {
   type ReviewAction,
   type SqliteDb,
 } from "@kanban/memory";
-import { finishBatchIfRunning, runExtractionPipeline, type ExtractionBridges, type ExtractionControl, type RunOnceCall, type RunOnceOutcome } from "./memory-pipeline";
+import { finishBatchIfRunning, runExtractionPipeline, type ExtractionBridges, type ExtractionControl, type ExtractionModelResolution } from "./memory-pipeline";
 
 /** 业务拒绝形状（wire memoryRejectionSchema 同构；reason 为自由字符串，不新增全局错误码） */
 export interface MemoryRejectionResult {
@@ -40,7 +41,7 @@ interface RunningExtraction {
 /** MemoryService 依赖注入 seam（可测）：db 句柄 + 数据根目录 + Main 侧 tracker 查询 + 提取双桥 + memory:event 推送 */
 export interface MemoryServiceDeps {
   db: SqliteDb;
-  /** Markdown 数据根（<userData>/memory，spec #27 D 节布局；提取临时 cwd 也在此下） */
+  /** Markdown 数据根（<userData>/memory，spec #27 D 节布局） */
   dataRoot: string;
   /** 需求当前关联 structured 会话（Main 查 tracker 后传入；PTY 会话不入提取范围，US2） */
   listLinkedStructuredSessions(requirementId: string): Array<{ sessionId: string; cli: string }>;
@@ -54,10 +55,12 @@ export interface MemoryServiceDeps {
   requirementExists?(requirementId: string): boolean;
   /** readTranscript 桥（#28：Main → cli-host adapter 双视角历史；未接线 → extract 拒 cli-unavailable） */
   readTranscriptBridge?(appSessionId: string): Promise<TranscriptEvent[]>;
-  /** runOnce 桥（#29：Main → cli-host worker 一次性执行；未接线 → extract 拒 cli-unavailable） */
-  runOnceBridge?(input: RunOnceCall): Promise<RunOnceOutcome>;
-  /** cancelRunOnce 桥（终止进行中的临时执行；真实装配必接，缺省 no-op） */
-  cancelRunOnceBridge?(runId: string): Promise<void> | void;
+  /** 一次性无工具模型调用桥（#104：Main → cli-host Pi 运行时，经 Magpie 网关；未接线 → extract 拒 cli-unavailable）；调用未成立时抛错 */
+  completeOnceBridge?(input: OneShotCall): Promise<OneShotOutcome>;
+  /** 取消进行中的一次性调用的桥（终结为 cancelled；真实装配必接，缺省 no-op） */
+  cancelCompleteOnceBridge?(callId: string): Promise<void> | void;
+  /** 提取用模型解析（#104、DECISIONS §6：按需求的关联会话给出所选模型完整 ID 或明确原因；未接线视同桥未接线） */
+  pickExtractionModel?(sessions: Array<{ sessionId: string; cli: string }>): ExtractionModelResolution;
   /** memory:event 推送（批次状态/段进度；缺省丢弃供不需要推送的测试） */
   emitMemoryEvent?(event: MemoryEventWire): void;
   /** stop() 等待进行中批次落定的上限 ms（缺省 3000；超时兜底直接收敛 cancelled） */
@@ -81,7 +84,7 @@ export class MemoryService {
    * 提取需求经验（US1 手动触发，issue #32 管线）：前置业务拒绝后同步建 running 批次行并异步起管线
    * （批次行先于返回落库——同需求二次触发在同一 tick 内即被 extraction-running 拒绝，无竞态窗口）。
    * 拒绝语义：no-sessions（零关联 structured 会话）/ extraction-running（US11 同需求串行）/
-   * cli-unavailable（提取双桥未接线，如进程内回退 adapter 无 runOnce 能力）/ requirement-not-found（防御）。
+   * cli-unavailable（提取双桥或提取用模型解析未接线，如进程内回退 adapter 无一次性模型调用能力）/ requirement-not-found（防御）。
    */
   extract(requirementId: string): MemoryRejectionResult | { ok: true; started: true; batchId: string } {
     const sessions = this.deps.listLinkedStructuredSessions(requirementId);
@@ -92,9 +95,10 @@ export class MemoryService {
       return { ok: false, reason: "extraction-running", detail: "该需求已有进行中的提取批次，禁止重复触发" };
     }
     const readTranscript = this.deps.readTranscriptBridge;
-    const runOnce = this.deps.runOnceBridge;
-    if (!readTranscript || !runOnce) {
-      return { ok: false, reason: "cli-unavailable", detail: "提取引擎桥未接线（cli-host runOnce 能力不可用），无法启动提取" };
+    const completeOnce = this.deps.completeOnceBridge;
+    const pickExtractionModel = this.deps.pickExtractionModel;
+    if (!readTranscript || !completeOnce || !pickExtractionModel) {
+      return { ok: false, reason: "cli-unavailable", detail: "提取引擎未接线（读取历史或一次性模型调用的能力不可用），无法启动提取" };
     }
     const projectId = this.deps.getRequirementProjectId?.(requirementId) ?? null;
     if (!projectId) {
@@ -106,8 +110,8 @@ export class MemoryService {
 
     const bridges: ExtractionBridges = {
       readTranscript,
-      runOnce,
-      cancelRunOnce: this.deps.cancelRunOnceBridge ? (runId) => this.deps.cancelRunOnceBridge?.(runId) : undefined,
+      completeOnce,
+      cancelCompleteOnce: this.deps.cancelCompleteOnceBridge ? (callId) => this.deps.cancelCompleteOnceBridge?.(callId) : undefined,
     };
     const control: ExtractionControl = { aborted: false, currentRunId: null };
     // 管线不抛错（内部收敛为批次终态 + 事件）；finally 摘除登记，同需求可再发起新批次
@@ -117,7 +121,6 @@ export class MemoryService {
         summaries: this.summaries,
         bridges,
         control,
-        dataRoot: this.deps.dataRoot,
         emit: (event) => this.deps.emitMemoryEvent?.(event),
         requirementExists: this.deps.requirementExists,
       },
@@ -128,6 +131,8 @@ export class MemoryService {
         requirementTitle: this.deps.getRequirementTitle(requirementId),
         sessions,
         ptySessions: this.deps.listLinkedPtySessions?.(requirementId) ?? [],
+        // 提取用模型按触发时的关联会话解析（DECISIONS §6）；解析不出时批次 failed 并显示原因
+        extractionModel: pickExtractionModel(sessions),
       },
     ).finally(() => {
       if (this.running.get(requirementId)?.batchId === batchId) this.running.delete(requirementId);
@@ -137,7 +142,7 @@ export class MemoryService {
   }
 
   /**
-   * 取消进行中的提取（US9）：终止当前段临时执行（#29 cancelRunOnce 桥）并等待整批落定——
+   * 取消进行中的提取（US9）：中止当前段的一次性模型调用（cancelCompleteOnce 桥）并等待整批落定——
    * running→cancelled、无候选落库（落库只在整批完成时发生，事务语义天然保证整批丢弃）。
    * 无进行中批次 → no-extraction-running；库内有 running 行但无编排（孤儿）→ 直接收敛 cancelled。
    */
@@ -179,14 +184,14 @@ export class MemoryService {
     this.running.clear();
   }
 
-  /** 终止控制柄锚定的当前段临时执行（best-effort：桥不可用/已退出时忽略） */
+  /** 中止控制柄锚定的当前段一次性调用（best-effort：桥不可用/已退出时忽略） */
   private async cancelCurrentRun(control: ExtractionControl): Promise<void> {
     const runId = control.currentRunId;
-    if (!runId || !this.deps.cancelRunOnceBridge) return;
+    if (!runId || !this.deps.cancelCompleteOnceBridge) return;
     try {
-      await this.deps.cancelRunOnceBridge(runId);
+      await this.deps.cancelCompleteOnceBridge(runId);
     } catch {
-      /* best-effort：runOnce 落定后管线按 abort/cancelled 收敛 */
+      /* best-effort：调用落定后管线按 abort/cancelled 收敛 */
     }
   }
 
