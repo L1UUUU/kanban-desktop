@@ -6,6 +6,7 @@
 > 模型来源：测试进程内启动的**可控本机测试网关**（`@kanban/cli-host/testing`，随机端口、只听 127.0.0.1）。全程未请求真实模型，也未对真实 Magpie 发任何请求。
 > Skill 夹具全部在临时目录：项目级 `.agents/skills`（`design-feature`、`pr`）与用户级（`design-feature` 同名、`retro`，经 `KANBAN_TEST_SKILLS_HOME` 指向临时目录）；**未读取本机真实的 `~/.agents/skills`**。
 > Pi 草稿在「＋」菜单隐藏（#105 才切入口）：Pi 会话经现有聊天 IPC 的隔离入口（`session:create cli="pi"`）创建，再重载页面后从侧栏打开。
+> 证据版本：以下截图、JSON 与用时取自**最终合并树**（`ticket-103` 已合入 `spec-98` @ `456e588`，含 #101 模型选择器与 #102 三档权限；截图里的模型 chip 即 #101 的 `PiModelChip`）；同一合并树上 `pi-approval` 5 过、`pi-model-picker` 4 过、`pi-session` 3 过、`pi-packaged` 5 条按门控跳过。
 
 ## 0. 结论一览
 
@@ -16,7 +17,7 @@
 | 3 | 本应用会话确实加载并接受 `design-feature` 后生成正确的 verified 证据，并创建或更新关联需求；后续有效调用按现有阶段规则处理，保留手动关联、阶段修正、证据等级和时序规则 | **满足** | `pi-adapter.skill-observation.test.ts` 正例（三项依据、eventId、`occurredAt` = 运行时落盘的 user 消息时间戳）；`skill-evidence.pi.test.ts`（真实 IPC + 事件泵 + Tracker + SQLite）：正例建卡（`stage_events` 一条 `pi / design-feature / verified / pi-skill`，Design 卡、发起会话 = 该会话、推送 `requirement_created`）、草稿首条即命令、后续 `/pr` → PR、未关联会话 `/implement-spec` 不建卡、关联后按实际调用时间同步到 Implement、手动修正立即生效 |
 | 4 | 文件在选择后消失、未知或未登记的会话、模型自述、正文中的伪 Skill 标记、重复观察和失效回合都不会冒充有效 verified 观察或重复建卡 | **满足** | 逐项见 §3（每个负例一条测试） |
 | 5 | 从真实事件处理器、Tracker 和业务存储读回新旧证据；页面从本次生成的需求卡返回实际发起会话，并按已确认原型核对菜单键盘操作、手输等价和回跳状态 | **满足** | `skill-evidence.pi.test.ts`（新旧证据并存：Claude hook 的 `claude-hook / verified` 与 Pi 的 `pi-skill / verified` 同在看板；重启重放读回一致）；`tracker.origin.test.ts` 4 条（发起会话、多会话区分、解除关联后保留、旧证据不迁移即读出）；`skill-evidence-flow.test.tsx`（React 级全路径）；整机 ①（F8 → F8b：看板卡与详情「返回发起会话」→ 回到聊天并选中发起会话） |
-| 6 | A 类验证真实业务读回和负例，C 类验证从输入区调用到建卡、返回会话的完整路径，并提供对应原型对照 | **满足** | A 类见上；C 类 `pi-skill.spec.ts` 2 过（4.4s / 4.2s），截图 `pi-skill-f4-slash-menu.png`、`-f5-recognized.png`、`-f6-typed.png`、`-f7-receipt.png`、`-f8-card.png`、`-f8b-back-to-session.png` 对应原型 F4–F8b |
+| 6 | A 类验证真实业务读回和负例，C 类验证从输入区调用到建卡、返回会话的完整路径，并提供对应原型对照 | **满足** | A 类见上；C 类 `pi-skill.spec.ts` 2 过（4.4s / 4.0s），截图 `pi-skill-f4-slash-menu.png`、`-f5-recognized.png`、`-f6-typed.png`、`-f7-receipt.png`、`-f8-card.png`、`-f8b-back-to-session.png` 对应原型 F4–F8b |
 
 ## 1. 环境
 
@@ -33,8 +34,8 @@
 
 | 用例 | 覆盖 | 结果 | 关键证据 |
 |---|---|---|---|
-| ① 菜单路径 | 验收项 1 / 2 / 3 / 5 / 6；原型 F4 → F5 → F7 → F8 → F8b | PASS（4.4s） | 输入 `/` → 菜单 Skill 分组 3 项，`/design-feature` 副行为 `.agents/skills/design-feature/SKILL.md`（同名的用户级被压过）；`Esc` 关闭且同 token 不重弹、`/desi` 复弹过滤到 1 项、方向键循环、`Enter` 接受 → 输入框 `/design-feature `、识别提示「已识别 design-feature，发送后等待运行时确认。」；发送后网关恰 **1** 次对话请求，发给模型的文本以 `<skill name="design-feature" location="<项目目录>/SKILL.md">` 开头、以 `做登录页` 结尾；时间线出现「✓ 运行时已确认使用 design-feature」+「查看已建需求」；点进看板：Design 列 1 张卡（verified 徽标、`design-feature · Pi`）带「↩ 返回发起会话」，详情「当前依据：design-feature · Pi · verified」、关联区「发起会话」标识；`kanban:list` 读回 1 条需求（`stageBasis = { skill: design-feature, cli: pi, verified, eventId: pi-skill:s-eca34cbf:t-fe1a85db:design-feature:2026-12-03T12:19:05.159Z }`，`originSessionId` = 该会话）；「返回发起会话」→ 回到聊天，侧栏恰有 1 行激活且为该会话（`pi-skill-menu-path.json`、6 张截图） |
-| ② 手输等价 | 验收项 2 / 3 / 4；原型 F6 | PASS（4.2s） | 整句手输 `/design-feature 手输路径` → 同样的识别提示 → 发送 → 发给模型的文本是同形的 skill 块 + `手输路径`，回执出现；`/foo 随便说说` → 没有识别提示、原样送达（网关看到的最后一条 user 消息就是原文）、回执数不变、不建卡；再次 `/design-feature 再做一次` → 同一会话已关联该需求，**不重复建卡**（需求仍 1 张），回执 2 条；对话请求共 **3** 次（`pi-skill-typed-path.json`、`pi-skill-f6-typed.png`） |
+| ① 菜单路径 | 验收项 1 / 2 / 3 / 5 / 6；原型 F4 → F5 → F7 → F8 → F8b | PASS（4.4s） | 输入 `/` → 菜单 Skill 分组 3 项，`/design-feature` 副行为 `.agents/skills/design-feature/SKILL.md`（同名的用户级被压过）；`Esc` 关闭且同 token 不重弹、`/desi` 复弹过滤到 1 项、方向键循环、`Enter` 接受 → 输入框 `/design-feature `、识别提示「已识别 design-feature，发送后等待运行时确认。」；发送后网关恰 **1** 次对话请求，发给模型的文本以 `<skill name="design-feature" location="<项目目录>/SKILL.md">` 开头、以 `做登录页` 结尾；时间线出现「✓ 运行时已确认使用 design-feature」+「查看已建需求」；点进看板：Design 列 1 张卡（verified 徽标、`design-feature · Pi`）带「↩ 返回发起会话」，详情「当前依据：design-feature · Pi · verified」、关联区「发起会话」标识；`kanban:list` 读回 1 条需求（`stageBasis = { skill: design-feature, cli: pi, verified, eventId: pi-skill:s-c974d730:t-103851c9:design-feature:2026-12-03T14:28:54.559Z }`，`originSessionId` = 该会话）；「返回发起会话」→ 回到聊天，侧栏恰有 1 行激活且为该会话（`pi-skill-menu-path.json`、6 张截图） |
+| ② 手输等价 | 验收项 2 / 3 / 4；原型 F6 | PASS（4.0s） | 整句手输 `/design-feature 手输路径` → 同样的识别提示 → 发送 → 发给模型的文本是同形的 skill 块 + `手输路径`，回执出现；`/foo 随便说说` → 没有识别提示、原样送达（网关看到的最后一条 user 消息就是原文）、回执数不变、不建卡；再次 `/design-feature 再做一次` → 同一会话已关联该需求，**不重复建卡**（需求仍 1 张），回执 2 条；对话请求共 **3** 次（`pi-skill-typed-path.json`、`pi-skill-f6-typed.png`） |
 
 ## 3. 负例逐项（A 类，经真实事件处理器 + Tracker + 业务存储读回，或经真实 SDK + 测试网关）
 

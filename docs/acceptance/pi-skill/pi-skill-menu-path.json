@@ -12,7 +12,7 @@
   },
   "chatRequests": 1,
   "sentToModel": {
-    "skillBlockLocation": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-piskill-repo-7FquCA\\kb-pi-skill\\.agents\\skills\\design-feature\\SKILL.md",
+    "skillBlockLocation": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-piskill-repo-Y9L62f\\kb-pi-skill\\.agents\\skills\\design-feature\\SKILL.md",
     "args": "做登录页"
   },
   "board": {
@@ -26,19 +26,19 @@
           "skill": "design-feature",
           "cli": "pi",
           "evidenceLevel": "verified",
-          "eventId": "pi-skill:s-eca34cbf:t-fe1a85db:design-feature:2026-12-03T12:19:05.159Z",
-          "at": "2026-12-03T12:19:05.159Z"
+          "eventId": "pi-skill:s-c974d730:t-103851c9:design-feature:2026-12-03T14:28:54.559Z",
+          "at": "2026-12-03T14:28:54.559Z"
         },
         "uncertain": false,
         "sessions": [
-          "s-eca34cbf"
+          "s-c974d730"
         ],
-        "projectId": "c5111655-2041-4ce0-a967-7f90c42cdd72",
-        "originSessionId": "s-eca34cbf"
+        "projectId": "d2cd3cad-8d65-4505-a55e-a39e8e5e81d4",
+        "originSessionId": "s-c974d730"
       }
     ],
     "sessionToReq": {
-      "s-eca34cbf": "REQ-001"
+      "s-c974d730": "REQ-001"
     }
   }
 }
