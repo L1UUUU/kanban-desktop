@@ -1,6 +1,6 @@
 # 应用退出挂起取证记录（#109）
 
-> 日期：2026-12-03 · 阶段：**取证阶段，产品代码零改动** · 被测对象：集成分支 `spec-98` 的 electron-vite 构建产物（Electron 44.10.2 / Node 24.22.2 / Windows 11 build 26200；§2–§4 在 `5c858a2`，§8–§9 在同一份产物上取证），整机 e2e 形态（Playwright 1.64.1，隐藏桌面）
+> 日期：2026-12-03 · 阶段：**取证阶段，产品代码零改动** · 被测对象：集成分支 `spec-98` 的 electron-vite 构建产物（Electron 44.10.2 / Node 24.22.2 / Chromium 152.0.7977.169 / Windows 11 build 26200；§2–§4、§8–§9 在 `5c858a2`，§10–§11 在 `290fa49` 重建产物上取证——**含 #100 的 Worker 失联处理**），整机 e2e 形态（Playwright 1.64.1，隐藏桌面）
 > 起因：整机 e2e 的 `app.close()` 偶发挂到用例超时。#109 原文的假设是「作业守卫子进程句柄让主进程事件循环不空」。
 > 本文只写已经拿到的证据和由此能下的结论。尚未取到的证据与推断分开写。
 
@@ -8,12 +8,13 @@
 
 | 问题 | 结论 | 证据 |
 |---|---|---|
-| 挂起能否复现 | 能。与机器负载强相关；机器 CPU 本底 66–90% 时，空载也会出现 | 施加负载：空载 0/30、12 个 CPU 进程 1/30、3 路全量 vitest 5/30（§2）；不施加负载：40 轮里 6 轮慢（§9） |
-| 守卫子进程句柄是不是原因 | **不是**。移除守卫句柄与 stderr 管道的引用之后，挂起没有减少（对照 4/15，实验 7/15） | §3，干预逐轮核实生效 |
-| 子孙进程持有测试启动器的管道是不是原因 | **不是**。守卫确实继承了启动管道，但主进程一终止它就在 11–23 ms 内被连带终止 | §8 |
-| 应用自己的退出序列有没有卡住 | 没有。全部轮次都在 `app.quit()` 之前写出「退出序列完成」（6–45 ms）；退出生命周期事件在 +55~115 ms 内全部走完 | §4.1、§9.2 |
-| 主进程滞留时在做什么 | **在等，不在干活**：线程全部 Wait，1 s 内 CPU 增量接近 0；GPU 子进程终止后 71–204 ms 内主进程退出 | §9 |
-| 真正的根因 | **未定**，取证进行中。已定位到：慢的是子进程自身的终止过程（GPU 进程最常见） | §9.3、§10 |
+| 挂起能否复现 | 能。与机器全核饱和强相关；本底 66–90% 时空载也会出现，20 核未饱和时（12 个 CPU 进程 + 低本底）50 轮 0 慢 | 施加负载：空载 0/30、12 进程 1/30、3 路 vitest 5/30（§2）；本底高时空载 40 轮 6 慢（§9）、60 轮 5 慢（§10）、10 轮 1 慢（§11）；12 进程未打满 20 核 0/50（§11） |
+| 守卫子进程句柄是不是原因 | **不是**。移除守卫句柄与 stderr 管道引用后，挂起没有减少（对照 4/15，实验 7/15） | §3，干预逐轮核实生效 |
+| 子孙进程持有测试启动器管道是不是原因 | **不是**。守卫确实继承了启动管道，但主进程一终止它就在 11–23 ms 内被连带终止 | §8 |
+| 隐藏桌面把页面判成后台 / `backgroundThrottling` 是不是原因 | **不是**。隐藏桌面下 60/60 轮 `document.visibilityState` 恒为 `visible`；关闭后台节流的对照臂未见改善 | §11.2 |
+| 应用自己的退出序列有没有卡住 | 没有。全部轮次在 `app.quit()` 之前写出「退出序列完成」（6–45 ms）；退出生命周期事件在 +45~115 ms 内走完 | §4.1、§9.2、§10.2 |
+| 主进程滞留时在做什么 | **在等，不在干活**：49–53 线程全 Wait，CPU 增量 ≈0；GPU 子进程句柄 signaled 后主进程随即退出 | §9、§10 |
+| 真正的根因 | **已收敛到子进程终止阶段（GPU 进程为主），但 H5（调度饿死）与 H6（内核/驱动层终止拖延）尚未靠因果干预完全拆开** | §10、§11、§12 |
 
 据此，`attachJobGuard()` 与 Job 守护逻辑不动，ADR 0001 的保护语义原样保留。本记录不声称问题已修复。
 
@@ -111,29 +112,37 @@
 
 | 假设 | 状态 | 依据 |
 |---|---|---|
-| 守卫子进程句柄让 Node 事件循环不空 | **已否定** | §3 |
-| H2：子孙进程持有启动管道写端，`close` 事件迟迟不触发 | **已否定**（作为 10–15 s 等待的原因） | §8：守卫只比主进程多活 10–23 ms；慢轮次里晚的是主进程自身 |
-| H1：Electron 退出阶段在等某个子进程退出 | **部分成立**：主进程确实在等，等的是 GPU 进程（6 轮里 5 轮） | §9 |
-| H3：退出阶段原生收尾自身阻塞 | **未支持**：主进程滞留时线程全在 Wait，不消耗 CPU | §9.2 第 5 点 |
+| 原假设：守卫子进程句柄让 Node 事件循环不空 | **已否定** | §3：15 轮实验组移除引用且活跃资源核实去掉 `ProcessWrap` 后仍挂 7/15（对照 4/15） |
+| H2：子孙进程持有启动管道写端，`close` 事件迟迟不触发 | **已否定**（作为 10–15 s 等待的原因） | §8：守卫虽继承 5 个启动管道句柄，但主进程死后 11–23 ms 即被连带终止；慢的是主进程自身 |
+| 隐藏桌面 → 页面被判后台 → `backgroundThrottling` 降级 | **已否定** | §11.2：隐藏桌面下 60/60 轮 `document.visibilityState` 恒为 `visible`；`setBackgroundThrottling(false)` 对照臂空载 5 轮 1 慢、负载 25 轮 0 慢且耗时不优于默认臂 |
+| H1：Electron 退出阶段主进程在等子进程（主要是 GPU）退出 | **成立** | §9、§10：滞留时主进程线程全 Wait、CPU≈0；GPU 进程句柄 signaled 后 6–253 ms 内主进程退出 |
+| H3：主进程退出阶段 JS 或原生收尾自身死循环 / 阻塞 | **已否定** | §9、§10：退出生命周期 +45~115 ms 全部完成、心跳停止、滞留时主进程线程全 Wait 且 CPU≈0 |
+| H5：全核 100% 满载下低优先级退出线程被调度饿死 | **有直接观测，因果干预未验证** | §11.2：P4 空载段 #04 实测 20/20 逻辑核全部 100%，GPU 仅剩 1 个 `base=1 (Idle)` 线程 1 s 只拿 31.2 ms CPU；但 P4 负载段 12 进程未打满 20 核、0/50 慢，干预步骤未拿到有效样本 |
+| H6：内核 / 驱动层进程终止拖延（连 `TerminateProcess` 也要 15–20 s） | **未排除** | §10.2：60 轮中 #17、#27 强杀「还在跑」的 GPU 后进程对象仍 15–20 s 才 signaled；缺因果干预与内核线程栈，尚不能与 H5 对终止 APC 的影响拆开 |
 
-新的未验证推断写在 §8.3、§9.3。
+## 6. 取证脉络
 
-## 6. 后续取证
-
-§10 列出尚未做完的取证与待用户确认的对照实验。原计划的重负载时间线取证（P2）已取消：不施加负载即可拿到足够的慢轮次样本（§9）。
+共完成四批取证：基线与 A/B（§2–§4）→ 启动管道持有者 P1（§8）→ 空载 40 轮时间线 P3（§9）→ 含 #100 产物上的 60 轮强杀/Chromium 日志 P3b（§10）与 QoS/可见性 P4（§11）。原计划的重负载时间线取证（P2）已取消。候选修法与剩余取证项见 §12。
 
 ## 7. 证据文件
 
 | 文件 | 内容 |
 |---|---|
-| [qhp-step1-idle.json](evidence/qhp-step1-idle.json) | 空载 30 轮逐轮结果 |
-| [qhp-step1-load12.json](evidence/qhp-step1-load12.json) | 12 个 CPU 进程 30 轮逐轮结果 |
-| [qhp-step1-vitest3.json](evidence/qhp-step1-vitest3.json) | 3 路 vitest 30 轮逐轮结果，含关闭前活跃资源、「退出序列完成」日志行、挂起轮 CIM 快照 |
-| [qhp-step2-ab-vitest3.json](evidence/qhp-step2-ab-vitest3.json) | A/B 30 轮逐轮结果，含每个实验轮的干预生效记录 |
+| [qhp-step1-idle.json](evidence/qhp-step1-idle.json) | §2：空载 30 轮逐轮结果 |
+| [qhp-step1-load12.json](evidence/qhp-step1-load12.json) | §2：12 个 CPU 进程 30 轮逐轮结果 |
+| [qhp-step1-vitest3.json](evidence/qhp-step1-vitest3.json) | §2：3 路 vitest 30 轮逐轮结果，含关闭前活跃资源、「退出序列完成」日志行、挂起轮 CIM 快照 |
+| [qhp-step2-ab-vitest3.json](evidence/qhp-step2-ab-vitest3.json) | §3：A/B 30 轮逐轮结果，含每个实验轮的干预生效记录 |
 | [qhp-p1-pipes.json](evidence/qhp-p1-pipes.json) | §8：主进程 stdio 画像、各进程管道句柄清单与逐个核对、替身轮次的关闭时间线 |
 | [qhp-p1b-console.txt](evidence/qhp-p1b-console.txt) | §8：替身 / 挂起守卫各轮的句柄级死亡时刻与退出码、主进程内退出生命周期（控制台输出；该次运行在全部轮次完成后清理临时目录时报 EPERM，JSON 报告未落盘） |
 | [qhp-p3-idle40.json](evidence/qhp-p3-idle40.json) | §9：空载 40 轮逐轮结果，含句柄级死亡时刻、退出生命周期、滞留时线程状态、Job 枚举 |
-| [qhp-p3-idle40.txt](evidence/qhp-p3-idle40.txt) | §9：同一批运行的控制台输出（每轮一行死亡时间线，便于阅读） |
+| [qhp-p3-idle40.txt](evidence/qhp-p3-idle40.txt) | §9：空载 40 轮控制台输出 |
+| [qhp-p3b-idle60.json](evidence/qhp-p3b-idle60.json) | §10：含 #100 产物（`290fa49`）空载 60 轮（kill/log 交替）逐轮结果、强杀前滞留形态、GPU 后端 |
+| [qhp-p3b-idle60.txt](evidence/qhp-p3b-idle60.txt) | §10：空载 60 轮控制台输出 |
+| [qhp-p4-baseline3.json](evidence/qhp-p4-baseline3.json) | §11.1：空载 3 轮关闭前电源节流 / 优先级 / 线程优先级基线与 CPU 拓扑（8P+4E） |
+| [qhp-p4a-idle10.json](evidence/qhp-p4a-idle10.json) | §11.2：P4 空载段 10 轮（含 #04 慢轮 GPU 单线程 `base=1 Idle` + 20 核 100% 忙碌快照） |
+| [qhp-p4a-idle10.txt](evidence/qhp-p4a-idle10.txt) | §11.2：P4 空载段控制台输出 |
+| [qhp-p4b-load12.json](evidence/qhp-p4b-load12.json) | §11.2：P4 负载段 50 轮（12 个有界 CPU 进程，`bt-default` vs `bt-off` 各 25 轮，清场核对） |
+| [qhp-p4b-load12.txt](evidence/qhp-p4b-load12.txt) | §11.2：P4 负载段控制台输出 |
 
 归档时只做了脱敏与规范化：本机用户目录路径替换为 `%TEMP%` / `%USERPROFILE%`，PowerShell 中文报错乱码规范化为等义英文；数字与其它内容与运行输出一致。原始副本留在运行机器。
 
@@ -218,10 +227,120 @@
 - 被等的对象不是守卫（#29 杀守卫无效）。
 - 这些轮次最终都自行结束，属于「很慢」而非「永远挂起」；是否偶发永不结束尚无证据。
 
-## 10. 待做的取证
+## 10. P3b：60 轮无条件强杀与 Chromium 日志取证（含 #100 产物）
 
-1. **无条件强杀候选**：滞留时按 GPU → network utility → Worker → renderer → 守卫逐个 `taskkill /F`，每杀一个等 4 s，看主进程是否随即退出。同时区分 GPU 的两种滞留形态：「还在跑、未开始退出」（退出码未置位）与「已开始退出未完成」（退出码已置位、进程对象未 signaled），它们可能是两个根因。
-2. **Chromium 文件日志**：开 `--enable-logging=file --v=1`，看子进程在滞留期间做什么。
-3. **被测实例的 GPU 后端**：记录 `app.getGPUFeatureStatus()` 与 `app.getGPUInfo()`。隐藏桌面可能让 GPU 进程走不同的显示路径。
-4. **待用户确认的对照实验**：可见桌面下跑 5 轮（`KANBAN_E2E_BACKGROUND=0`）。这会在用户桌面上弹出窗口，未经同意不做。
-5. 线程栈：本机没有 cdb / windbg，滞留线程停在哪个内核调用上尚无直接证据。
+### 10.1 设计与判定表
+
+被测产物：`spec-98` @ `290fa49` 重建的 `out/`（**含 #100 的 Worker 失联处理与退出路径改动**）。60 轮空载（不施加负载，开跑时本底 CPU 90%），按轮次交替两种模式：
+
+- **kill 模式**（奇数轮，不开 Chromium 日志）：`app.close()` 3 s 未返回即记为慢。并行采主进程、GPU、network utility 的线程状态与子进程清单，记下每个候选的滞留形态。然后按 GPU → network utility → Worker → renderer → 守卫逐个 `taskkill /F /T`，每杀一个最多等 4 s，看主进程是否置位退出码；主进程一退出就停。
+- **log 模式**（偶数轮，不干预）：开 `--enable-logging=file --v=1`，慢轮次等自然收尾（上限 40 s），整份日志留档。
+- 每轮记录被测实例的 GPU 后端（`app.getGPUFeatureStatus()`、`app.getGPUInfo("basic")`）。
+
+滞留形态（强杀前，对每个候选进程）：
+
+- **已结束**（`done`）：进程对象已 signaled；
+- **已开始退出未完成**（`exiting-not-signaled`）：退出码已置位，进程对象未 signaled；
+- **还在跑**（`running`）：退出码未置位。
+
+阈值取自 §9 的 40 轮数据：主进程跟在 GPU 进程之后 71–204 ms 退出（慢轮）、15–211 ms（正常轮）。取 500 ms 为「随即退出」，4 s 为「等很久」。
+
+判定表（kill 模式的慢轮次）：
+
+| 观察 | 判定 | 对修法的含义 |
+|---|---|---|
+| 强杀前 GPU「还在跑」；杀后主进程 500 ms 内置位退出码 | **A**：GPU 进程不响应正常关闭，主进程在等它。H1 成立 | 给子进程退出加超时与强杀兜底 |
+| 强杀前 GPU「已开始退出未完成」；杀后主进程 500 ms 内置位退出码 | **A′**：主进程在等 GPU 的终止；慢在 GPU 自身的 `ExitProcess`，强杀能替它完成 | 等它自己退完没有保证；只能限时等待后强制结束，或者不等 |
+| 杀 GPU 后 4 s 内主进程未置位退出码；杀下一个候选 X 后 500 ms 内置位 | **C**：被等的是 X（记下 X 与它的强杀前形态） | 按 X 的类别另行判断 |
+| 全部候选杀完，主进程仍未置位退出码 | **B**：主进程在等子进程以外的东西 | 原生收尾自身的问题，需要线程栈 |
+| `taskkill` 对 GPU 失败，或杀后 GPU 的进程对象长时间不 signaled | **B′**：连 `TerminateProcess` 都完成不了，进程终止在内核层或调度层拖延 | 应用层无法直接靠强杀 GPU 解决 |
+
+### 10.2 60 轮事实与判定对号
+
+总计：**55 轮正常**（136–1994 ms，其中 53 轮 ≤539 ms），**5 轮慢**（kill 模式 3 轮：#17、#27、#37；log 模式 2 轮：#18、#26）。#100 的改动未消除该现象。
+
+**kill 模式 3 轮对号结果：B′ ×2、A′ ×1；A / B / C 均 0 轮。**
+
+| 轮 | 强杀前 GPU 形态 | GPU 线程快照（滞留时） | 强杀 GPU 结果 | GPU signaled 时刻 | 主进程退出时刻 | 判定 |
+|---|---|---|---|---|---|---|
+| #17 | `running`（60 线程） | 56 Wait + 4 Wait(EventPairLow)，1 s CPU 增量 0 | `taskkill` 返回 0（退出码变 1），主进程 4 s 内未退 | +19887 ms（强杀后 ~15 s） | +20140 ms 置位退出码（跟在 GPU 后 253 ms） | **B′** |
+| #27 | `running`（60 线程） | 52 Wait + 4 Ready + 4 Wait(EventPairLow)，1 s CPU 增量 0 | `taskkill` 返回 0（退出码变 1），主进程 4 s 内未退 | +24540 ms（强杀后 ~19.6 s） | +24628 ms signaled（跟在 GPU 后 88 ms） | **B′** |
+| #37 | `exiting-not-signaled`（1 线程） | 1 Ready，1 s CPU 增量 0 | `taskkill` 返回 255（已开始退出、找不到进程） | +7737 ms（自行 signaled，退出码 0） | +7743 ms 置位退出码（跟在 GPU 后 6 ms） | **A′**（实为自行退完，非强杀促成） |
+
+补充事实：
+
+1. **强杀一旦进程开始退出就无效，还在跑时强杀也无法立刻结束**：#17 与 #27 强杀 GPU 后，GPU 进程对象仍耗时 15–20 s 才 signaled；期间对已进入退出状态的 network utility / Worker 调 `taskkill` 返回 128/255（找不到进程）。
+2. **log 模式 2 轮（不干预）**：#18 关闭 6892 ms（network utility +5162、GPU +5857、主进程 +5934 ms）；#26 关闭 18609 ms（network utility +471、GPU +12547、Worker +17984、renderer +18462、主进程 +18600 ms）。Chromium 日志时间戳显示：#18 里 network utility 在 `app.close()` 后 +0.7 s 就输出了最后一行（`Collections of all histograms`），但进程对象到 +5.16 s 才 signaled——用户态收尾早已完成，拖延发生在进程终止本身。
+3. **GPU 后端（全程一致）**：`gpu_compositing` / `2d_canvas` / `opengl` / `rasterization` / `webgl` / `webgpu` 全部 `enabled`（硬件加速，并非软件渲染）；显卡设备为 NVIDIA GeForce RTX 5060（驱动 `32.0.16.1088`）+ Microsoft Basic Render Driver。
+4. **滞留线程的 Ready 零 CPU 现象**：#17 主进程 1 个 Ready、network 3 个 Ready；#27 主进程 1 个 Ready、GPU 4 个 Ready、network 2 个 Ready；#37 GPU 仅剩 1 个线程且状态为 Ready——全部 1 s CPU 增量 0。
+
+## 11. P4：QoS / 线程优先级基线、页面可见性与负载对照
+
+### 11.1 硬件拓扑与关闭前基线（空载 3 轮）
+
+- CPU：12th Gen Intel Core i7-12700KF（12 核 20 逻辑处理器：逻辑 0–15 为 8 个 P 核，`efficiencyClass=1`；逻辑 16–19 为 4 个 E 核，`efficiencyClass=0`）。
+- 进程级电源节流（`ProcessPowerThrottling`）：主进程、GPU、network utility、Worker、renderer、守卫、cmd.exe 全部关闭（`state=0x0`）；无进程或线程被限定 CPU 集合（`defaultCpuSets=-`、`threadSelectedCpuSets=-`）。
+- 进程优先级类：GPU 为 `0x8000`（`ABOVE_NORMAL_PRIORITY_CLASS`），其余均为 `0x20`（`NORMAL_PRIORITY_CLASS`）。
+- 线程级优先级与 EcoQoS（代表轮次 `qhp-p4-baseline3.json`）：
+  - **GPU 进程（60 线程）**：**30 个线程为 `THREAD_PRIORITY_IDLE`（-15）且 `threadQosState=0x0`**；1 个线程为 `-6` 且 `threadQosState=0x1`；23 个为 `0`；6 个为 `+1`。
+  - 主进程（56 线程）：4 个 `-4` 且 `threadQosState=0x1`，50 个 `0`，2 个 `+1`。
+  - network（28 线程）/ Worker（31 线程）/ renderer（28 线程）：各有 1–3 个 `-4` 且 `threadQosState=0x1`，其余为 `0` 或 `+1`。
+
+### 11.2 P4 两段实验事实（空载 10 轮 + 有界 12 进程负载 50 轮）
+
+每轮记录被测页面的 `document.visibilityState`；偶数轮（`bt-off` 臂）在 `app.close()` 前经 `app.evaluate` 对所有窗口调用 `webContents.setBackgroundThrottling(false)`（不改产品代码，只做探测）；滞留时按「① 全部应用进程线程提到 NORMAL + 关线程级 EcoQoS → ② 进程提到 HIGH → ③ 强杀 GPU」逐项干预。
+
+| 阶段 | 条件 | 轮数 | 慢（>3 s） | 正常轮耗时 p50 / 最大 | `bt-default` 臂（慢 / 轮） | `bt-off` 臂（慢 / 轮） | 页面 `visibilityState` |
+|---|---|---|---|---|---|---|---|
+| P4a 空载段 | 不加负载（当日外部本底 #101 vitest，峰值 20 核 100%） | 10 | 1（#04，11.4 s） | 188 ms / 2347 ms | 0 / 5 | 1 / 5 | 10/10 `visible`（含 `bt-off` 后） |
+| P4b 负载段 | 12 个有界 CPU 进程（各限时 15 分钟，探针 14 分钟上限） | 50 | 0 | 172 ms / 2431 ms | 0 / 25（p50 187 ms / max 387 ms） | 0 / 25（p50 172 ms / max 2431 ms） | 50/50 `visible`（含 `bt-off` 后） |
+
+P4b 清场核对：12 个负载进程（命令行标记 `kanban-qhp-load`）全部退出，`aliveAfter=[]`、`leftoverByCommandLine=[]`，外部 CIM 复查 0 残留，e2e 锁已释放。
+
+**三条关键事实：**
+
+1. **P4a #04 慢轮直接观测（H5 证据）**：`stuck@+3008 ms` 时全部进程退出码已置位；**20 个逻辑处理器全部 100% 忙碌**（`perLogicalBusyPct=100 × 20`）；主进程 50 线程全 Wait；**GPU 进程只剩 1 个线程（tid=41452），状态 `Ready`，`base=1`、`cur=1`、`level=Idle`，1 s 内只拿到 31.2 ms CPU**；GPU 到 +6936 ms signaled，主进程 +7013 ms 跟上。
+2. **P4b 12 进程未打满 20 核 → 0/50 慢**：前 3 轮关闭前各逻辑处理器忙碌比例为 61–100%（总有核留出空闲时间片），50 轮全部快速退出。对照 P4a #04 的 20/20 核 100%，触发条件是**全核饱和（无空闲核）**，而非一般意义的中高负载。
+3. **因果干预与 `setBackgroundThrottling(false)` 对照臂**：
+   - **因果干预尚未拿到有效样本**：P4a #04 时因满载下同步捕获 PowerShell stdout 为空且主进程在干预返回前已自行退出，无法归因；修成写文件落盘后，P4b 50 轮 0 慢，未触发干预。因此 H5 目前有直接相关性观测，**尚未完成「提优先级后 500 ms 内退出」的因果验证**。
+   - **隐藏桌面可见性与 `backgroundThrottling` 否定**：60/60 轮 `document.visibilityState` 恒为 `visible`；`bt-off` 臂空载 1/5 慢、负载 0/25 慢（max 2431 ms 反高于默认臂 387 ms）。Chromium 没有把隐藏桌面上的窗口判为后台页面，这条排查线可以关闭。
+
+### 11.3 线程优先级来源与 Electron 44 开关核实（事实 / 推断分开）
+
+对照 Chromium 参考源码（`base/threading/platform_thread_win.cc`、`content/gpu/gpu_main.cc`、`content/public/common/content_switches.cc`）与本机 `node_modules/electron/dist/electron.exe`（44.10.2 / Chromium 152）二进制字符串核对：
+
+**事实：**
+
+1. Chromium 的 `SetThreadPriority(ThreadType)` 映射为：`kBackground` → `THREAD_MODE_BACKGROUND_BEGIN`（失败回退 `THREAD_PRIORITY_LOWEST` = -2）并由 `SetThreadQualityOfService` 开启线程级 EcoQoS（`state=0x1`）；`kUtility` → `THREAD_PRIORITY_BELOW_NORMAL`（-1）+ 线程级 EcoQoS `0x1`；`kDefault` → `0`；`kPresentation` → `+1`。**该函数不使用 `THREAD_PRIORITY_IDLE`（-15）。**
+2. `content/gpu/gpu_main.cc` 将 GPU 进程设为 `ABOVE_NORMAL_PRIORITY_CLASS`（`0x8000`），与 §11.1 实测吻合；在该优先级类下，Chromium `kBackground` 线程的 `GetThreadPriority` 为 `-6`（见 `platform_thread_win.cc:517` 注释），与 §11.1 实测 GPU 进程里「恰 1 个线程 `-6` 且 `threadQosState=0x1`」精确对应。
+3. GPU 进程里其余 **30 个 `-15`（`THREAD_PRIORITY_IDLE`，基础优先级 `base=1`）线程的 `threadQosState=0x0`**，与 Chromium `kBackground` 的特征不符。
+4. `apps/desktop/electron/main/index.ts` 的 `createWindow` 未设置 `webPreferences.backgroundThrottling`（取 Electron 默认 `true`）；`electron.d.ts` 文档说明该项只影响后台页面动画、定时器与 Page Visibility API，未涉及 GPU 进程线程优先级。
+5. Electron 44.10.2 二进制字符串实查：`--disable-backgrounding-occluded-windows`、`--disable-renderer-backgrounding`、`--disable-background-timer-throttling`、`--disable-best-effort-tasks`、`--disable-gpu`、`--disable-gpu-sandbox` 均存在；`--disable-eco-qos` 不存在。前三个开关按 `content_switches.cc` 注释均只作用于后台 / 被遮挡渲染进程与页面定时器，与隐藏桌面（`visibilityState=visible`）及 GPU 进程内 `-15` 线程无直接对应。
+
+**推断：**
+
+- GPU 进程中那 30 个 `THREAD_PRIORITY_IDLE`（`base=1`、`threadQosState=0x0`）线程**不是 Chromium `ThreadType::kBackground` 创建的**，极可能来自本机显卡用户态驱动（NVIDIA RTX 5060 `32.0.16.1088`）或图形运行时内部线程池（未做模块/线程栈反汇编，标为推断）。
+- 在全 20 逻辑核被 `base ≥ 8` 线程 100% 占满时，`base=1` 的退出线程（或终止 APC 的接收线程）只能依赖 Windows 调度器的周期性饥饿提升（每次仅分得少量时间片，如 #04 的 31.2 ms/s），把正常 100–200 ms 的进程终止拉长到 6–25 s；若 GPU 驱动对象销毁本身在满载时也变慢（H6），两者会叠加。
+
+## 12. 根因判断与候选修法（只评估，产品代码零改动）
+
+### 12.1 根因判断
+
+应用自身退出序列（`shutdown.ts`、Worker 停机、SQLite 关闭）在全部 220+ 轮实验中均于 6–45 ms 内正常完成，不阻塞退出。偶发 6–25 s 退不出去发生在 `app.quit()` 之后的 **Electron 原生进程回收阶段**：主进程（全线程 Wait、0 CPU）等待 GPU 等子进程完成 OS 级终止；在全核 100% 饱和窗口，GPU 进程残留的 `base=1 (Idle)` 线程（#04 实测）或内核/驱动层终止收尾（#17/#27 强杀后仍耗时 15–20 s）把终止拖长到 10–25 s，超出测试超时阈值。
+
+问题性质归属**产品侧底层运行环境（Electron/Chromium + Windows 调度/显卡驱动）**，不是 `attachJobGuard()` 守卫句柄缺陷，也不是 Playwright 测试管道或隐藏桌面可见性问题。真实用户在机器全核 100% 满载时关闭应用也会遇到同类「慢退出」（但数据已落盘、最终能自行退完，未观测到永久死锁）。
+
+### 12.2 候选修法对比（均未实施，供裁决）
+
+| # | 候选方案 | 做法 | 优点 | 风险与限制 | 验证方式 |
+|---|---|---|---|---|---|
+| 1 | **维持现状：测试侧 `closeApp` 兜底，产品侧不强改** | 保留 #108 的 `closeApp`（10 s 超时强杀主进程树）与 `requireCleanExit` 护栏；`attachJobGuard()` 不动 | 零产品风险；不破坏 Electron/Chromium 原生有序退出与缓存落盘；ADR 0001 保护不变 | 真实用户在全核 100% 满载时关闭应用仍可能多等 6–25 s 才退完（进程不留在前台，窗口在 +50–70 ms 已关闭） | 现有全量 e2e + flaky 台账跟踪 |
+| 2 | **主进程退出兜底超时 + `app.exit(0)`** | 在 `shutdown.begin()` 完成（含 DB 关闭）并调用 `app.quit()` 后，挂一个独立看门狗（如 3–5 s）触发 `app.exit(0)` 或 `process.exit(0)` | 若有效可把用户侧与测试侧的退出上限钉死在几秒内 | (1) `app.exit(0)` 本身是否也会走同一段 Chromium 子进程等待需实测；(2) `process.exit(0)` 跳过 Chromium 收尾可能中断缓存/prefs 落盘，且主进程一退出 libuv/Chromium Job 会强杀子进程（虽无孤儿，但属非正常收尾）；(3) 窗口其实在 +50 ms 已关，用户感知度有限 | 需在全核 100% 满载下对比 `app.quit()` vs `app.exit(0)` vs `process.exit(0)` 的进程退出耗时与 Chromium 资料完整性 |
+| 3 | **退出前提升子进程线程优先级** | `before-quit` / `will-quit` 时由主进程对 GPU/utility 进程的 Idle 线程提至 `NORMAL` | 不跳过 Chromium 正常退出路径 | (1) 因果尚未经干预证实（H5 vs H6 未完全拆开）；(2) 若 #17/#27 属内核/驱动层拖延（H6），提优先级无效；(3) 需引入 Win32 原生调用或临时 PowerShell 脚本，依赖 Chromium 内部进程结构，且可能受 GPU 沙箱权限限制 | 先在 20 核 100% 满载下跑通 P4 干预实验，确认 ≥2 轮提优先级后 500 ms 内退出再考虑 |
+| 4 | **调整 Chromium 启动开关（如 `--disable-gpu`）** | 关闭硬件 GPU 进程或改用软件渲染 | 绕开显卡驱动与 GPU 进程里那 30 个 Idle 线程 | 代价过大：牺牲桌面应用渲染性能，且仅当确认根因在 GPU 驱动时才值得评估；`--disable-backgrounding-*` 系列已核实与本问题无关（§11.3） | 若要归因显卡驱动，可先仅在探针里加 `--disable-gpu` 跑 20 核满载对照，不要直接进产品 |
+
+### 12.3 剩余可选取证（若需把 H5 与 H6 彻底拆开）
+
+1. **P4 满载因果干预**：在 20 核 100% 满载窗口（如 20 个有界 CPU 进程，独占窗口）用已修好的 P4 探针抓 ≥2 轮慢样本，直接验证「线程提到 NORMAL 后主进程是否在 500 ms 内退出」。
+2. **内核/用户态线程栈**：安装 Windows Debugging Tools（`cdb.exe`）在滞留时刻抓 GPU 进程 `~*k`，确认那 30 个 `base=1` 线程所属 DLL（NVIDIA 驱动 vs Chromium）以及 #17/#27 强杀后 15–20 s 卡在哪条内核调用。
+3. **待用户确认的对照实验**：可见桌面下跑 5 轮（`KANBAN_E2E_BACKGROUND=0`）。会在用户桌面上弹出窗口，未经同意不做。

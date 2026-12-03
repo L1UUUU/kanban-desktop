@@ -33,6 +33,8 @@ function modelListCacheKey(cli: CliKind, cwd: string): string {
  */
 export class ModelCatalog {
   private readonly cache: IpcCatalogCache<{ cli: CliKind; cwd: string }, ModelsState>;
+  /** 本进程见过的目录条目（按键、按完整 ID）：条目从目录消失后仍能查到名称，供「<名称>（已移除）」显示（#101） */
+  private readonly known = new Map<string, Map<string, ModelEntry>>();
 
   constructor(fetch: (req: ModelsRequest) => Promise<ModelsResult>) {
     this.cache = new IpcCatalogCache({
@@ -42,9 +44,10 @@ export class ModelCatalog {
       ttlMs: Infinity,
       // ok/!ok 信封解包为 ready/error 态；桥接异常（transport 不可用等）reject 交缓存 toError 兜底
       fetch: ({ cli, cwd }) =>
-        fetch({ channel: "models:list", cli, cwd }).then((r) =>
-          r.ok ? { status: "ready", models: r.models } : { status: "error", code: r.error.code, message: r.error.message },
-        ),
+        fetch({ channel: "models:list", cli, cwd }).then((r) => {
+          if (r.ok) this.remember(cli, cwd, r.models);
+          return r.ok ? { status: "ready", models: r.models } : { status: "error", code: r.error.code, message: r.error.message };
+        }),
       toError: (err) => ({ status: "error", code: "E_INTERNAL", message: err instanceof Error ? err.message : String(err) }),
     });
   }
@@ -59,8 +62,31 @@ export class ModelCatalog {
     this.cache.ensure({ cli, cwd });
   }
 
+  /**
+   * 重试 = 只刷新目录（#101，裁决 D / E）：强制重拉该键（就绪 / 出错后都重发，在途去重）；返回的 Promise 在拉取结束时 resolve。
+   * 只换目录数据——控制器不持有「已选模型」，刷新不改变任何会话 / 草稿的选择，也不发消息。
+   */
+  refresh(cli: CliKind, cwd: string): Promise<void> {
+    return this.cache.refetch({ cli, cwd });
+  }
+
+  /** 本进程见过的目录条目（条目已从目录消失时仍可查到，用于显示「<名称>（已移除）」）；没见过返回 undefined */
+  knownModel(cli: CliKind, cwd: string, id: string): ModelEntry | undefined {
+    return this.known.get(modelListCacheKey(cli, cwd))?.get(id);
+  }
+
   /** 订阅某键状态变化（useSyncExternalStore 数据源；返回注销函数） */
   subscribe(cli: CliKind, cwd: string, listener: () => void): () => void {
     return this.cache.subscribe({ cli, cwd }, listener);
+  }
+
+  private remember(cli: CliKind, cwd: string, models: ModelEntry[]): void {
+    const key = modelListCacheKey(cli, cwd);
+    let byId = this.known.get(key);
+    if (!byId) {
+      byId = new Map();
+      this.known.set(key, byId);
+    }
+    for (const m of models) byId.set(m.id, m);
   }
 }

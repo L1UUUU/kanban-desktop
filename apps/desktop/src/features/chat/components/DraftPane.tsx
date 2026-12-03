@@ -8,6 +8,8 @@ import { useComposerPanelHeight } from "../../../lib/use-panel-size";
 import { PermChip } from "./ComposerControls";
 import { ComposerTextarea } from "./ComposerTextarea";
 import { ModelCombobox } from "./ModelCombobox";
+// #101：Pi 草稿的模型选择器（Magpie 目录）、来源状态行与发送门控
+import { PiModelChip, PiModelStatusBar, usePiModelView } from "./PiModelPicker";
 import { CreateErrorCard } from "./CreateErrorCard";
 
 export interface DraftPaneActions {
@@ -40,10 +42,13 @@ export function DraftPane({
   const [submitting, setSubmitting] = useState(false);
   // #85 输入框高度（与会话 Composer 共享 key：两态联动为预期行为）
   const composer = useComposerPanelHeight();
+  // #101：Pi 草稿的模型来源状态（状态行原因 + 发送门控 + chip 文案）；非 Pi 草稿 cwd 传 null，不订阅目录、不禁发
+  const piModel = usePiModelView(models, draft.cli === "pi" ? draft.cwd : null, draft.model);
 
   // 提交中禁用输入与按钮（防双发）；单一就绪态：模型未选（列表未就绪/未手输兜底）禁发（issue #77）；
+  // Pi 草稿另有来源状态门控（网关未启动 / 所选已移除 / 资料不足等，#101）；
   // 失败时 draft 仍在（输入保留在草稿上）；返回值不在此消费：成功草稿消失 / 失败经 draft.submitError 渲染失败卡（均由 store 状态驱动）
-  const blocked = draft.model === undefined;
+  const blocked = draft.model === undefined || piModel.blocked;
   const submit = async (): Promise<void> => {
     if (draft.input.trim().length === 0 || submitting || blocked) return;
     setSubmitting(true);
@@ -100,17 +105,24 @@ export function DraftPane({
             style={{ height: Math.round(composer.size) }}
             className="w-full resize-none bg-transparent text-[13px] outline-none placeholder:text-fg-faint disabled:text-muted-foreground"
           />
+          {/* #101：Pi 草稿的模型来源状态行（网关未启动 / 目录为空 / 资料不足 / 所选已移除…）+「重试」= 只刷新目录；已输入的草稿原样保留 */}
+          {piModel.issue ? <PiModelStatusBar issue={piModel.issue} onRetry={() => models.refresh("pi", draft.cwd)} /> : null}
           <div className="mt-2 flex items-center gap-2">
             <PermChip value={draft.permMode} onChange={actions.onPermChange} />
-            {/* 模型 combobox（草稿语义：就绪后自动选中默认项并随首条消息真实下发——所见即所发，issue #77） */}
-            <ModelCombobox
-              cli={draft.cli}
-              cwd={draft.cwd}
-              value={draft.model}
-              onChange={actions.onModelChange}
-              catalog={models}
-              autoSelectDefault
-            />
+            {/* 模型选择槽位：Pi 草稿 = Magpie 目录选择器，不自动选默认模型（用户手选后才能发，裁决 B）；其它 CLI 沿用 combobox
+                （草稿语义：就绪后自动选中默认项并随首条消息真实下发——所见即所发，issue #77） */}
+            {draft.cli === "pi" ? (
+              <PiModelChip catalog={models} cwd={draft.cwd} value={draft.model} label={piModel.chipLabel} canOpen={piModel.canOpen} onChange={actions.onModelChange} />
+            ) : (
+              <ModelCombobox
+                cli={draft.cli}
+                cwd={draft.cwd}
+                value={draft.model}
+                onChange={actions.onModelChange}
+                catalog={models}
+                autoSelectDefault
+              />
+            )}
             <span className="flex-1" />
             <button
               type="button"

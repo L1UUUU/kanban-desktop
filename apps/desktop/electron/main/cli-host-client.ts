@@ -33,6 +33,8 @@ export interface CliHostClientOptions {
   claudeExe?: string | null;
   /** config cliExe.opencode 手动覆盖（经 fork env 显式传给 worker） */
   opencodeExe?: string | null;
+  /** config magpie.defaultAddr：Magpie 回退默认地址（#101，经 fork env KANBAN_MAGPIE_DEFAULT_ADDR 显式传给 worker 的 Pi 发现流程） */
+  magpieDefaultAddr?: string;
   /** 全量 dispose 后等 worker 自行退出的上限 ms（超时 kill 兜底；与退出序列 graceMs 对齐，缺省 3000） */
   fullDisposeWaitMs?: number;
   /** 诊断日志（main 进程内生产者，kind 联合编译期收窄；index.ts 装配传入的 (kind: string) 宽签名天然兼容） */
@@ -91,7 +93,7 @@ function workerExitedError(detail: string): Error {
  * config 覆盖用户手设 env（与旧 process.env 突变语义一致）；KANBAN_DATA_DIR 无条件写、三个 _BIN 仅在 config 有值时写。
  */
 export function buildWorkerEnv(
-  options: Pick<CliHostClientOptions, "dataDir" | "codexExe" | "claudeExe" | "opencodeExe">,
+  options: Pick<CliHostClientOptions, "dataDir" | "codexExe" | "claudeExe" | "opencodeExe" | "magpieDefaultAddr">,
   base: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
   return {
@@ -100,6 +102,7 @@ export function buildWorkerEnv(
     ...(options.codexExe ? { KANBAN_CODEX_BIN: options.codexExe } : {}),
     ...(options.claudeExe ? { KANBAN_CLAUDE_BIN: options.claudeExe } : {}),
     ...(options.opencodeExe ? { KANBAN_OPENCODE_BIN: options.opencodeExe } : {}),
+    ...(options.magpieDefaultAddr ? { KANBAN_MAGPIE_DEFAULT_ADDR: options.magpieDefaultAddr } : {}),
   };
 }
 

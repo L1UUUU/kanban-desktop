@@ -128,6 +128,7 @@ describe("迁移 v2：v1 库 → project_id 回填 + payload 补写", () => {
       { version: 3, name: "v3-memory-tables" },
       { version: 4, name: "v4-sessions-archived" },
       { version: 5, name: "v5-sessions-title-source" },
+      { version: 6, name: "v6-sessions-model" },
     ]);
   });
 
@@ -323,7 +324,7 @@ describe("迁移 v2：单事务（失败回滚 + 中断重入幂等）", () => {
     const again = openDatabase(path);
     openDbs.push(again);
     const migrations = again.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as unknown as Array<{ version: number }>;
-    expect(migrations.map((m) => m.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(migrations.map((m) => m.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });
 
@@ -357,7 +358,7 @@ describe("迁移 v3：v2 老库 → memory 三表", () => {
     );
     expect(db.prepare("SELECT title, project_id FROM requirements WHERE id = 'REQ-001'").get()).toEqual({ title: "老需求", project_id: "p-1" });
     const versions = db.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as unknown as Array<{ version: number }>;
-    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it("v3 幂等重入：同库二次 openDatabase 不重复迁移、记录唯一", () => {
@@ -377,10 +378,10 @@ describe("迁移 v3：v2 老库 → memory 三表", () => {
       "projects", "requirements", "schema_migrations", "sessions", "stage_events",
     ]);
     const versions = db.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as unknown as Array<{ version: number }>;
-    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6]);
     const again = openDatabase(":memory:");
     openDbs.push(again);
-    expect(again.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: 5 });
+    expect(again.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: 6 });
   });
 
   it("迁移后 memory 三表可用（批次行写入往返）", () => {
@@ -405,7 +406,7 @@ describe("迁移 v2：新库", () => {
     expect(columnsOf(db, "requirements")).toContain("project_id");
     const again = openDatabase(":memory:");
     openDbs.push(again);
-    expect(again.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: 5 });
+    expect(again.prepare("SELECT count(*) AS n FROM schema_migrations").get()).toEqual({ n: 6 });
   });
 });
 
@@ -443,7 +444,7 @@ describe("迁移 v4：v3 老库 → sessions.archived_at", () => {
     expect(db.prepare("SELECT count(*) AS n FROM sessions WHERE archived_at IS NOT NULL").get()).toEqual({ n: 0 });
     expect(db.prepare("SELECT count(*) AS n FROM sessions").get()).toEqual({ n: 2 });
     const versions = db.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as unknown as Array<{ version: number }>;
-    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it("v4 幂等重入：同库二次 openDatabase 不重复迁移、版本记录唯一", () => {
@@ -480,7 +481,7 @@ describe("迁移 v4：v3 老库 → sessions.archived_at", () => {
     openDbs.push(db);
     expect(columnsOf(db, "sessions")).toContain("archived_at");
     const versions = db.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as unknown as Array<{ version: number }>;
-    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });
 
@@ -517,7 +518,7 @@ describe("迁移 v5：v4 老库 → sessions.title_source", () => {
     // 存量行回填 default（ADR 0003 决策 5：老会话恢复后发下一条消息即触发派生覆盖默认标题）
     expect(db.prepare("SELECT title_source FROM sessions WHERE id = 's-1'").get()).toEqual({ title_source: "default" });
     const versions = db.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as unknown as Array<{ version: number }>;
-    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it("v5 幂等重入：同库二次 openDatabase 不重复迁移、版本记录唯一", () => {
@@ -537,6 +538,6 @@ describe("迁移 v5：v4 老库 → sessions.title_source", () => {
     db.prepare("INSERT INTO sessions (id, kind, cli, project_id, created_at) VALUES ('s-1','structured','claude','p-1','2026-11-05T00:00:00.000Z')").run();
     expect(db.prepare("SELECT title_source FROM sessions WHERE id = 's-1'").get()).toEqual({ title_source: "default" });
     const versions = db.prepare("SELECT version FROM schema_migrations ORDER BY version").all() as unknown as Array<{ version: number }>;
-    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5]);
+    expect(versions.map((r) => r.version)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

@@ -1,4 +1,4 @@
-// 用途：SQLite 访问层（D2 定版 node:sqlite；#16 起 v2：requirements.project_id；#30 起 v3：memory 三表由 @kanban/memory 迁移；#58 起 v4：sessions.archived_at；#94 起 v5：sessions.title_source）—— 纯 Node 模块，供 Electron 主进程与 vitest 共用
+// 用途：SQLite 访问层（D2 定版 node:sqlite；#16 起 v2：requirements.project_id；#30 起 v3：memory 三表由 @kanban/memory 迁移；#58 起 v4：sessions.archived_at；#94 起 v5：sessions.title_source；#101 起 v6：sessions.model）—— 纯 Node 模块，供 Electron 主进程与 vitest 共用
 import { migrateMemoryToV3 } from "@kanban/memory";
 import { formatRequirementId } from "@kanban/tracker";
 import * as nodeSqlite from "node:sqlite";
@@ -18,8 +18,8 @@ const DatabaseCtor = (typeof exportsRecord.Database === "function"
 export const SQLITE_ENTRY: "Database" | "DatabaseSync" =
   typeof exportsRecord.Database === "function" ? "Database" : "DatabaseSync";
 
-/** 当前 C3 基线版本号（#30 起 v3：memory 三表，spec #27 D 节；#58 起 v4：sessions.archived_at 归档列，spec #57 D 节；#94 起 v5：sessions.title_source 标题来源列，ADR 0003） */
-export const SCHEMA_VERSION = 5;
+/** 当前 C3 基线版本号（#30 起 v3：memory 三表，spec #27 D 节；#58 起 v4：sessions.archived_at 归档列，spec #57 D 节；#94 起 v5：sessions.title_source 标题来源列，ADR 0003；#101 起 v6：sessions.model 会话已选模型列，spec #98 US04） */
+export const SCHEMA_VERSION = 6;
 
 /** C3 表结构：projects/sessions 按 C3 列清单；requirements/stage_events 沿用 poc-4 冻结 DDL（#16 v2 起 requirements 加 project_id，新库直建 v2 形态；老库由 migrateToV2 在单事务内 ALTER） */
 const SCHEMA_SQL = `
@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   project_id TEXT REFERENCES projects(id),
   title TEXT,
   title_source TEXT NOT NULL DEFAULT 'default',
+  model TEXT,
   cwd TEXT,
   perm_mode TEXT,
   status TEXT,
@@ -98,6 +99,7 @@ export function openDatabase(dbPath: string): SqliteDatabase {
     migrateMemoryToV3(db); // v3：memory 三表（#30，spec #27 D 节；tracker store.ts 先例——DDL/迁移随包）
     migrateSessionsToV4(db); // v4：sessions 归档列（#58，spec #57 D 节）
     migrateSessionsToV5(db); // v5：sessions 标题来源列（#94，ADR 0003 四态状态机）
+    migrateSessionsToV6(db); // v6：sessions 已选模型列（#101，spec #98 US04）
     return db;
   } catch (err) {
     db.close(); // 迁移失败连接不外泄（Windows 文件锁）
@@ -224,7 +226,28 @@ function migrateSessionsToV5(db: SqliteDatabase): void {
     const cols = (db.prepare("PRAGMA table_info(sessions)").all() as unknown as Array<{ name: string }>).map((r) => r.name);
     if (!cols.includes("title_source")) db.exec("ALTER TABLE sessions ADD COLUMN title_source TEXT NOT NULL DEFAULT 'default'");
     db
-      .prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (5, 'v5-sessions-title-source', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")
+        .prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (5, 'v5-sessions-title-source', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")
+        .run();
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+/**
+ * 迁移 v6（#101，spec #98 US04）：sessions 加 model 可空列——会话的已选模型完整 ID（Magpie 目录 provider/model），
+ * 重启后原样恢复、不自动换模型。存量行保持 NULL（= 未登记选择，恢复时沿用会话历史里记录的模型）；DDL 与版本登记在单事务内（重入幂等）。
+ */
+function migrateSessionsToV6(db: SqliteDatabase): void {
+  const recorded = (db.prepare("SELECT count(*) AS n FROM schema_migrations WHERE version = 6").get() as { n: number }).n;
+  if (recorded > 0) return; // 已迁移（或迁移后建的新库二次打开）
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const cols = (db.prepare("PRAGMA table_info(sessions)").all() as unknown as Array<{ name: string }>).map((r) => r.name);
+    if (!cols.includes("model")) db.exec("ALTER TABLE sessions ADD COLUMN model TEXT");
+    db
+      .prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (6, 'v6-sessions-model', strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))")
       .run();
     db.exec("COMMIT");
   } catch (err) {

@@ -213,7 +213,8 @@ describe("Pi 会话三种时序（#100 / ID01、ID02；真实生命周期 + SQLi
   it("① 首条尚未写入：网关不可用时创建即失败——无落库、无会话文件、无事件转发（草稿由渲染端保留，可继续编辑）", async () => {
     // 没有任何服务在听的回环端口 = 网关未运行
     const rig = await makeRig(textStream(["不应到达"]), { gatewayUrl: "http://127.0.0.1:1" });
-    await expect(rig.lifecycle.createStructuredSession(createInput(rig.cwd))).rejects.toMatchObject({ code: "E_INTERNAL", message: expect.stringContaining("不可达") });
+    // #101：网关未运行是可区分的来源状态（E_GATEWAY_UNREACHABLE），不再是笼统的 E_INTERNAL
+    await expect(rig.lifecycle.createStructuredSession(createInput(rig.cwd))).rejects.toMatchObject({ code: "E_GATEWAY_UNREACHABLE", message: expect.stringContaining("不可达") });
     expect(rig.sessions.list()).toEqual([]);
     expect(rig.sessionFiles()).toEqual([]);
     expect(rig.forwarded).toEqual([]);

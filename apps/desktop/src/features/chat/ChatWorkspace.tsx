@@ -1,6 +1,6 @@
 // 用途：聊天工作区 —— useChatController + useProjects 接线侧栏与中央区（transport 可注入：生产 window.api，测试 FakeAdapter 直连；活跃会话为 PTY 时中央渲染终端面板；#59/#60 起「＋」/卡片建会话只开草稿（结构化首条消息、PTY 首输入才创建）；#18 起中央区在聊天/看板视图间切换，本组件常挂 → 会话与 CLI 生命周期与视图切换无关；issue #71 起草稿互斥/cwd 解析/项目提示内聚于 openSessionDraft，终端草稿机制由会话控制器承载）
 import { useCallback, useEffect, type ReactNode } from "react";
-import type { RequirementCardRow } from "@kanban/ipc-schema";
+import type { CliKind, RequirementCardRow } from "@kanban/ipc-schema";
 import { Sidebar } from "../../components/Sidebar";
 import type { ProjectsController } from "../projects/use-projects";
 import type { ChatTransport } from "../../lib/kanban-api";
@@ -19,6 +19,7 @@ export function ChatWorkspace({
   transport,
   projects,
   demoCwd,
+  bootDraftCli,
   onController,
   sidebarFooter,
   configPath = null,
@@ -34,6 +35,8 @@ export function ChatWorkspace({
   projects: ProjectsController;
   /** Fake 演示草稿 cwd（App 经 AppInfo 注入：Main 读 KANBAN_FAKE_DEMO_CWD、缺省用户主目录；未取到为 null，boot 演示草稿暂缓） */
   demoCwd?: string | null;
+  /** #101 测试专用：启动演示草稿改用该运行时（AppInfo 注入 KANBAN_TEST_BOOT_DRAFT_CLI；生产不传 = Fake 演示草稿） */
+  bootDraftCli?: CliKind;
   /** 暴露 controller（测试驱动用；生产不传） */
   onController?: (controller: ChatController) => void;
   sidebarFooter?: ReactNode;
@@ -62,7 +65,7 @@ export function ChatWorkspace({
   );
   const setNotice = projects.setNotice;
   const onNotice = useCallback((message: string) => setNotice(message), [setNotice]);
-  const controller = useChatController(transport, { demoCwd: demoCwdValue, resolveCwd, onNotice });
+  const controller = useChatController(transport, { demoCwd: demoCwdValue, resolveCwd, onNotice, bootDraftCli });
   // 暴露 controller（App chatRef 写入/测试 holder）：effect 而非渲染期调用——废弃渲染不再触发回调（#67）
   useEffect(() => {
     onController?.(controller);

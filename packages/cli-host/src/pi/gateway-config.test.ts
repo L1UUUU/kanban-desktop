@@ -1,15 +1,7 @@
-// 用途：Pi provider / 网关 / 模型配置的密封测试（#99；D-05、D-07 表第 9 条）—— 目录条目 → Pi 模型条目的字段映射与「不可用」规则、
-// 目录拉取只打指定网关、测试网关 env 开关；全程用进程内测试网关，不碰真实模型
+// 用途：Pi provider / 网关 / 模型配置的密封测试（#99；D-05、D-07 表第 9 条；#101 起目录含不可用条目）—— 目录条目 → Pi 模型条目的字段映射与
+// 「不可用」规则、目录拉取只打指定网关；全程用进程内测试网关，不碰真实模型。网关发现流程与测试 env 开关见 gateway-discovery.test.ts
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  ENV_TEST_GATEWAY_URL,
-  PI_GATEWAY_API_KEY,
-  PI_GATEWAY_PROVIDER_ID,
-  fetchGatewayCatalog,
-  gatewayFromEnv,
-  toModelEntries,
-  toPiModel,
-} from "./gateway-config";
+import { PI_GATEWAY_API_KEY, PI_GATEWAY_PROVIDER_ID, fetchGatewayCatalog, toModelEntries, toPiModel } from "./gateway-config";
 import { startTestGateway, type TestGateway } from "../testing/test-gateway";
 import { insufficientMetadataEntry, routingGroupEntry, usableModelEntry } from "../testing/test-gateway-scripts";
 
@@ -75,11 +67,22 @@ describe("目录条目 → Pi 模型条目（能力字段来自目录；缺必�
     expect(result.reason).toContain("上下文窗口未知");
   });
 
-  it("目录 → 统一 ModelEntry：只列可用模型，不标记默认项（用户手选后才发送），描述带来源与能力", () => {
+  it("目录 → 统一 ModelEntry：可用模型照常列出且不标记默认项；不可用条目一并列出，带可用性分类与可定位原因（不隐藏、不可选）", () => {
     const entries = toModelEntries([usableModelEntry(), insufficientMetadataEntry("fake/thin"), routingGroupEntry()]);
     expect(entries).toEqual([
       { id: "fake/model-a", displayName: "Model A", description: "fake · 上下文 200000 · 最大输出 8192", isDefault: false },
+      { id: "fake/thin", displayName: "fake/thin", description: "", isDefault: false, availability: "insufficient-metadata", unavailableReason: "上下文窗口未知；最大输出未知；不支持工具调用" },
+      { id: "group/smart", displayName: "group/smart", description: "", isDefault: false, availability: "routing-group", unavailableReason: "路由组：无法核对最终模型" },
     ]);
+  });
+
+  it("不可用结果的可用性分类与原因：缺哪项资料逐项列出（原因不含 id，id 在条目上）；display_name 缺失回落 id；无 id 的坏条目丢弃", () => {
+    const thin = toPiModel({ ...usableModelEntry("fake/no-tools"), tool_call: false });
+    expect(thin).toEqual({ usable: false, availability: "insufficient-metadata", reason: "不支持工具调用" });
+    const group = toPiModel(routingGroupEntry("group/x"));
+    expect(group).toEqual({ usable: false, availability: "routing-group", reason: "路由组：无法核对最终模型" });
+    expect(toModelEntries([{ object: "model", display_name: "无 id" }])).toEqual([]);
+    expect(toModelEntries([{ id: "fake/unnamed", context_window: 1, max_output_tokens: 1, tool_call: true }])[0]).toMatchObject({ id: "fake/unnamed", displayName: "fake/unnamed" });
   });
 });
 
@@ -100,17 +103,6 @@ describe("目录拉取只打指定网关", () => {
     opened.push(gw);
     await expect(fetchGatewayCatalog({ baseUrl: `${gw.baseUrl}/not-magpie`, apiKey: "k", providerId: "p" })).rejects.toMatchObject({
       code: "E_INTERNAL",
-    });
-  });
-});
-
-describe("测试网关 env 开关（应用侧接线）", () => {
-  it("未设 KANBAN_TEST_GATEWAY_URL → null；设了 → 网关配置对象（key 与 provider 名取约定值，去掉尾部斜杠）", () => {
-    expect(gatewayFromEnv({})).toBeNull();
-    expect(gatewayFromEnv({ [ENV_TEST_GATEWAY_URL]: "http://127.0.0.1:3425/" })).toEqual({
-      baseUrl: "http://127.0.0.1:3425",
-      apiKey: "magpie-kanban-desktop",
-      providerId: "magpie",
     });
   });
 });

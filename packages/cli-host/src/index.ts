@@ -37,3 +37,5 @@ export { JOB_GUARD_PS, JOB_TERMINATE_PS, terminateNamedJob } from "./host/job-gu
 // #100：Pi 会话目录与会话文件定位（不依赖 SDK；Main 的首条落盘探针与 Worker 的历史读回共用同一规则）
 export { resolvePiPaths, toPiSessionId, type PiPaths } from "./pi/session-store";
 export { findPiSessionFile } from "./pi/session-file";
+// #101：TD05 真实测试模型白名单 → Magpie 目录完整 ID 的解析（纯函数、零请求；真实运行门禁用法见 docs/testing.md）
+export { CODEX_PROVIDER, ENV_CODEX_MODEL_WHITELIST, parseModelWhitelist, resolveCodexWhitelistModel, type CodexModelResolution } from "./pi/codex-model-resolve";
