@@ -1,7 +1,7 @@
 // 用途：Pi AgentSession 的装配（#99 的隔离装配；#100 起新建与续接共用）—— 内存设置（关闭 SDK 隐式自动行为）+ 限定资源加载器
-//（内联工具拦截点，不加载磁盘扩展 / 包 / Skill / 上下文文件）+ 显式模型（不做初始回退）+ 调用方给定的会话管理器。
+//（内联工具拦截点，不加载磁盘扩展 / 包 / 上下文文件；#103 起 Skill 只从宿主给定的目录加载）+ 显式模型（不做初始回退）+ 调用方给定的会话管理器。
 // 新建与续接的差别只在会话管理器：新建 = SessionManager.create（指定会话 id），续接 = SessionManager.open（既有会话文件，此后继续追加）。
-import type { AgentSession, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
+import type { AgentSession, DefaultResourceLoader, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { LogKind, PermMode } from "@kanban/ipc-schema";
 import type { PiSdk } from "./load-sdk";
 import { createPiResourceLoader, createPiSettings } from "./session-resources";
@@ -30,14 +30,17 @@ export interface PiSessionOptions {
   policy?: ToolPolicy;
   /** 宿主审批桥 */
   bridge: ApprovalBridge;
+  /** Skill 目录（#103 / US10）：只从这些目录加载 Skill，顺序即同名优先级（项目近 → 远，用户级最后）；缺省不加载任何 Skill */
+  skillDirs?: readonly string[];
   /** 诊断日志 */
   log?: (kind: LogKind, detail: string) => void;
 }
 
-/** 装配结果：SDK 会话句柄 + 本会话的工具拦截点 */
+/** 装配结果：SDK 会话句柄 + 本会话的工具拦截点 + 资源加载器（其 getSkills() 是运行时解析 Skill 命令的同一份目录） */
 export interface PiSessionHandle {
   session: AgentSession;
   gate: ToolGate;
+  resourceLoader: DefaultResourceLoader;
 }
 
 /** 建隔离的 Pi 会话（调用方随后 subscribe 事件流） */
@@ -53,6 +56,7 @@ export async function openPiSession(sdk: PiSdk, options: PiSessionOptions): Prom
     agentDir: options.agentDir,
     settingsManager,
     extensionFactories: [gate.extension()],
+    skillDirs: options.skillDirs ?? [],
   });
   await resourceLoader.reload();
   const { session } = await sdk.createAgentSession({
@@ -66,5 +70,5 @@ export async function openPiSession(sdk: PiSdk, options: PiSessionOptions): Prom
     tools: PI_TOOL_NAMES,
   });
   await session.bindExtensions({ onError: (e) => options.log?.("pi-error", `Pi 扩展事件处理失败：${JSON.stringify(e)}`) });
-  return { session, gate };
+  return { session, gate, resourceLoader };
 }

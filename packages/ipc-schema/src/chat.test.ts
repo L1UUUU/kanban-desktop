@@ -1,6 +1,7 @@
 // 用途：ChatEvent 全成员 zod 往返测试 —— 13 成员（spec B 冻结清单）逐个合法样例等值 parse、非法形状被拒（spec Testing seam 3）
 import { describe, expect, it } from "vitest";
 import { adapterEventSchema, chatEventSchema, isSessionBusy, sessionErrorCodeSchema, skillObservationSchema } from "./chat";
+import { trackerCliSchema } from "./kanban";
 
 // 独立于实现的期望来源：spec B 的成员清单与合并键语义（itemId/partId/seq）
 const base = { sessionId: "s-1", seq: 3, at: "2026-11-05T10:00:00.000Z" };
@@ -135,5 +136,14 @@ describe("skillObservationSchema / adapterEventSchema（C2 冻结形状）", () 
 
   it("evidenceLevel 枚举外取值被拒", () => {
     expect(() => skillObservationSchema.parse({ ...skillEvent, evidenceLevel: "strong" })).toThrow();
+  });
+
+  it("cli 词表只增不删：既有三 CLI 与 Pi 运行时（#103 可信观察）都被接受，且每个取值都在 tracker 的 cli 词表里（看板读回不丢）", () => {
+    for (const cli of ["claude-code", "codex", "opencode", "pi"]) {
+      expect(skillObservationSchema.parse({ ...skillEvent, cli })).toMatchObject({ cli });
+    }
+    const trackerClis: readonly string[] = trackerCliSchema.options;
+    for (const cli of skillObservationSchema.shape.cli.options) expect(trackerClis).toContain(cli);
+    expect(() => skillObservationSchema.parse({ ...skillEvent, cli: "pty" })).toThrow(); // pty 无 skill 信号
   });
 });
