@@ -1,7 +1,5 @@
 // 用途：session 子通道路由表 —— session:list/archivedList/archive/unarchive/delete/create/send/interrupt/setModel/resolveApproval/setPermMode/readHistory/resume/rename 十四个 handler（#72 C1 Step2 自 ipc.ts route switch 原样迁入；归档/取消归档/删除编排主体在 session-lifecycle，#70 C2 唯一写者；#94 起标题派生挂 create/send 两 IPC + rename 手动主权，ADR 0003；arch C12 起 create 编排主体亦在 session-lifecycle，handler 只做解请求→调编排→组响应；#102 起 setPermMode 的下发与落库编排同在 session-lifecycle）
-import { homedir } from "node:os";
 import type { IpcRequest, IpcResult, SessionRow } from "@kanban/ipc-schema";
-import { detectSkillConflicts, resolveUserClaudeDir } from "@kanban/cli-host";
 import type { IpcDeps } from "../ipc";
 import { dirIdentityFields, guiEvent, linkAfterCreate, processAndEmit, TRACKER_CLI_BY_APP } from "./helpers";
 import { isSessionBusy, type SessionRecord } from "../session-store";
@@ -47,11 +45,6 @@ async function unlinkForDelete(deps: IpcDeps, sessionId: string): Promise<void> 
 /** #58 未知会话 → E_SESSION_NOT_FOUND（session:archive / session:unarchive 共用） */
 function sessionNotFound(sessionId: string): IpcResult {
   return { ok: false, error: { code: "E_SESSION_NOT_FOUND", message: `会话不存在：${sessionId}` } };
-}
-
-/** #21：用户级 Claude 基准目录缺省解析（生产路径：CLAUDE_CONFIG_DIR 优先，否则 ~/.claude；测试经 deps.resolveUserClaudeDir 注入） */
-function defaultUserClaudeDir(): string {
-  return resolveUserClaudeDir(process.env, homedir());
 }
 
 /** 会话通道 handler 子表（#6/#58/#59/#62） */
@@ -117,14 +110,10 @@ export const sessionHandlers: SubChannelHandlers<SessionRequest, IpcResult, IpcD
       sessionId: r.sessionId,
       cli: req.cli,
       title: r.title,
-      // issue #76（spec #75）：会话实际采用的 model（codex=探测结果、opencode=显式或 /config 默认、fake/claude 透传；供调用方回显）
+      // issue #76 / #101：会话实际采用的 model（Pi = 所选完整 ID；Fake 透传；供调用方回显）
       ...(r.model !== undefined && r.model !== null ? { model: r.model } : {}),
       ...dirIdentityFields(req.cwd),
       ...linkedResult, // 无 requirementId 时为 undefined，展开为空（响应不含 linked/reason 字段，保持既有形状）
-      // #21（spec #15 E 节）：仅 Claude 创建时扫描一次（不做运行时/发送时检测；Codex/OpenCode 不检测）；检测失败安全降级为空数组（纯函数内兜底）
-      ...(req.cli === "claude"
-        ? { skillConflicts: detectSkillConflicts(req.cwd, (deps.resolveUserClaudeDir ?? defaultUserClaudeDir)()) }
-        : {}),
     };
   },
   "session:send": async (req, deps) => {

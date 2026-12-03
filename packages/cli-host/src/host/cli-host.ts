@@ -1,8 +1,7 @@
-// 用途：CliHost seam（spec C5 冻结：command/subscribe/shutdown，纯 Node 无 Electron 依赖）—— utilityProcess worker 的核心；多 Adapter 经 AdapterRouter 分发（arch D2 起目录级四命令经 router.forCli(cli) 句柄）；run-once 一次性执行（#29 C5 演进）；消息面 HostCommand/返回值类型由 wire.ts 从 CliAdapter/CliDirectory 派生（issue #73：缺 case 编译红、payload 逐 case 精确窄化、返回值直传）
-import type { LogKind, AdapterEvent } from "@kanban/ipc-schema";
+// 用途：CliHost seam（spec C5 冻结：command/subscribe/shutdown，纯 Node 无 Electron 依赖）—— utilityProcess worker 的核心；多 Adapter 经 AdapterRouter 分发（arch D2 起目录级命令经 router.forCli(cli) 句柄）；消息面 HostCommand/返回值类型由 wire.ts 从 CliAdapter/CliDirectory 派生（issue #73：缺 case 编译红、payload 逐 case 精确窄化、返回值直传）
+import type { AdapterEvent } from "@kanban/ipc-schema";
 import { AdapterError } from "../adapter";
 import { AdapterRouter, type AdapterFactory } from "../router-adapter";
-import { RunOnceRunner } from "./run-once";
 import type { HostCommand, ReturnOf } from "./wire";
 
 /** 命令返回值并集（单 kind 精确类型见 wire.ReturnOf；worker 协议按此直传方法返回值，无结果包袱对象） */
@@ -21,14 +20,11 @@ export interface ShutdownOptions {
  */
 export class CliHost {
   private readonly router: AdapterRouter;
-  private readonly runOnceRunner: RunOnceRunner;
   private readonly handlers = new Set<(event: AdapterEvent) => void>();
   private shuttingDown = false;
 
-  /** log 可选：worker 形态注入 {log} 上报闭包（#54），进程内/测试缺省丢弃；不影响既有单参构造 */
-  constructor(factory: AdapterFactory, log?: (kind: LogKind, detail: string) => void) {
+  constructor(factory: AdapterFactory) {
     this.router = new AdapterRouter(factory);
-    this.runOnceRunner = new RunOnceRunner(log);
     this.router.subscribe((event) => {
       for (const h of this.handlers) h(event);
     });
@@ -46,7 +42,7 @@ export class CliHost {
     if (this.shuttingDown) throw new AdapterError("E_INTERNAL", `CliHost 正在停机（${cmd.kind} 被拒绝）`);
     switch (cmd.kind) {
       case "createSession": {
-        // 目录级命令（arch D2）：cli 顶层参数经 Router.forCli 分发（缺省 fake 兜底单点在 Router）
+        // 目录级命令（arch D2）：cli 顶层参数经 Router.forCli 分发
         const r = await this.router.forCli(cmd.cli).createSession(cmd.payload);
         return { sessionId: r.sessionId, nativeSessionId: r.nativeSessionId ?? null, model: r.model };
       }
@@ -82,20 +78,12 @@ export class CliHost {
       case "dispose":
         await this.router.dispose(cmd.payload);
         return;
-      case "listChildPids":
-        // C5 演进（#44）：聚合各 Adapter 活跃子进程 pid 上报 Main（不路由会话，host 级查询）
-        return this.router.listChildPids();
       case "listModels":
-        // issue #76：模型目录查询（目录级命令，按 cli 分发不路由会话）
+        // issue #76 / #101：模型目录查询（目录级命令，按 cli 分发不路由会话）
         return this.router.forCli(cmd.cli).listModels(cmd.payload);
       case "listCommands":
-        // issue #89：斜杠命令列举（目录级命令，按 cli 分发不路由会话）
+        // issue #89 / #103：斜杠命令 / Skill 目录列举（目录级命令，按 cli 分发不路由会话）
         return this.router.forCli(cmd.cli).listCommands(cmd.payload);
-      case "runOnce":
-        return this.runOnceRunner.run(cmd.payload);
-      case "cancelRunOnce":
-        this.runOnceRunner.cancel(cmd.payload);
-        return;
       case "completeOnce": {
         // #104：一次性无工具模型调用（目录级命令，按 cli 分发不路由会话）；无此能力的运行时明确拒绝
         const directory = this.router.forCli(cmd.cli);
@@ -120,15 +108,12 @@ export class CliHost {
     };
   }
 
-  /** 有序停机：标记拒绝新命令 → 终止进行中的一次性执行（cancelled 收口，不留守夜进程）→ 全量 dispose（各 Adapter 内部受控终止）→ 有限等待 */
+  /** 有序停机：标记拒绝新命令 → 全量 dispose（各 Adapter 内部受控终止）→ 有限等待 */
   async shutdown(options: ShutdownOptions): Promise<void> {
     this.shuttingDown = true;
     const timeoutMs = options.timeoutMs ?? 3000;
     await Promise.race([
-      (async () => {
-        await this.runOnceRunner.disposeAll(timeoutMs);
-        await this.router.dispose();
-      })(),
+      this.router.dispose(),
       new Promise((r) => setTimeout(r, timeoutMs)),
     ]);
   }

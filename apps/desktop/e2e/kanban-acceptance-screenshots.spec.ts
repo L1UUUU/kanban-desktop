@@ -10,24 +10,17 @@ import { rmBestEffort } from "./helpers/rm-best-effort";
 const PROJECT_NAME = "kb-s2-shot-repo";
 const SHOT_DIR = resolve(__dirname, "../../../docs/acceptance/stage2/screenshots");
 
-/**
- * 建隔离 fixture：独立 userData + 伪 git 主仓库目录（预置项目级 .claude/skills/design-feature，
- * 与用户级 fixture 同名 → Claude 会话创建时同名 skill 提示条可被真实检测触发，原型一致项 7）
- */
-function makeFixture(): { userData: string; repoDir: string; repoRoot: string; claudeCfg: string } {
+/** 建隔离 fixture：独立 userData + 伪 git 主仓库目录 */
+function makeFixture(): { userData: string; repoDir: string; repoRoot: string } {
   const userData = mkdtempSync(join(tmpdir(), "kb-s2-user-"));
   const repoRoot = mkdtempSync(join(tmpdir(), "kb-s2-repo-"));
   const repoDir = join(repoRoot, PROJECT_NAME);
   mkdirSync(join(repoDir, ".git"), { recursive: true });
-  mkdirSync(join(repoDir, ".claude", "skills", "design-feature"), { recursive: true });
-  // 用户级 Claude 基准目录（经 CLAUDE_CONFIG_DIR 注入，不触碰真实 ~/.claude）：skills/design-feature 同名目录
-  const claudeCfg = mkdtempSync(join(tmpdir(), "kb-s2-claude-cfg-"));
-  mkdirSync(join(claudeCfg, "skills", "design-feature"), { recursive: true });
-  return { userData, repoDir, repoRoot, claudeCfg };
+  return { userData, repoDir, repoRoot };
 }
 
-/** 启动应用（Fake 演示链路 + CLAUDE_CONFIG_DIR 指向隔离用户级基准 → 同名检测可触发且不污染真实用户目录） */
-async function launchApp(userData: string, repoDir: string, claudeCfg: string): Promise<{ app: ElectronApplication; win: Page }> {
+/** 启动应用（Fake 演示链路） */
+async function launchApp(userData: string, repoDir: string): Promise<{ app: ElectronApplication; win: Page }> {
   const app = await _electron.launch({
     args: [resolve(__dirname, "..")],
     env: {
@@ -36,7 +29,6 @@ async function launchApp(userData: string, repoDir: string, claudeCfg: string): 
       KANBAN_TEST_FAKE_ADAPTER: "1",
       KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
-      CLAUDE_CONFIG_DIR: claudeCfg,
     },
   });
   const win = await app.firstWindow();
@@ -50,10 +42,10 @@ async function send(win: Page, text: string): Promise<void> {
   await win.getByRole("button", { name: "发送 ➤" }).click();
 }
 
-test("原型一致项截图集（spec #15 H 节 7 条 + S2-18 空板）：入口/五列/卡片/详情/删除弹层/REQ 徽标/同名提示", async () => {
-  const { userData, repoDir, repoRoot, claudeCfg } = makeFixture();
+test("原型一致项截图集（spec #15 H 节 + S2-18 空板）：入口/五列/卡片/详情/删除弹层/REQ 徽标", async () => {
+  const { userData, repoDir, repoRoot } = makeFixture();
   try {
-    const { app, win } = await launchApp(userData, repoDir, claudeCfg);
+    const { app, win } = await launchApp(userData, repoDir);
 
     // S2-18（补充证据）：未挂项目上下文 → 看板空板 + 引导文案（视图切换交互：入口在聊天/看板间切换）
     await expect(win.getByTestId("kanban-entry")).toBeVisible({ timeout: 15_000 });
@@ -63,21 +55,14 @@ test("原型一致项截图集（spec #15 H 节 7 条 + S2-18 空板）：入口
     await shot(win, SHOT_DIR, "11-board-empty-guide.png");
     await win.getByTestId("kanban-entry").click(); // 切回聊天（无项目时入口显示「当前项目」）
 
-    // 注册项目 + 建 Claude 会话（Fake）→ 同名 skill 检测触发提示条（一致项 7）
+    // 注册项目 + 建会话（Fake）
     await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
     await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
     await win.getByRole("button", { name: "新建会话", exact: true }).click();
-    // #59 草稿：发首条消息才创建会话（行出现；banner 在会话视图）
+    // #59 草稿：发首条消息才创建会话
     await expect(win.getByTestId("draft-hint")).toBeVisible({ timeout: 10_000 });
     await send(win, "看板联动的会话");
     await expect(win.locator("aside").getByText("看板联动的会话")).toBeVisible({ timeout: 10_000 }); // #94：标题=首条派生
-    const banner = win.getByTestId("skill-conflict-banner");
-    await expect(banner).toBeVisible({ timeout: 10_000 });
-    await expect(banner).toContainText("design-feature");
-    await expect(banner).toContainText("项目级将优先生效");
-    await shot(win, SHOT_DIR, "10-skill-conflict-banner.png");
-    await banner.getByRole("button", { name: "知道了" }).click(); // 可关闭（非阻塞）
-    await expect(banner).toHaveCount(0);
 
     // 一致项 1：侧栏底部「看板」入口按钮（带当前项目指示）—— 聊天视图整体（含会话行）
     await expect(win.getByTestId("kanban-entry")).toContainText(PROJECT_NAME);
@@ -173,6 +158,5 @@ test("原型一致项截图集（spec #15 H 节 7 条 + S2-18 空板）：入口
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);
-    await rmBestEffort(claudeCfg);
   }
 });

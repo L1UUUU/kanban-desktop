@@ -22,8 +22,8 @@ const CARD: RequirementCardRow = {
 };
 
 const SESSIONS: SessionView[] = [
-  { kind: "structured", sessionId: "s-origin", cli: "pi", title: "做登录页", status: "idle", permMode: "auto", model: "fake/model-a", projectId: "P1", cwd: "C:\\p", dirIdentity: "none", worktreeName: null, items: [], pendingApproval: null, lastTurnInterrupted: false, lastError: null, skillConflicts: [], skillConflictDismissed: false, resumeState: { phase: "idle" }, historyState: null, modelChangePending: false },
-  { kind: "structured", sessionId: "s-later", cli: "pi", title: "后来关联的会话", status: "idle", permMode: "auto", model: "fake/model-a", projectId: "P1", cwd: "C:\\p", dirIdentity: "none", worktreeName: null, items: [], pendingApproval: null, lastTurnInterrupted: false, lastError: null, skillConflicts: [], skillConflictDismissed: false, resumeState: { phase: "idle" }, historyState: null, modelChangePending: false },
+  { kind: "structured", sessionId: "s-origin", cli: "pi", title: "做登录页", status: "idle", permMode: "auto", model: "fake/model-a", projectId: "P1", cwd: "C:\\p", dirIdentity: "none", worktreeName: null, items: [], pendingApproval: null, lastTurnInterrupted: false, lastError: null, resumeState: { phase: "idle" }, historyState: null, modelChangePending: false },
+  { kind: "structured", sessionId: "s-later", cli: "pi", title: "后来关联的会话", status: "idle", permMode: "auto", model: "fake/model-a", projectId: "P1", cwd: "C:\\p", dirIdentity: "none", worktreeName: null, items: [], pendingApproval: null, lastTurnInterrupted: false, lastError: null, resumeState: { phase: "idle" }, historyState: null, modelChangePending: false },
 ];
 
 describe("需求卡（原型 F8）：可信调用建的卡可返回实际发起会话", () => {

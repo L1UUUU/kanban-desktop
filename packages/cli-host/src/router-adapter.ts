@@ -6,7 +6,7 @@ import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type Cl
 /** Router 构造工厂：cli → adapter（不支持该 CLI 时抛 AdapterError） */
 export type AdapterFactory = (cli: string) => CliAdapter;
 
-/** 能力并集（UI 门面视角；单会话能力以各 adapter 为准）。arch C13：可选面 adoptSession/runOnce/listChildPids 一并并集——adapter 单元 runOnce 恒 false（托管形态能力），并集结果即「进程内回退无 runOnce」的声明；arch D3：summarizeTitle 同并集（opencode 缺席，单会话跳过见 summarizeTitle 路由） */
+/** 能力并集（UI 门面视角；单会话能力以各 adapter 为准） */
 function mergeCapabilities(adapters: Iterable<CliAdapter>): AdapterCapabilities {
   const all = [...adapters];
   return {
@@ -16,8 +16,6 @@ function mergeCapabilities(adapters: Iterable<CliAdapter>): AdapterCapabilities 
     readHistory: all.some((a) => a.capabilities.readHistory),
     skillSignal: all.some((a) => a.capabilities.skillSignal),
     adoptSession: all.some((a) => a.capabilities.adoptSession),
-    runOnce: all.some((a) => a.capabilities.runOnce),
-    listChildPids: all.some((a) => a.capabilities.listChildPids),
     summarizeTitle: all.some((a) => a.capabilities.summarizeTitle),
   };
 }
@@ -127,17 +125,6 @@ export class AdapterRouter implements CliAdapter {
     }
     for (const adapter of new Set(this.adapters.values())) await adapter.dispose();
     this.routing.clear();
-  }
-
-  /** C5 演进（#44）：聚合各 Adapter 活跃子进程 pid（去重升序；缺席判定单源 = 能力面 listChildPids（arch C13），无能力/无进程的 Adapter 贡献空集） */
-  async listChildPids(): Promise<number[]> {
-    const pids = new Set<number>();
-    for (const adapter of this.adapters.values()) {
-      // arch C13：能力面先行，方法存在性仅作 TS 收窄保险
-      if (!adapter.capabilities.listChildPids || !adapter.listChildPids) continue;
-      for (const pid of await adapter.listChildPids()) pids.add(pid);
-    }
-    return [...pids].sort((a, b) => a - b);
   }
 
   subscribe(handler: (event: AdapterEvent) => void): () => void {

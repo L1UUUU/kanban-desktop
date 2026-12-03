@@ -1,7 +1,7 @@
 // 用途：tracker 状态机单测 —— poc-2 tracker.test.mjs 的 15 用例演进（TS/vitest/C2 冻结口径；演进点见各用例注释：self_reported 由「不驱动」演进为「驱动+uncertain」、事件形状补齐 validateEvent 必填字段）
 import { describe, expect, it } from "vitest";
 import { SKILL_STAGE, validateEvent, type NormalizedEvent } from "./schema";
-import { RequirementTracker, transformHookEvents } from "./tracker";
+import { RequirementTracker } from "./tracker";
 import { mkLink, mkManual, mkUnlink } from "./event-fixtures";
 
 // poc-2 时间轴（分钟粒度）与 skill 工厂（演进：补 receivedAt/source 等归一化必填字段；#16 起补 Main 注入的 projectId 缺省值）
@@ -175,24 +175,6 @@ describe("poc-2 演进：关联/解除/证据分级/hook 变换", () => {
     expect(tr.req(reqId)!.stage).toBe("Implement");
     expect(tr.req(reqId)!.uncertain).toBe(true);
     expect(tr.sessionEvents.get("sA"), "活动事件已记录（含证据等级）").toHaveLength(2);
-  });
-
-  it("transformHookEvents：只取 PreToolUse(Skill) 生成 verified 事件（演进：产出完整归一化事件且过 validateEvent；#10 Claude hook 接入点）", () => {
-    const lines = [
-      JSON.stringify({ hookEventName: "UserPromptSubmit", sessionId: "s1", capturedAt: T(1), prompt: "/design-feature" }),
-      JSON.stringify({ hookEventName: "PreToolUse", sessionId: "s1", capturedAt: T(2), toolName: "Skill", toolInput: { skill: "design-feature" } }),
-      JSON.stringify({ hookEventName: "PostToolUse", sessionId: "s1", capturedAt: T(3), toolName: "Skill", toolInput: { skill: "design-feature" }, toolResponse: { success: true } }),
-      JSON.stringify({ hookEventName: "PreToolUse", sessionId: "s1", capturedAt: T(4), toolName: "Bash", toolInput: { command: "ls" } }),
-    ];
-    const evs = transformHookEvents(lines);
-    expect(evs).toHaveLength(1);
-    expect(evs[0]!.skill).toBe("design-feature");
-    expect(evs[0]!.evidenceLevel).toBe("verified");
-    expect(evs[0]!.occurredAt).toBe(T(2));
-    expect(evs[0]!.cli).toBe("claude-code");
-    expect(() => validateEvent(evs[0])).not.toThrow();
-    // 同一 hook 行重发 → eventId 确定性（重放幂等基础）
-    expect(transformHookEvents([lines[1]!])[0]!.eventId).toBe(evs[0]!.eventId);
   });
 
   it("SKILL_STAGE 映射覆盖四个有效 skill", () => {

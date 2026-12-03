@@ -2,7 +2,7 @@
   "name": "kanban-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Kanban Desktop —— 三 CLI 统一聊天 GUI 的 Electron 桌面应用（pnpm workspace 根）",
+  "description": "Kanban Desktop —— 内嵌 Pi 运行时与 Magpie 模型接入的需求看板桌面应用（pnpm workspace 根）",
   "packageManager": "pnpm@10.32.1",
   "engines": {
     "node": ">=24"

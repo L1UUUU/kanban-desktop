@@ -1,5 +1,5 @@
 // 用途：Main 入站 IPC 路由单测 —— zod 强制校验（非法消息明确错误码 E_SCHEMA）+ 各通道路由到 Adapter/store + AdapterError 错误码透传（spec E/#6 验收第 4 条/#7 project/session 通道；#17 kanban 七通道 + 原子关联 + tracker 推送）
-import { existsSync, mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, realpathSync, rmSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -209,7 +209,7 @@ describe("Main 入站强制校验", () => {
 
     // 抛非 AdapterError 的 adapter → E_INTERNAL 兜底（arch C13：可选面缺席如实声明，本测试只驱动 session:send）
     const boom = {
-      capabilities: { approval: true, interrupt: true, resume: true, readHistory: true, skillSignal: true, adoptSession: false, runOnce: false, listChildPids: false, summarizeTitle: false },
+      capabilities: { approval: true, interrupt: true, resume: true, readHistory: true, skillSignal: true, adoptSession: false, summarizeTitle: false },
       createSession: async () => ({ sessionId: "s-boom" }),
       sendTurn: async () => {
         throw new Error("boom");
@@ -992,53 +992,6 @@ describe("kanban 通道（#17 spec #15 C 节：全量经 TrackerEngine.process �
     expect(r.engine.store.snapshotTables().stageEventCount).toBe(eventsBefore); // 不落 link 事件
   });
 
-  it("session:create cli=claude 响应含 skillConflicts（#21 真实检测：fixture 无 .claude → 空数组）；非 claude 不带该字段", async () => {
-    const r = makeKanbanRouter();
-    const claude = await r.handle({ channel: "session:create", cli: "claude", cwd: r.projA });
-    expect(claude.ok).toBe(true);
-    if (claude.ok) expect(claude.skillConflicts).toEqual([]);
-    const codex = await r.handle({ channel: "session:create", cli: "codex", cwd: r.projA });
-    expect(codex.ok).toBe(true);
-    if (codex.ok) expect(codex.skillConflicts).toBeUndefined();
-  });
-
-  it("session:create 仅 cli=claude 触发同名检测（#21）：项目/用户级交集入响应；codex/opencode 同目录不检测不带字段", async () => {
-    const r = makeKanbanRouter();
-    // 项目级 .claude/skills 与用户级 skills 各放同名 skill + 各自独有目录（deps 注入基准目录，等价 Main 默认解析结果）
-    mkdirSync(join(r.projA, ".claude", "skills", "design-feature"), { recursive: true });
-    mkdirSync(join(r.projA, ".claude", "skills", "proj-only"), { recursive: true });
-    const userDir = join(tmpRoot, "user-claude");
-    mkdirSync(join(userDir, "skills", "Design-Feature"), { recursive: true }); // 大小写变体也检出（Windows 语义）
-    mkdirSync(join(userDir, "skills", "user-only"), { recursive: true });
-    r.deps.resolveUserClaudeDir = () => userDir;
-
-    const claude = await r.handle({ channel: "session:create", cli: "claude", cwd: r.projA });
-    expect(claude.ok).toBe(true);
-    if (claude.ok) expect(claude.skillConflicts).toEqual(["design-feature"]);
-
-    // 同一目录建 codex/opencode 会话：不检测（不带字段）
-    for (const cli of ["codex", "opencode"] as const) {
-      const res = await r.handle({ channel: "session:create", cli, cwd: r.projA });
-      expect(res.ok).toBe(true);
-      if (res.ok) expect(res.skillConflicts).toBeUndefined();
-    }
-  });
-
-  it("session:create 默认基准解析：CLAUDE_CONFIG_DIR 环境变量优先生效（不注入 deps 也读到，#21）", async () => {
-    const r = makeKanbanRouter();
-    mkdirSync(join(r.projA, ".claude", "skills", "design-feature"), { recursive: true });
-    const cfgDir = join(tmpRoot, "cfg-claude");
-    mkdirSync(join(cfgDir, "skills", "design-feature"), { recursive: true });
-    process.env.CLAUDE_CONFIG_DIR = cfgDir;
-    try {
-      const res = await r.handle({ channel: "session:create", cli: "claude", cwd: r.projA });
-      expect(res.ok).toBe(true);
-      if (res.ok) expect(res.skillConflicts).toEqual(["design-feature"]);
-    } finally {
-      delete process.env.CLAUDE_CONFIG_DIR;
-    }
-  });
-
   it("restore() 重放不产生推送；renderer 启动靠 kanban:list 再水化（spec #15 C/G 节）", async () => {
     tmpRoot = mkdtempSync(join(tmpdir(), "kb-ipc-restore-"));
     const projDir = join(tmpRoot, "proj");
@@ -1115,7 +1068,7 @@ describe("session:create 首条消息原子化（#59：草稿提交 = 创建原�
     const sentTurns: Array<{ sessionId: string; text: string }> = [];
     const adapter = {
       // arch C13：包装层未透传可选面方法——能力如实声明缺席（本夹具只驱动 create/send/dispose）；arch D2：createSession 覆盖移入 forCli 句柄
-      capabilities: { ...base.capabilities, adoptSession: false, runOnce: false, listChildPids: false },
+      capabilities: { ...base.capabilities, adoptSession: false },
       forCli: (cli?: string) => {
         const dir = base.forCli(cli);
         return {
@@ -1229,7 +1182,7 @@ describe("session:create 首条消息原子化（#59：草稿提交 = 创建原�
     const base = new FakeAdapter({ clock });
     const adapter = {
       // arch C13：包装层未透传可选面方法——能力如实声明缺席（本夹具只驱动 create/send/dispose）
-      capabilities: { ...base.capabilities, adoptSession: false, runOnce: false, listChildPids: false },
+      capabilities: { ...base.capabilities, adoptSession: false },
       createSession: async () => ({ sessionId: "s-internal" }),
       sendTurn: async () => {
         throw new Error("boom");
@@ -1291,7 +1244,7 @@ describe("会话标题派生与手动重命名（#94 / ADR 0003：四态状态�
     const base = new FakeAdapter({ clock });
     const adapter = {
       // arch C13：包装层未透传可选面方法——能力如实声明缺席（本夹具只驱动 create/send/dispose）
-      capabilities: { ...base.capabilities, adoptSession: false, runOnce: false, listChildPids: false },
+      capabilities: { ...base.capabilities, adoptSession: false },
       createSession: async () => ({ sessionId: "s-rollback-title" }),
       sendTurn: async () => {
         throw new AdapterError("E_INTERNAL", "发送失败（注入）");
@@ -1350,7 +1303,7 @@ describe("会话标题派生与手动重命名（#94 / ADR 0003：四态状态�
     const base = new FakeAdapter({ clock });
     const adapter = {
       // arch C13：包装层未透传可选面方法——能力如实声明缺席（本夹具只驱动 create/send/dispose）；arch D2：createSession 覆盖移入 forCli 句柄
-      capabilities: { ...base.capabilities, adoptSession: false, runOnce: false, listChildPids: false },
+      capabilities: { ...base.capabilities, adoptSession: false },
       forCli: () => ({
         createSession: async () => ({ sessionId: "s-send-fail" }),
         listModels: async () => [],
@@ -2056,54 +2009,5 @@ describe("composer:listCommands 通道（#89 斜杠命令列举）", () => {
     })();
     const res = await handleIpc({ ...makeDeps(failAdapter), commandCatalog: new CommandCatalog({ adapter: failAdapter, now: () => 0 }) }, { channel: "composer:listCommands", cli: "opencode", cwd: "C:\\p" });
     expect(res).toMatchObject({ ok: false, error: { code: "E_SPAWN_NOT_FOUND" } });
-  });
-});
-
-describe("composer:expandCommand 通道（#92 codex 客户端展开）", () => {
-  it("读来源文件展开：剥 frontmatter + 占位符替换，返回普通文本（项目级 prompts 目录内）", async () => {
-    tmpRoot = mkdtempSync(join(tmpdir(), "kb-expand-"));
-    const prompts = join(tmpRoot, ".codex", "prompts");
-    mkdirSync(prompts, { recursive: true });
-    const file = join(prompts, "probe.md");
-    writeFileSync(file, "---\ndescription: 探针\n---\n目标：$ARGUMENTS，第一=$1，标记 KB-CODEX-PROMPT-EXECUTED", "utf8");
-    const deps = makeDeps(new FakeAdapter({ clock: new VirtualClock() }));
-    const res = await handleIpc(deps, { channel: "composer:expandCommand", sourcePath: file, args: "alpha beta", cwd: tmpRoot });
-    expect(res).toMatchObject({ ok: true, text: "目标：alpha beta，第一=alpha，标记 KB-CODEX-PROMPT-EXECUTED" });
-  });
-
-  it("用户级 prompts 目录（注入 codexHomeDir）同样可展开（扫描口径两层之一）", async () => {
-    tmpRoot = mkdtempSync(join(tmpdir(), "kb-expand-"));
-    const home = join(tmpRoot, "fake-home");
-    const prompts = join(home, ".codex", "prompts");
-    mkdirSync(prompts, { recursive: true });
-    const file = join(prompts, "user.md");
-    writeFileSync(file, "---\ndescription: 用户级\n---\n用户级正文", "utf8");
-    const deps: IpcDeps = { ...makeDeps(new FakeAdapter({ clock: new VirtualClock() })), codexHomeDir: home };
-    const res = await handleIpc(deps, { channel: "composer:expandCommand", sourcePath: file, args: "", cwd: join(tmpRoot, "proj") });
-    expect(res).toMatchObject({ ok: true, text: "用户级正文" });
-  });
-
-  it("sourcePath 越界（两层 prompts 目录之外 / .. 逃逸）→ E_INTERNAL 拒读（安全收窄：renderer 不可借展开通道读任意文件）", async () => {
-    tmpRoot = mkdtempSync(join(tmpdir(), "kb-expand-"));
-    // 机密文件真实存在且可读：证明拒绝来自目录边界校验而非文件缺失
-    const secret = join(tmpRoot, "secret.md");
-    writeFileSync(secret, "---\ndescription: x\n---\n机密正文 $ARGUMENTS", "utf8");
-    const home = join(tmpRoot, "fake-home");
-    mkdirSync(join(home, ".codex", "prompts"), { recursive: true });
-    const deps: IpcDeps = { ...makeDeps(new FakeAdapter({ clock: new VirtualClock() })), codexHomeDir: home };
-    const proj = join(tmpRoot, "proj");
-    const res1 = await handleIpc(deps, { channel: "composer:expandCommand", sourcePath: secret, args: "x", cwd: proj });
-    expect(res1).toMatchObject({ ok: false, error: { code: "E_INTERNAL", message: expect.stringContaining("越界") } });
-    // 保留字面 .. 的逃逸串（join 会归一化，改手工拼接）：resolve 后 = secret 绝对路径（prompts 外）
-    const escape = [proj, ".codex", "prompts", "..", "..", "..", "secret.md"].join("\\");
-    const res2 = await handleIpc(deps, { channel: "composer:expandCommand", sourcePath: escape, args: "x", cwd: proj });
-    expect(res2).toMatchObject({ ok: false, error: { code: "E_INTERNAL", message: expect.stringContaining("越界") } });
-  });
-
-  it("文件不可读 → E_INTERNAL 明确报错（fail-closed 不静默）", async () => {
-    tmpRoot = mkdtempSync(join(tmpdir(), "kb-expand-"));
-    const deps = makeDeps(new FakeAdapter({ clock: new VirtualClock() }));
-    const res = await handleIpc(deps, { channel: "composer:expandCommand", sourcePath: join(tmpRoot, ".codex", "prompts", "不存在.md"), args: "x", cwd: tmpRoot });
-    expect(res).toMatchObject({ ok: false, error: { code: "E_INTERNAL", message: expect.stringContaining("不可读") } });
   });
 });

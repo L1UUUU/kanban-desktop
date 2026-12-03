@@ -94,8 +94,6 @@ export interface SessionMeta {
   cwd?: string | null;
   dirIdentity?: SessionRow["dirIdentity"];
   worktreeName?: string | null;
-  /** #21：session:create 响应附回的同名 skill 冲突名（缺省无冲突） */
-  skillConflicts?: string[];
 }
 
 export interface ChatSnapshot {
@@ -172,8 +170,6 @@ export class ChatStore {
         existing.permMode = meta.permMode;
         existing.model = meta.model;
         existing.modelChangePending = false; // #79：重登记即新会话语境，切换提示不跨登记残留
-        existing.skillConflicts = meta.skillConflicts ?? [];
-        existing.skillConflictDismissed = false;
       }
       this.activeId = meta.sessionId;
       this.changed();
@@ -192,7 +188,6 @@ export class ChatStore {
         cwd: meta.cwd ?? null,
         dirIdentity: meta.dirIdentity ?? "none",
         worktreeName: meta.worktreeName ?? null,
-        skillConflicts: meta.skillConflicts ?? [],
       }),
     );
     this.activeId = meta.sessionId;
@@ -220,8 +215,6 @@ export class ChatStore {
         cwd: row.cwd,
         dirIdentity: row.dirIdentity,
         worktreeName: row.worktreeName,
-        // #21：检测仅在创建时一次（spec E 节），重启恢复的历史会话不再检测
-        skillConflicts: [],
       }),
     );
     const view = this.sessions.get(row.id);
@@ -499,14 +492,6 @@ export class ChatStore {
       s.pendingApproval = null;
       this.changed();
     }
-  }
-
-  /** #21：关闭同名 skill 冲突提示条（仅隐藏不影响会话；冲突名保留，再次创建会话重新出现；结构化专属） */
-  dismissSkillConflict(id: string): void {
-    const s = this.sessions.get(id);
-    if (!s || s.kind !== "structured" || s.skillConflictDismissed) return;
-    s.skillConflictDismissed = true;
-    this.changed();
   }
 
   /** 核心归并：一条 ChatEvent 并入会话视图（未知会话自动建占位） */

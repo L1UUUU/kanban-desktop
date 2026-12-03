@@ -89,10 +89,6 @@ export interface StructuredSessionView {
   /** 「本轮已取消」提示（turnnote）标记 */
   lastTurnInterrupted: boolean;
   lastError: ChatActionError | null;
-  /** #21：Claude 同名 skill 冲突名（session:create 响应附回；仅创建时检测一次，空数组=无冲突，非 claude 会话恒空） */
-  skillConflicts: string[];
-  /** #21：冲突提示条已关闭（关闭仅隐藏，不影响会话；再次创建会话重新出现） */
-  skillConflictDismissed: boolean;
   /** #42：恢复引导条状态（banner 三态数据源；成功收敛由 resume 后实时 session_status 驱动复位） */
   resumeState: ResumeState;
   /** #100：只读历史读回状态（断开的 Pi 会话选中即自动读回已保存历史；读不回给出具体原因） */
@@ -147,7 +143,6 @@ export interface WireSessionInit {
   cwd: string | null;
   dirIdentity: SessionRow["dirIdentity"];
   worktreeName: string | null;
-  skillConflicts: string[];
 }
 
 /** wire→view 单点转换：构造全新视图行（两登记入口共用；事件先至占位后的元数据回填由 store 原位更新路径处理） */
@@ -168,7 +163,7 @@ export function sessionViewFromWire(init: WireSessionInit): SessionView {
 
 /** blankStructuredView 入参：必填身份字段 + 差异覆盖（其余走占位默认值） */
 export type BlankStructuredOverrides = { sessionId: string; cli: CliKind } & Partial<
-  Pick<WireSessionInit, "title" | "status" | "permMode" | "model" | "projectId" | "cwd" | "dirIdentity" | "worktreeName" | "skillConflicts">
+  Pick<WireSessionInit, "title" | "status" | "permMode" | "model" | "projectId" | "cwd" | "dirIdentity" | "worktreeName">
 >;
 
 /**
@@ -188,13 +183,11 @@ export function blankStructuredView(o: BlankStructuredOverrides): StructuredSess
     cwd: o.cwd ?? null,
     dirIdentity: o.dirIdentity ?? "none",
     worktreeName: o.worktreeName ?? null,
-    skillConflicts: o.skillConflicts ?? [],
     modelChangePending: false,
     items: [],
     pendingApproval: null,
     lastTurnInterrupted: false,
     lastError: null,
-    skillConflictDismissed: false,
     resumeState: { phase: "idle" },
     historyState: null,
   };

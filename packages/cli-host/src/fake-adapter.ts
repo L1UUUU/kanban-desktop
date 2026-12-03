@@ -1,9 +1,7 @@
-// 用途：FakeAdapter —— C1 契约的脚本化 mock 实现：事件溯源日志（readHistory=重放，天然满足不变量 4）、可注入时钟、演示脚本驱动（原型行为规格）+ readTranscript 双视角剧本（#28，独立于 ChatEvent 日志维护）+ listModels 假模型目录（#76：演示 UI 形态与真实 CLI 一致）+ listCommands（arch D2 起 fake 身份恒空集——ADR 0004：fake 会话无命令源，斜杠菜单空态引导；forCli("codex") 句柄模拟真实 codex 目录扫描，#92）；arch C1 起回合状态机（排队/终态/幂等中断/emit）为 turn-kernel 消费方，脚本机器作为「发文本回调」的实现
-import { homedir } from "node:os";
+// 用途：FakeAdapter —— C1 契约的脚本化 mock 实现（仅测试与测试开关下可达，生产不可达）：事件溯源日志（readHistory=重放，天然满足不变量 4）、可注入时钟、演示脚本驱动 + readTranscript 双视角剧本 + listModels 假模型目录 + listCommands 恒空集（ADR 0004）；arch C1 起回合状态机为 turn-kernel 消费方
 import type { AdapterEvent, ChatEvent, ChatEventSeed, CommandEntry, ModelEntry, PermMode, SessionStatus, SkillObservation, TranscriptEvent } from "@kanban/ipc-schema";
 import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type CreateSessionInput, type CreateSessionResult, type DisposeInput, type ListCommandsInput, type ListModelsInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput, type SetPermModeInput } from "./adapter";
 import { SystemClock, type FakeClock } from "./clock";
-import { listCodexPromptCommands } from "./codex/prompt-commands";
 import { pickScript, type ScriptStep } from "./fake-scripts";
 import { requireSessionEntry, TurnKernel, type KernelApproval, type TurnState } from "./turn-kernel";
 
@@ -60,11 +58,9 @@ export interface FakeAdapterOptions {
   failSetModelFirst?: number;
   /** #95 e2e 支撑：summarizeTitle 前置注入延迟毫秒（整机 Playwright 观察「摘要进行中手动重命名不被覆盖」竞态；缺省 0） */
   summarizeDelayMs?: number;
-  /** 用户主目录覆盖（#92：cli=codex 时目录模拟真实 codex 扫描的 ~/.codex/prompts 基准；缺省 os.homedir()；测试注入 fixture） */
-  homeDir?: string;
 }
 
-/** 全能力 Fake：UI 不隐藏任何控件（spec B capabilities 语义）；runOnce 为托管形态能力（worker RunOnceRunner），adapter 单元恒 false（arch C13） */
+/** 全能力 Fake：UI 不隐藏任何控件（spec B capabilities 语义） */
 const FAKE_CAPABILITIES: AdapterCapabilities = {
   approval: true,
   interrupt: true,
@@ -72,8 +68,6 @@ const FAKE_CAPABILITIES: AdapterCapabilities = {
   readHistory: true,
   skillSignal: true,
   adoptSession: true,
-  runOnce: false,
-  listChildPids: true,
   summarizeTitle: true, // arch D3：Fake 固定值摘要（FAKE_SUMMARIZED_TITLE，整机 e2e 断言锚点）
 };
 
@@ -102,7 +96,6 @@ export class FakeAdapter implements CliAdapter, CliDirectory {
   private createCalls = 0;
   private listModelsCalls = 0;
   private setModelCalls = 0;
-  private readonly homeDir: string | null;
   private readonly sessions = new Map<string, SessionState>();
   private readonly handlers = new Set<(event: AdapterEvent) => void>();
   /** 回合内核（arch C1）：emit/排队/终态/幂等中断单源；时间源注入 fake 时钟获得确定性 */
@@ -124,7 +117,6 @@ export class FakeAdapter implements CliAdapter, CliDirectory {
     this.failModelsFirst = options.failModelsFirst ?? 0;
     this.failSetModelFirst = options.failSetModelFirst ?? 0;
     this.summarizeDelayMs = options.summarizeDelayMs ?? 0;
-    this.homeDir = options.homeDir ?? null;
   }
 
   async createSession(init: CreateSessionInput): Promise<CreateSessionResult> {
@@ -173,18 +165,8 @@ export class FakeAdapter implements CliAdapter, CliDirectory {
     return FAKE_MODELS.map((m) => ({ ...m }));
   }
 
-  /** 目录级命令句柄（arch D2）：绑定 CLI 身份——fake 等身份即自身（listCommands 恒空集，ADR 0004）；
-   *  codex 身份走真实 codex prompts 目录扫描（KANBAN_DISABLE_CODEX 回落 Fake 的场景保持目录语义一致，
-   *  展开派发链路整机 e2e 无需真实 exe 即可端到端驱动，#92） */
-  forCli(cli?: string): CliDirectory {
-    if ((cli ?? "fake") === "codex") {
-      return {
-        createSession: (init) => this.createSession(init),
-        listModels: (input) => this.listModels(input),
-        listCommands: async (input) => listCodexPromptCommands(input.cwd, this.homeDir ?? homedir()),
-        adoptSession: (input) => this.adoptSession(input),
-      };
-    }
+  /** 目录级命令句柄（arch D2）：Fake 身份即自身（listCommands 恒空集，ADR 0004） */
+  forCli(_cli?: string): CliDirectory {
     return this;
   }
 
@@ -341,11 +323,6 @@ export class FakeAdapter implements CliAdapter, CliDirectory {
     }
     this.sessions.clear();
     if (this.ownsClock && this.clock instanceof SystemClock) this.clock.dispose();
-  }
-
-  /** C5 演进（#44）：脚本化 mock 无真实子进程 —— 恒空集 */
-  async listChildPids(): Promise<number[]> {
-    return [];
   }
 
   subscribe(handler: (event: AdapterEvent) => void): () => void {

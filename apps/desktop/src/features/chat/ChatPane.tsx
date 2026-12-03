@@ -1,4 +1,4 @@
-// 用途：中央聊天区 —— 会话级 banner 栈（冲突条 spec I-4 / 同名 skill 条 #21 / 恢复引导条 #42，自上而下）+ 只读历史读回提示（#100）+ 消息流 + 审批卡 + 取消/错误卡（#46 ErrorBanner 五卡）+ composer（flex 列：banner + 1fr 消息 + auto composer；无会话时降级占位）
+// 用途：中央聊天区 —— 会话级 banner 栈（冲突条 spec I-4 / 恢复引导条 #42，自上而下）+ 只读历史读回提示（#100）+ 消息流 + 审批卡 + 取消/错误卡（#46 ErrorBanner 五卡）+ composer（flex 列：banner + 1fr 消息 + auto composer；无会话时展示原型 F0 空态）
 import { useEffect, useRef } from "react";
 import type { ApprovalDecision } from "@kanban/ipc-schema";
 import type { StructuredSessionView } from "./chat-store";
@@ -17,8 +17,6 @@ export interface ChatPaneActions extends ComposerActions {
   onResume(sessionId: string): void;
   /** #100：断开 Pi 会话的历史读不回后的「重试」——重新只读读回 */
   onRetryHistory(sessionId: string): void;
-  /** #21：关闭同名 skill 冲突提示条（仅隐藏不影响会话） */
-  onDismissSkillConflict(sessionId: string): void;
   /** #46：错误卡「知道了」清除会话 lastError（仅隐藏） */
   onDismissError(sessionId: string): void;
   /** #46：认证失效卡「打开 PTY 终端」——在会话 cwd 新建 PTY 终端（在终端内运行登录指引命令） */
@@ -80,25 +78,6 @@ export function ChatPane({
         // 冲突提示条（原型一致项 4）：列出会话名，仅提示不阻止；会话数变化时随 store 快照动态增减
         <div data-testid="conflict-banner" className="flex-none border-b border-warn/40 bg-warn/10 px-6 py-2 text-xs text-warn">
           ⚠ 主仓库并行会话（{conflictTitles.length} 个）：{conflictTitles.join("、")} 正在同一目录运行，注意文件冲突
-        </div>
-      ) : null}
-      {session.skillConflicts.length > 0 && !session.skillConflictDismissed ? (
-        // Claude 同名 skill 提示条（#21 / 原型一致项 7）：warn 样式、列冲突名 +「项目级将优先生效」说明、可关闭；非阻塞——关闭仅隐藏，不影响会话
-        <div
-          data-testid="skill-conflict-banner"
-          className="flex flex-none items-center gap-2 border-b border-warn/40 bg-warn/10 px-6 py-2 text-xs text-warn"
-        >
-          <span>
-            ⚠ 检测到同名 skill：<b>{session.skillConflicts.join("、")}</b>
-            （项目级与用户级同名，项目级将优先生效；同名可能使模型行为不稳定）
-          </span>
-          <button
-            type="button"
-            onClick={() => actions.onDismissSkillConflict(session.sessionId)}
-            className="ml-auto shrink-0 opacity-70 hover:opacity-100"
-          >
-            知道了
-          </button>
         </div>
       ) : null}
       {session.status === "disconnected" ? (

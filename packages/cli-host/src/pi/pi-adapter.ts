@@ -53,7 +53,7 @@ import { permissionKey, threeModePolicy, type ToolPolicyFactory, type ToolScope 
 import { DEFAULT_SUMMARIZE_TIMEOUT_MS, buildSummaryPrompt, buildSummaryTranscript, toTitleLine } from "../title-summarize";
 import { KernelApproval, TurnKernel, type TurnState } from "../turn-kernel";
 
-/** 能力面：Skill 信号自 #103 起接通（运行时确认的 Skill 调用 → 可信观察）、一次性摘要自 #104 起接通（一次性无工具模型调用）；无法枚举工具子进程 pid；resume / readHistory 自 #100 起接通 */
+/** 能力面：Skill 信号自 #103 起接通（运行时确认的 Skill 调用 → 可信观察）、一次性摘要自 #104 起接通（一次性无工具模型调用）；resume / readHistory 自 #100 起接通 */
 const PI_CAPABILITIES: AdapterCapabilities = {
   approval: true,
   interrupt: true,
@@ -61,8 +61,6 @@ const PI_CAPABILITIES: AdapterCapabilities = {
   readHistory: true,
   skillSignal: true,
   adoptSession: true,
-  runOnce: false,
-  listChildPids: false,
   summarizeTitle: true,
 };
 

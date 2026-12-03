@@ -26,8 +26,6 @@ function makeSession(partial: Partial<StructuredSessionView> = {}): StructuredSe
     pendingApproval: null,
     lastTurnInterrupted: false,
     lastError: null,
-    skillConflicts: [],
-    skillConflictDismissed: false,
     resumeState: { phase: "idle" },
     historyState: null,
     ...partial,

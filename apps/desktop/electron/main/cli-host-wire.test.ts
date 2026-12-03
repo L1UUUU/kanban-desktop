@@ -1,8 +1,5 @@
 // 用途：wire 契约密封 roundtrip 测试（issue #73）—— FakeProc(CliHostClient) ↔ createPortHandler ↔ 真实 CliHost(FakeAdapter 工厂)，按 allKinds 清单逐 kind 验证 {kind,payload} 报文与返回值直传形状；清单完备性由编译期 Equal 断言锁死（CliAdapter 加命令方法未登记即红）——此后新方法只要进接口，本测试自动要求其 wire 形状被登记覆盖
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { AdapterEvent } from "@kanban/ipc-schema";
 
 // node 测试环境无 Electron 运行时：桩掉 utilityProcess（测试一律经 fork 注入替身，真实 fork 分支不触达）
@@ -16,7 +13,6 @@ vi.mock("electron", () => ({
 
 import { CliHost, createPortHandler, FakeAdapter, FAKE_SUMMARIZED_TITLE, type CliAdapter, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
 import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
-import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 /** wire 全 kind 清单（roundtrip 逐 kind 断言的驱动面）；satisfies 拦截非法 kind，Equal 拦截缺漏 */
 const allKinds = [
@@ -29,9 +25,6 @@ const allKinds = [
   "resume",
   "dispose",
   "adoptSession",
-  "listChildPids",
-  "runOnce",
-  "cancelRunOnce",
   "listModels",
   "listCommands",
   "setModel",
@@ -92,25 +85,11 @@ function makeWire() {
 /** 取 posted 报文的 cmd 部分（wire 报文断言辅助） */
 const cmdOf = (posted: unknown): HostCommand => (posted as { cmd: HostCommand }).cmd;
 
-/** fake CLI（node.exe 直连；KANBAN_CLAUDE_BIN 指向 node.exe 走真实解析链，驱动 runOnce 真实 spawn） */
-const FAKE_CLI = join(import.meta.dirname, "../../../../packages/cli-host/tests/fixtures/fake-cli.mjs");
-let workDir: string;
-
-beforeAll(() => {
-  workDir = mkdtempSync(join(tmpdir(), "kb-wire-roundtrip-"));
-  process.env.KANBAN_CLAUDE_BIN = process.execPath;
-});
-
-afterAll(() => {
-  rmTmpDir(workDir);
-  delete process.env.KANBAN_CLAUDE_BIN;
-});
-
 describe("wire 契约 roundtrip（issue #73）", () => {
-  it("allKinds 清单完备：无重复且含改名后的 runOnce/cancelRunOnce（编译期 Equal 断言在上，此处运行时兜底）", () => {
+  it("allKinds 清单完备：无重复且已移除退役命令（编译期 Equal 断言在上，此处运行时兜底）", () => {
     expect(new Set(allKinds).size).toBe(allKinds.length);
-    expect(allKinds).toContain("runOnce");
-    expect(allKinds).toContain("cancelRunOnce");
+    expect(allKinds).toContain("completeOnce");
+    expect(allKinds).toContain("cancelCompleteOnce");
   });
 
   it("createSession：目录级报文 {kind,cli,payload}（arch D2 顶层 cli）；返回值直传（nativeSessionId 归一化 null；model 实际采用值回传）；事件经 {event} 同步回流", async () => {
@@ -183,29 +162,6 @@ describe("wire 契约 roundtrip（issue #73）", () => {
     await expect(client.forCli().adoptSession!({ sessionId: "s-adopt-2", nativeSessionId: "n", cwd: "C:\\wire" })).resolves.toBeUndefined(); // cli 缺省 → fake（worker 兜底，FakeAdapter 无冲突报错即分发成功）
     expect((cmdOf(proc.posted.at(-1)) as { cli?: string }).cli).toBeUndefined(); // client 不二次兜底：缺省原样透传
     await expect(client.readHistory("s-adopt")).resolves.toBeInstanceOf(Array); // 路由登记
-  });
-
-  it("listChildPids：零参命令 payload=undefined；返回值直传 pid 数组（Fake 无子进程 → 空集）", async () => {
-    const { proc, client } = makeWire();
-    await expect(client.listChildPids()).resolves.toEqual([]);
-    expect(cmdOf(proc.posted[0])).toEqual({ kind: "listChildPids", payload: undefined });
-  });
-
-  it("runOnce：真实 spawn 链路经 wire（env 解析链 → fake-cli 直连），返回值直传 RunOnceResult", { timeout: 20_000 }, async () => {
-    const { proc, client } = makeWire();
-    const r = await client.runOnce({ runId: "w-1", cli: "claude", args: [FAKE_CLI, "ok", "W1"], cwd: workDir });
-    expect(r).toMatchObject({ status: "completed", exitCode: 0 });
-    expect(r.stdout).toContain("fake-out:W1");
-    expect(cmdOf(proc.posted[0])).toEqual({ kind: "runOnce", payload: { runId: "w-1", cli: "claude", args: [FAKE_CLI, "ok", "W1"], cwd: workDir } });
-  });
-
-  it("cancelRunOnce：payload 为 runId 字符串；进行中执行终结 cancelled；未知 runId no-op", { timeout: 20_000 }, async () => {
-    const { proc, client } = makeWire();
-    const p = client.runOnce({ runId: "w-2", cli: "claude", args: [FAKE_CLI, "sleep", "60000"], cwd: workDir });
-    await client.cancelRunOnce("w-2");
-    expect(cmdOf(proc.posted.at(-1))).toEqual({ kind: "cancelRunOnce", payload: "w-2" });
-    expect(await p).toMatchObject({ status: "cancelled" });
-    await expect(client.cancelRunOnce("nope")).resolves.toBeUndefined();
   });
 
   it("listModels：目录级报文 {kind,cli,payload}（arch D2）；cli 缺省 worker 内 Router.forCli 兜底 fake（返回 Fake 两条、首条默认，issue #76）", async () => {

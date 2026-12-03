@@ -70,8 +70,6 @@ export interface ChatControllerActions {
   deleteSession(sessionId: string): Promise<void>;
   /** #94 / ADR 0003 手动重命名（侧栏行内铅笔 → session:rename → manual 终态）：成功本地刷新标题返回 null；失败返回统一错误形态（行内提示展示 message，arch C7 通道统一） */
   renameSession(sessionId: string, title: string): Promise<ChatActionError | null>;
-  /** #21：关闭同名 skill 冲突提示条（仅隐藏不影响会话） */
-  dismissSkillConflict(sessionId: string): void;
   /** #46：错误卡「知道了」清除会话 lastError（仅隐藏） */
   clearError(sessionId: string): void;
 }
@@ -423,7 +421,6 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       // 切会话 = 离开草稿：store.setActive 单调用内聚两类草稿丢弃（PTY 含 xterm 释放）
       switchTo: (sessionId) => store.setActive(sessionId),
       clearError: (sessionId) => store.clearError(sessionId),
-      dismissSkillConflict: (sessionId) => store.dismissSkillConflict(sessionId),
       setPerm: (mode) => {
         // #102：已建会话切换走 session:setPermMode（落库 + 下发运行时；乐观更新 / 失败回滚见 setPermChain）
         const id = activeId();

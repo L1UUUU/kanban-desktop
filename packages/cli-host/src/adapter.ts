@@ -1,4 +1,4 @@
-// 用途：C1 Adapter 统一契约（spec B 冻结）—— 会话级方法面 + capabilities + 带错误码的异常；实现侧（Fake/三 CLI）与宿主（CliHost/Main 路由）共同依赖；可选面含 runOnce/cancelRunOnce 与 listChildPids（issue #73 托管附加能力并入）；arch C13 起可选方法的缺席判定单源 = capabilities 同键布尔（方法本体保持 TS 可选）；arch D2 起目录级四命令（createSession/listModels/listCommands/adoptSession）自带 CLI 维度，拆出到 CliDirectory（cli 经 forCli 句柄参数承载，input 不含 cli 字段），CliAdapter 收成会话级方法面；arch D3 起 summarizeTitle 能力位入面（缺席判定单源，方法保持必选 + null 语义不变）
+// 用途：C1 Adapter 统一契约（spec B 冻结；#107 移除退役原生 CLI 的 listChildPids/runOnce/ExeNotFoundError）—— 会话级方法面 + capabilities + 带错误码的异常；实现侧（Pi/Fake）与宿主（CliHost/Main 路由）共同依赖；arch C13 起可选方法的缺席判定单源 = capabilities 同键布尔；arch D2 起目录级命令拆出到 CliDirectory（cli 经 forCli 句柄承载），CliAdapter 收成会话级方法面
 import type {
   ApprovalDecision,
   ApprovalSuggestion,
@@ -10,17 +10,12 @@ import type {
   PermMode,
   TranscriptEvent,
 } from "@kanban/ipc-schema";
-import type { RunOnceInput, RunOnceResult } from "./host/run-once";
 import type { OneShotCall, OneShotMessage, OneShotOutcome } from "./pi/one-shot-completion";
 
 /**
  * 能力声明：未实证能力 UI 不暴露控件（spec B capabilities）。
- * arch C13：可选方法（adoptSession / runOnce+cancelRunOnce / listChildPids）是否可用的判定单源收进本面——
- * 声明 true ⇒ 同名（runOnce 门控 runOnce/cancelRunOnce 两个同门方法）方法必在场可调用；false ⇒ 调用方按各自业务降级，
- * 不再对方法做 `?.` 存在性探测散判定。能力与方法在场的同步由实现方保证（adapter.contract 契约断言钉住）。
- * arch D3：summarizeTitle 能力位入本面——false ⇒ 该 CLI 无一次性摘要能力（opencode prompt API 需会话上下文），
- * 调用方直接跳过不逐会话白付往返；方法本体保持必选（false 的实现恒返回 null 作防御兜底），null 语义不变
- * （ADR 0003 决策 3：有能力的 CLI 返回 null = 该会话无可摘要素材，而非无能力）。
+ * arch C13：可选方法（adoptSession）是否可用的判定单源收进本面——声明 true ⇒ 方法必在场可调用；false ⇒ 调用方按各自业务降级。
+ * arch D3：summarizeTitle 能力位入本面——false ⇒ 无一次性摘要能力，调用方直接跳过；true ⇒ 方法可调用，无素材时返回 null。
  */
 export interface AdapterCapabilities {
   approval: boolean;
@@ -30,11 +25,7 @@ export interface AdapterCapabilities {
   skillSignal: boolean;
   /** 会话收养（adoptSession）：false ⇒ 目录面 adoptSession 缺席，恢复编排降级（reject / 落库断开） */
   adoptSession: boolean;
-  /** 一次性执行（runOnce 与 cancelRunOnce 同门）：false ⇒ 两方法均缺席，记忆提取降级不接桥 */
-  runOnce: boolean;
-  /** 活跃子进程上报（listChildPids）：false ⇒ 方法缺席，聚合方按空集处理 */
-  listChildPids: boolean;
-  /** 一次性标题摘要（#95 / ADR 0003 决策 3）：false ⇒ 无该能力（opencode），调用方按能力位跳过尝试；true ⇒ 方法可调用，无素材时返回 null */
+  /** 一次性标题摘要（#95 / ADR 0003 决策 3）：false ⇒ 无该能力，调用方按能力位跳过；true ⇒ 方法可调用，无素材时返回 null */
   summarizeTitle: boolean;
 }
 
@@ -98,18 +89,6 @@ export interface AdoptSessionInput {
   cwd: string;
   permMode?: PermMode;
   model?: string;
-}
-
-/**
- * CLI exe 解析失败（#46）：exe 解析链（arch C4 骨架 exe-chain.ts）全链落空时抛出；各 Adapter spawn 阶段
- * catch 经 exe-chain 的 mapSpawnFailure 单点映射为 AdapterError("E_SPAWN_NOT_FOUND")（协议级，renderer classify 归 spawn_not_found 卡）。
- * 独立于 AdapterError（run-once 等既有 catch 继续按普通 Error 包装 E_INTERNAL，行为不变）。
- */
-export class ExeNotFoundError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "ExeNotFoundError";
-  }
 }
 
 /** Adapter 异常：code 形状由 ipc-schema 定义（不变量 6），宿主据此映射 IPC 错误 */
@@ -189,24 +168,7 @@ export interface CliAdapter {
   resume(sessionId: string): Promise<void>;
   dispose(input?: DisposeInput): Promise<void>;
   /**
-   * C5 演进（#44 / spec #40 C 节）：上报本 Adapter 当前管理的全部活跃 CLI 子进程 pid（去重集合）。
-   * 可选成员：缺席判定单源 = capabilities.listChildPids（arch C13），无子进程的实现（Fake 等）实现为空集返回；
-   * 残留治理（#49）以此 worker/进程内形态上报的并集为「本应用活跃集合」判定基准。
-   */
-  listChildPids?(): Promise<number[]>;
-  /**
-   * 一次性 CLI 执行（#29 C5 演进；issue #73 并入 CliAdapter 可选面，取代 instanceof 探测）。
-   * 缺席判定单源 = capabilities.runOnce（arch C13）：托管形态（utilityProcess worker 的 CliHostClient）声明 true，
-   * 进程内回退 AdapterRouter 并集为 false——CLI 形态知识归声明侧，main 只查能力面。
-   * shortcut: AdapterRouter（进程内回退）暂不实现 runOnce/cancelRunOnce（能力并集恒 false）；复查触发条件 = 回退形态需要提取能力时给 Router 挂 RunOnceRunner
-   */
-  runOnce?(input: RunOnceInput): Promise<RunOnceResult>;
-  /** 取消进行中的一次性执行（与 runOnce 同门能力，缺席判定同查 capabilities.runOnce；未实现即缺席，调用方按无此能力处理） */
-  cancelRunOnce?(runId: string): Promise<void>;
-  /**
-   * 会话中途切换模型（issue #79 / spec #75）：统一语义 idle 可切、下一轮生效——codex 更新会话态（此后每次
-   * turn/start 携带 model 覆盖参数，幂等）；claude 向活进程发 set_model 控制请求并以响应实际模型名回写会话态；
-   * opencode 仅更新会话态（prompt 请求已带 model）；fake 存储 no-op。返回下一轮实际生效的模型名；失败抛 AdapterError。
+   * 会话中途切换模型（issue #79 / #101）：空闲可切、下一轮生效；Pi 断开会话也允许重选（恢复时用新选择）。返回下一轮实际生效的模型完整 ID；失败抛 AdapterError。
    */
   setModel(input: SetModelInput): Promise<{ model: string }>;
   /**

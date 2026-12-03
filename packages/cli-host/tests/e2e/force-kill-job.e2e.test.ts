@@ -1,19 +1,21 @@
-// 用途：强杀实证门控 e2e（#45 / spec #40 US23）—— 真实拉起 ≥2 个 CLI 会话（Claude ×1 + OpenCode server-per-project ×2，零 token：不发 turn）→ taskkill /F 只杀宿主（无 /T，树杀会掩盖 Job 语义）→ 断言 Job Object（KILL_ON_JOB_CLOSE）兜底终止全部 CLI 子孙进程、无孤儿。编排对齐 run-once-job 先例：node「宿主」+ 生产 JOB_GUARD_PS guard + 真实 CliHost worker（vite 打包生产 Adapter）。
-// 已知限制（spec #40 D3 非目标）：PTY 子树不在覆盖范围——PTY 由 node-pty 在 Electron Main spawn、无 Job Object 绑定；本测试只覆盖 CliHost worker 内 spawn 的结构化 CLI 子孙。实证记录见 docs/acceptance/stage4/job-object-kill-evidence.md。
-// 成本说明：Claude 会话仅 spawn + initialize 握手（不发 turn），OpenCode 仅 server 拉起 + POST /session（无模型调用），全程零 token；不经 codex（无需 KANBAN_CODEX_MODEL）。
+// 用途：强杀实证门控 B 类 e2e（#45 / #107 改写为 Pi 工具进程版，ID02「可受控退出的工具进程沿用 Worker 的 Windows 生命周期保护」；KANBAN_E2E=1 + win32 门控，零 token）——
+// 编排：进程内可控测试网关（@kanban/cli-host/testing）+ node「宿主」+ 生产 JOB_GUARD_PS 命名 Job + 真实 CliHost Worker（vite 打包生产 createDesktopAdapterFactory → PiAdapter）
+// → 驱动 Pi 执行 powershell 工具拉起带唯一 marker 的长活孙进程 → taskkill /F 只杀宿主（无 /T，树杀会掩盖 Job 语义）
+// → 断言我方命名 Job（KILL_ON_JOB_CLOSE）随 guard 退出销毁，Worker 与 Pi 工具子/孙进程被 OS 全灭无孤儿（CIM 清单归零）。
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build } from "vite";
 import { JOB_GUARD_PS } from "../../src/index";
+import { DEFAULT_MODEL_ID, startTestGateway, usableModelEntry, type TestGateway } from "../../src/testing";
 
 const E2E = process.env.KANBAN_E2E === "1";
 const IS_WIN = process.platform === "win32";
 
-/** worker 自查是否已入 job 的 PS 探针（IsProcessInJob；worker 等 guard 完成成员登记后才 spawn CLI 子进程，消除 guard Add-Type 编译期的入 job 竞态） */
+/** worker 自查是否已入 job 的 PS 探针（IsProcessInJob；worker 等 guard 完成成员登记后才驱动 Pi 工具进程，消除入 job 竞态） */
 const JOB_PROBE_PS = [
   "param([int]$TargetPid_)",
   "$src = @'",
@@ -31,7 +33,7 @@ const JOB_PROBE_PS = [
   "if ($r) { 'INJOB' } else { 'NOJOB' }",
 ].join("\n");
 
-/** 按名查询 Job Object 的 PS 探针：LimitFlags（KILL_ON_JOB_CLOSE 是否布防）+ 成员 pid 清单（JobObjectBasicProcessIdList）——机制级实证：与运行环境自身的 job 无关，只看我方命名 job */
+/** 按名查询 Job Object 的 PS 探针：LimitFlags（KILL_ON_JOB_CLOSE 是否布防）+ 成员 pid 清单（JobObjectBasicProcessIdList） */
 const JOB_QUERY_PS = [
   "param([string]$JobName_)",
   "$src = @'",
@@ -43,21 +45,21 @@ const JOB_QUERY_PS = [
   "}",
   "'@",
   "Add-Type -TypeDefinition $src",
-  "$job = [JobQueryNative]::OpenJobObject(4, $false, $JobName_)", // JOB_OBJECT_QUERY（0x4；0x1 是 ASSIGN_PROCESS，查询会 err=5）
+  "$job = [JobQueryNative]::OpenJobObject(4, $false, $JobName_)",
   "if ($job -eq [IntPtr]::Zero) { Write-Output 'NOTFOUND'; exit }",
   "$buf = New-Object byte[] 64",
   "$rl = [uint32]0",
-  "if (-not [JobQueryNative]::QueryInformationJobObject($job, 2, $buf, 64, [ref]$rl)) { Write-Output 'QFAIL-LIMIT'; exit }", // JobObjectBasicLimitInformation
-  "$flags = [BitConverter]::ToUInt32($buf, 16)", // LimitFlags 第 3 字段（两个 LARGE_INTEGER 之后；x64 偏移 16）
+  "if (-not [JobQueryNative]::QueryInformationJobObject($job, 2, $buf, 64, [ref]$rl)) { Write-Output 'QFAIL-LIMIT'; exit }",
+  "$flags = [BitConverter]::ToUInt32($buf, 16)",
   "$buf2 = New-Object byte[] 8192",
-  "if (-not [JobQueryNative]::QueryInformationJobObject($job, 3, $buf2, 8192, [ref]$rl)) { Write-Output 'QFAIL-PIDS'; exit }", // JobObjectBasicProcessIdList
+  "if (-not [JobQueryNative]::QueryInformationJobObject($job, 3, $buf2, 8192, [ref]$rl)) { Write-Output 'QFAIL-PIDS'; exit }",
   "$n = [BitConverter]::ToUInt32($buf2, 4)",
   "$pids = @()",
   "for ($i = 0; $i -lt $n; $i++) { $pids += [BitConverter]::ToUInt64($buf2, 8 + $i * 8) }",
   "Write-Output ('FLAGS=0x{0:X} PIDS={1}' -f $flags, ($pids -join ','))",
 ].join("\n");
 
-/** 「宿主」harness：fork worker（node）→ 起 JobGuard（生产 JOB_GUARD_PS，等宿主死亡后退出）→ 落 info 文件 → 保活（角色等价 Electron main：worker 入 job，guard 持句柄观察 main） */
+/** 「宿主」harness：fork worker（node）→ 起 JobGuard（生产 JOB_GUARD_PS，等宿主死亡后退出）→ 落 info 文件 → 保活 */
 const HOST_MJS = `
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
@@ -65,10 +67,10 @@ const [workerScript, bundleHref, specPath, infoPath, guardScript, probeScript, j
 const worker = spawn(process.execPath, [workerScript, bundleHref, specPath, probeScript], { stdio: "ignore", windowsHide: true, shell: false, env: { ...process.env } });
 const guard = spawn("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", guardScript, "-MemberPid", String(worker.pid), "-TargetPid", String(process.pid), "-JobName", jobName], { stdio: "ignore", windowsHide: true, shell: false });
 writeFileSync(infoPath, JSON.stringify({ hostPid: process.pid, workerPid: worker.pid, guardPid: guard.pid }), "utf8");
-setInterval(() => {}, 60000); // 保活直到被强杀
+setInterval(() => {}, 60000);
 `;
 
-/** 「worker」harness：轮询确认自身已入 job → 真实 CliHost 建三会话（生产 Adapter；worker 内 spawn 的 CLI 进程自动入 job）→ 落 ready 文件 → 保活（角色等价 utilityProcess worker） */
+/** 「worker」harness：确认自身已入 job → 加载打包的生产 CliHost + PiAdapter → 发起 Pi 回合触发长活工具子/孙进程 → 保活 */
 const WORKER_MJS = `
 import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -87,35 +89,28 @@ try {
   };
   const deadline = Date.now() + 45000;
   while (!inJob()) {
-    if (Date.now() > deadline) fail("not in job after 45s"); // fail 内 process.exit（ESM 顶层不可 return）
+    if (Date.now() > deadline) fail("not in job after 45s");
     await new Promise((r) => setTimeout(r, 1000));
   }
   log("in job confirmed");
   const spec = JSON.parse(readFileSync(specPath, "utf8"));
-  const { CliHost, ClaudeAdapter, OpenCodeAdapter, FakeAdapter } = await import(bundleHref); // vite 打包的生产实现（同一 spawn 代码路径）
+  process.env.KANBAN_TEST_GATEWAY_URL = spec.gatewayUrl;
+  process.env.KANBAN_TEST_SKILLS_HOME = spec.noSkillsHome;
+  const { CliHost, createDesktopAdapterFactory } = await import(bundleHref);
   log("bundle imported");
-  const factory = (cli) =>
-    cli === "claude" ? new ClaudeAdapter({ hookDir: spec.hookDir }) // hookDir 定位 --settings 路径 → CIM marker 可见
-      : cli === "opencode" ? new OpenCodeAdapter({ registryPath: spec.registryPath, xdgRoot: spec.xdgRoot }) // 注册表落 server pid/port 台账
-      : new FakeAdapter(); // 其余 CLI 不在编排内（AdapterRouter 构造期会对全 CLI 求能力合并，不能返回 null）
-  const host = new CliHost(factory);
-  const mk = (cli, cwd) => host.command({ kind: "createSession", payload: { cli, cwd } });
-  const s1 = await mk("claude", spec.claudeCwd);
-  log("claude session " + s1.sessionId);
-  const s2 = await mk("opencode", spec.ocCwdA);
-  log("opencode session A " + s2.sessionId);
-  const s3 = await mk("opencode", spec.ocCwdB);
-  log("opencode session B " + s3.sessionId);
-  writeFileSync(specPath + ".ready", JSON.stringify({ workerPid: process.pid, sessions: [
-    { cli: "claude", sessionId: s1.sessionId },
-    { cli: "opencode", sessionId: s2.sessionId },
-    { cli: "opencode", sessionId: s3.sessionId },
-  ] }), "utf8");
-  setInterval(() => {}, 60000); // 保活直到 Job Object 兜底终止
+  const host = new CliHost(createDesktopAdapterFactory({ cacheDir: spec.dataDir }));
+  const created = await host.command({
+    kind: "createSession",
+    cli: "pi",
+    payload: { cwd: spec.cwd, model: spec.model, permMode: "full" },
+  });
+  log("pi session " + created.sessionId);
+  await host.command({ kind: "sendTurn", payload: { sessionId: created.sessionId, text: "启动带标记的受控工具进程" } });
+  writeFileSync(specPath + ".ready", JSON.stringify({ workerPid: process.pid, sessionId: created.sessionId }), "utf8");
+  setInterval(() => {}, 60000);
 } catch (e) { fail(e && e.stack ? e.stack : String(e)); }
 `;
 
-/** CIM 进程记录（Win32_Process 快照；强杀前后清单对照的数据面） */
 interface ProcRecord {
   pid: number;
   ppid: number;
@@ -123,7 +118,18 @@ interface ProcRecord {
   cmd: string;
 }
 
-/** OS 句柄级进程快照：全量 Win32_Process（PID/PPID/Name/CommandLine） */
+function spawnSyncText(ps: string): string {
+  try {
+    return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
+      encoding: "utf8",
+      windowsHide: true,
+      maxBuffer: 32 * 1024 * 1024,
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
 function snapshotProcesses(): ProcRecord[] {
   const out = spawnSyncText(
     "Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress",
@@ -139,20 +145,6 @@ function snapshotProcesses(): ProcRecord[] {
   }));
 }
 
-/** 同步执行 PowerShell 并返回 stdout（trim；失败返回空串） */
-function spawnSyncText(ps: string): string {
-  try {
-    return execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps], {
-      encoding: "utf8",
-      windowsHide: true,
-      maxBuffer: 32 * 1024 * 1024,
-    }).trim();
-  } catch {
-    return "";
-  }
-}
-
-/** 求快照中 rootPid 的全部严格后代（Windows 不重挂父：孤儿的 ParentProcessId 仍指向已死 worker，可被抓获） */
 function descendantsOf(procs: ProcRecord[], rootPid: number): ProcRecord[] {
   const hit = new Set<number>();
   let changed = true;
@@ -168,16 +160,17 @@ function descendantsOf(procs: ProcRecord[], rootPid: number): ProcRecord[] {
   return procs.filter((p) => hit.has(p.pid));
 }
 
-describe.skipIf(!E2E || !IS_WIN)("强杀实证：taskkill /F 宿主 → Job Object 兜底全灭 CLI 子孙进程（无孤儿，US23）", () => {
+describe.skipIf(!E2E || !IS_WIN)("强杀实证（Pi 工具进程版）：taskkill /F 宿主 → Job Object 兜底全灭 Worker 与 Pi 工具子/孙进程（无孤儿，ID02）", () => {
   let dir = "";
+  let nodeModulesLink = "";
   let jobName = "";
   let queryScript = "";
-  let markers: string[] = [];
+  let marker = "";
+  let gw: TestGateway | null = null;
   let pids = { hostPid: 0, workerPid: 0, guardPid: 0 };
-  let cliPids: number[] = [];
-  let cleanupPids: number[] = []; // 强杀前 worker 全部后代（含无 marker 的孙进程；清理期 /T 树杀的锚点）
+  let toolPid = 0;
+  let cleanupPids: number[] = [];
 
-  /** 轮询断言（真实进程事件为异步流） */
   async function waitFor(cond: () => boolean, timeoutMs: number, what: string): Promise<void> {
     const start = Date.now();
     while (Date.now() - start < timeoutMs) {
@@ -197,10 +190,8 @@ describe.skipIf(!E2E || !IS_WIN)("强杀实证：taskkill /F 宿主 → Job Obje
     }
   };
 
-  /** marker 进程计数（lifecycle.spec countMarkerProcesses 同款语义；marker = 测试根目录名 + opencode --port，宿主/worker/guard/claude(--settings)/opencode 全命中） */
-  const countMarkerProcesses = (): number => snapshotProcesses().filter((p) => markers.some((m) => p.cmd.includes(m))).length;
+  const countMarkerProcesses = (): number => snapshotProcesses().filter((p) => p.cmd.includes(marker)).length;
 
-  /** 按名查询我方 Job Object：null = 名字已消失（job 已销毁）；否则返回 LimitFlags 与成员 pid 清单 */
   const queryJob = (): { flags: number; pids: number[] } | null => {
     const out = spawnSyncText(
       `& '${queryScript.replace(/'/g, "''")}' -JobName_ '${jobName.replace(/'/g, "''")}'`,
@@ -215,29 +206,49 @@ describe.skipIf(!E2E || !IS_WIN)("强杀实证：taskkill /F 宿主 → Job Obje
   };
 
   beforeAll(async () => {
-    // 1) 隔离根目录：所有 harness 脚本、CLI cwd、hook 目录、OpenCode XDG/注册表都在其下 → 根目录名即全局 marker
-    dir = mkdtempSync(path.join(tmpdir(), "kb-fkjob-"));
-    markers = [path.basename(dir)];
-    const hookDir = path.join(dir, "hooks");
-    const claudeCwd = path.join(dir, "claude-cwd");
-    const ocCwdA = path.join(dir, "oc-a");
-    const ocCwdB = path.join(dir, "oc-b");
-    const xdgRoot = path.join(dir, "xdg");
-    for (const d of [hookDir, claudeCwd, ocCwdA, ocCwdB, xdgRoot]) mkdirSync(d, { recursive: true });
-    const registryPath = path.join(dir, "opencode-servers.json");
-    // 2) 生产 cli-host 打包为可被纯 node harness import 的 ESM（CliHost + 三真实 Adapter 同一 spawn 代码路径）
+    dir = mkdtempSync(path.join(tmpdir(), "kb-pi-fkjob-"));
+    marker = `KB_PI_JOB_${path.basename(dir)}`;
+    const dataDir = path.join(dir, "userData");
+    const cwd = path.join(dir, "repo");
+    const noSkillsHome = path.join(dir, "no-skills");
+    mkdirSync(dataDir, { recursive: true });
+    mkdirSync(path.join(cwd, ".git"), { recursive: true });
+    const toolPidFile = path.join(dir, "tool.pid");
+    // 独立的受控工具脚本：写自身 pid 后长睡 120s（经 Pi powershell 工具执行，形成 Worker → powershell → node 孙进程树）
+    const toolScript = path.join(dir, "sleep-tool.cjs");
+    writeFileSync(
+      toolScript,
+      `const fs = require("node:fs");\nfs.writeFileSync(${JSON.stringify(toolPidFile)}, String(process.pid), "utf8");\nsetInterval(() => {}, 60000);\n`,
+      "utf8",
+    );
+
+    // 1) 打包生产 cli-host（外置纯 ESM Pi SDK，经目录 junction 复用仓库 node_modules，与打包后 app.asar/node_modules 等价）
     await build({
       configFile: false,
       logLevel: "warn",
       build: {
         lib: { entry: path.join(import.meta.dirname, "../../src/index.ts"), formats: ["es"], fileName: () => "cli-host.mjs" },
         outDir: dir,
-        rollupOptions: { external: [/^node:/] },
+        rollupOptions: { external: [/^node:/, "@earendil-works/pi-coding-agent"] },
         minify: false,
         emptyOutDir: false,
       },
     });
-    // 3) harness 与 guard/probe/query 脚本落盘
+    const repoNodeModules = path.resolve(import.meta.dirname, "../../../../node_modules");
+    nodeModulesLink = path.join(dir, "node_modules");
+    symlinkSync(repoNodeModules, nodeModulesLink, "junction");
+
+    // 2) 可控本机测试网关（零 token）：首轮返回一个 powershell 工具调用启动带唯一 marker 的长活进程
+    const psCmd = `& '${process.execPath.replace(/'/g, "''")}' '${toolScript.replace(/'/g, "''")}' ${marker}`;
+    gw = await startTestGateway({
+      catalog: [usableModelEntry()],
+      chat: (_req, nth) =>
+        nth === 1
+          ? { kind: "toolCall", tool: { name: "powershell", arguments: { command: psCmd } } }
+          : { kind: "text", chunks: ["完成"] },
+    });
+
+    // 3) 落盘 harness 与 guard/probe/query 脚本
     const hostScript = path.join(dir, "host.mjs");
     const workerScript = path.join(dir, "worker.mjs");
     const guardScript = path.join(dir, "guard.ps1");
@@ -246,82 +257,83 @@ describe.skipIf(!E2E || !IS_WIN)("强杀实证：taskkill /F 宿主 → Job Obje
     const bundleHref = pathToFileURL(path.join(dir, "cli-host.mjs")).href;
     writeFileSync(hostScript, HOST_MJS, "utf8");
     writeFileSync(workerScript, WORKER_MJS, "utf8");
-    writeFileSync(guardScript, `${JOB_GUARD_PS}\n`, "utf8"); // 生产 guard 脚本（ASCII-only，UTF-8 无 BOM）
+    writeFileSync(guardScript, `${JOB_GUARD_PS}\n`, "utf8");
     writeFileSync(probeScript, `${JOB_PROBE_PS}\n`, "utf8");
     writeFileSync(queryScript, `${JOB_QUERY_PS}\n`, "utf8");
-    // 4) worker 会话编排 spec（Claude ×1 + OpenCode server-per-project ×2：两 cwd → 两独立 server 进程，最暴露孤儿面）
+
     const specPath = path.join(dir, "spec.json");
     writeFileSync(
       specPath,
-      JSON.stringify({ hookDir, claudeCwd, ocCwdA, ocCwdB, registryPath, xdgRoot }),
+      JSON.stringify({ dataDir, cwd, noSkillsHome, gatewayUrl: gw.baseUrl, model: DEFAULT_MODEL_ID }),
       "utf8",
     );
-    // 5) 起「宿主」（detached 独立进程组，与 vitest 生命周期解耦）
+
+    // 4) 起 detached 宿主（去掉本机死代理，确保 worker 访问 127.0.0.1 网关）
+    const cleanEnv: NodeJS.ProcessEnv = {};
+    for (const [k, v] of Object.entries(process.env)) {
+      if (v !== undefined && !["http_proxy", "https_proxy", "all_proxy"].includes(k.toLowerCase())) cleanEnv[k] = v;
+    }
     const infoPath = path.join(dir, "info.json");
-    jobName = `kanban-fkjob-e2e-${Date.now()}`;
+    jobName = `kanban-pi-fkjob-e2e-${Date.now()}`;
     const host = spawn(
       process.execPath,
       [hostScript, workerScript, bundleHref, specPath, infoPath, guardScript, probeScript, jobName],
-      { stdio: "ignore", detached: true, windowsHide: true, shell: false, env: { ...process.env } },
+      { stdio: "ignore", detached: true, windowsHide: true, shell: false, env: cleanEnv },
     );
     host.unref();
-    // 6) 等三方就绪：宿主 info → worker ready（已入 job 且三会话已建）
+
+    // 5) 等待四方就绪：宿主 info → worker ready → Pi 工具孙进程落 pid 文件
     await waitFor(() => existsSync(infoPath), 30_000, "宿主 info 文件");
     pids = JSON.parse(readFileSync(infoPath, "utf8")) as typeof pids;
-    await waitFor(() => existsSync(`${specPath}.ready`) || existsSync(`${specPath}.error`), 120_000, "worker 就绪（入 job 且三会话已建）");
+    await waitFor(() => existsSync(`${specPath}.ready`) || existsSync(`${specPath}.error`), 90_000, "worker 就绪并启动 Pi 回合");
     if (existsSync(`${specPath}.error`)) {
       throw new Error(`worker 编排失败：${readFileSync(`${specPath}.error`, "utf8")}`);
     }
-    const ready = JSON.parse(readFileSync(`${specPath}.ready`, "utf8")) as { workerPid: number; sessions: Array<{ cli: string; sessionId: string }> };
-    expect(ready.sessions.filter((s) => s.cli === "opencode")).toHaveLength(2);
-    expect(ready.sessions.filter((s) => s.cli === "claude")).toHaveLength(1);
-    // 7) OpenCode 注册表台账：两项目各一条 server 记录（pid + port）——port 入 marker 集
-    const registry = JSON.parse(readFileSync(registryPath, "utf8")) as { entries: Array<{ cwd: string; pid: number; port: number }> };
-    const ocEntries = registry.entries.filter((e) => e.cwd === ocCwdA || e.cwd === ocCwdB);
-    expect(ocEntries).toHaveLength(2);
-    for (const e of ocEntries) markers.push(`--port ${e.port}`);
-    // 8) 强杀前进程清单（证据面）：worker 后代含 claude（--settings）与两个 opencode server；marker 全量命中宿主/guard/worker/CLI
+    await waitFor(() => existsSync(toolPidFile) || existsSync(`${specPath}.error`), 60_000, "Pi 工具孙进程 pid 文件");
+    if (existsSync(`${specPath}.error`)) {
+      throw new Error(`worker 执行失败：${readFileSync(`${specPath}.error`, "utf8")}`);
+    }
+    toolPid = Number(readFileSync(toolPidFile, "utf8").trim());
+    expect(toolPid).toBeGreaterThan(0);
+
+    // 6) 强杀前核对：宿主/guard/worker/工具孙进程全存活，且 worker 与工具孙进程均在我方 KILL_ON_JOB_CLOSE 命名 Job 内
     const beforeShot = snapshotProcesses();
     const beforeDesc = descendantsOf(beforeShot, pids.workerPid);
-    const claudeDesc = beforeDesc.filter((p) => p.cmd.includes("--settings"));
-    expect(claudeDesc.length).toBeGreaterThanOrEqual(1);
-    for (const e of ocEntries) {
-      expect(beforeDesc.some((p) => p.pid === e.pid)).toBe(true);
-    }
-    expect(beforeDesc.length).toBeGreaterThanOrEqual(3);
-    cliPids = [...claudeDesc.map((p) => p.pid), ...ocEntries.map((e) => e.pid)];
     cleanupPids = beforeDesc.map((p) => p.pid);
-    // 前置：宿主/guard/worker 与全部 CLI 子孙在场（否则后续断言无意义）
     expect(alive(pids.hostPid)).toBe(true);
     expect(alive(pids.workerPid)).toBe(true);
     expect(alive(pids.guardPid)).toBe(true);
-    for (const pid of cliPids) expect(alive(pid)).toBe(true);
-    expect(countMarkerProcesses()).toBeGreaterThanOrEqual(3 + cliPids.length); // 宿主+guard+worker（cmdline 含根目录名）+ 全部 CLI 子孙（claude --settings / opencode --port）
-    // 机制级实证（与运行环境自身 job 无关，只看我方命名 job）：KILL_ON_JOB_CLOSE 已布防 + worker 与全部 CLI 子孙均为我方 job 成员
+    expect(alive(toolPid)).toBe(true);
+    expect(beforeDesc.some((p) => p.pid === toolPid)).toBe(true);
+    expect(countMarkerProcesses()).toBeGreaterThanOrEqual(1);
+
     const jobInfo = queryJob();
-    expect(jobInfo, `命名 job ${jobName} 应存在（guard 创建并持有）`).not.toBeNull();
+    expect(jobInfo, `命名 job ${jobName} 应存在`).not.toBeNull();
     expect(jobInfo!.flags & 0x2000, `KILL_ON_JOB_CLOSE 应已布防（实际 LimitFlags=0x${jobInfo!.flags.toString(16)}）`).toBe(0x2000);
-    for (const pid of [pids.workerPid, ...cliPids]) {
-      expect(jobInfo!.pids, `pid=${pid} 应为我方 job 成员`).toContain(pid);
-    }
-    console.log(`[fkjob] 我方 job ${jobName}：LimitFlags=0x${jobInfo!.flags.toString(16)}（含 KILL_ON_JOB_CLOSE），成员 ${jobInfo!.pids.length} 个（含 worker + 全部 CLI 子孙）`);
-    console.log(
-      `[fkjob] 强杀前进程清单（worker=${pids.workerPid} 后代 ${beforeDesc.length} 个；marker 命中 ${countMarkerProcesses()}）：\n` +
-        beforeDesc.map((p) => `  pid=${p.pid} ppid=${p.ppid} name=${p.name} cmd=${p.cmd.slice(0, 160)}`).join("\n"),
-    );
+    expect(jobInfo!.pids, `worker pid=${pids.workerPid} 应为我方 job 成员`).toContain(pids.workerPid);
+    expect(jobInfo!.pids, `Pi 工具孙进程 pid=${toolPid} 应为我方 job 成员`).toContain(toolPid);
+    console.log(`[pi-fkjob] 命名 job ${jobName}：LimitFlags=0x${jobInfo!.flags.toString(16)}，成员 ${jobInfo!.pids.length} 个（含 worker=${pids.workerPid} 与工具孙进程=${toolPid}）`);
   }, 240_000);
 
-  afterAll(() => {
+  afterAll(async () => {
+    if (gw) await gw.close().catch(() => undefined);
     if (!dir) return;
-    // 兜底清理（同步执行防 vitest 退出竞态）：已知 pid（含强杀前全部后代，/T 连带无 marker 的孙进程）+ marker 快照补漏（beforeAll 早期失败时 pids 缺位的宿主/guard 也按根目录名命中）
-    const targets = new Set<number>([pids.hostPid, pids.workerPid, pids.guardPid, ...cliPids, ...cleanupPids]);
+    const targets = new Set<number>([pids.hostPid, pids.workerPid, pids.guardPid, toolPid, ...cleanupPids]);
     for (const p of snapshotProcesses()) {
-      if (markers.some((m) => p.cmd.includes(m))) targets.add(p.pid);
+      if (marker && p.cmd.includes(marker)) targets.add(p.pid);
     }
     for (const pid of targets) {
       if (!pid || !alive(pid)) continue;
       try {
         execFileSync("taskkill", ["/F", "/T", "/PID", String(pid)], { stdio: "ignore", windowsHide: true });
+      } catch {
+        /* 尽力 */
+      }
+    }
+    // 先移除目录 junction，再清理临时目录（绝不递归触碰仓库 node_modules）
+    if (nodeModulesLink && existsSync(nodeModulesLink)) {
+      try {
+        unlinkSync(nodeModulesLink);
       } catch {
         /* 尽力 */
       }
@@ -336,31 +348,21 @@ describe.skipIf(!E2E || !IS_WIN)("强杀实证：taskkill /F 宿主 → Job Obje
     }
   });
 
-  it("taskkill /F 宿主（无 /T）→ guard 退出 → Job Object 兜底终止 worker 与全部 CLI 子孙进程（CIM 清单归零）", { timeout: 120_000 }, async () => {
-    // 强杀宿主：直连 taskkill.exe、不经 shell、不带 /T（树杀会掩盖 Job 语义）
+  it("taskkill /F 宿主（无 /T）→ guard 退出 → Job Object 兜底全灭 Worker 与 Pi 工具子/孙进程（CIM 清单归零）", { timeout: 120_000 }, async () => {
     const kill = spawn("taskkill", ["/F", "/PID", String(pids.hostPid)], { stdio: "ignore", windowsHide: true, shell: false });
     await new Promise<void>((resolve, reject) => {
       kill.on("exit", () => resolve());
       kill.on("error", (e) => reject(new Error(`taskkill 失败：${e.message}`)));
     });
-    // 宿主死亡 → guard（WaitForSingleObject 返回）退出 → job 句柄关 → OS 终止 job 全部成员（worker + CLI 子孙）
     await waitFor(() => !alive(pids.guardPid), 30_000, "guard 观察宿主死亡后退出");
-    // 命名 job 随 guard 退出销毁（名字消失）——兜底机制由我方 job 触发的直接证据，与运行环境自身 job 无关
     await waitFor(() => queryJob() === null, 30_000, "命名 job 随 guard 退出销毁（名字消失）");
     await waitFor(() => !alive(pids.workerPid), 30_000, "worker（job 成员）被 OS 终止");
-    for (const pid of cliPids) {
-      await waitFor(() => !alive(pid), 30_000, `CLI 子孙 pid=${pid} 被 OS 终止`);
-    }
-    // 无孤儿（清单级双口径）：worker 后代树归零（含 cmdline 无 marker 的孙子进程）+ marker 进程归零
-    await expect
-      .poll(() => descendantsOf(snapshotProcesses(), pids.workerPid).length, { timeout: 60_000, interval: 1000 })
-      .toBe(0);
-    await expect
-      .poll(() => countMarkerProcesses(), { timeout: 30_000, interval: 1000 })
-      .toBe(0);
+    await waitFor(() => !alive(toolPid), 30_000, `Pi 工具孙进程 pid=${toolPid} 被 OS 终止`);
+    await expect.poll(() => descendantsOf(snapshotProcesses(), pids.workerPid).length, { timeout: 60_000, interval: 1000 }).toBe(0);
+    await expect.poll(() => countMarkerProcesses(), { timeout: 30_000, interval: 1000 }).toBe(0);
     expect(alive(pids.hostPid)).toBe(false);
     expect(alive(pids.workerPid)).toBe(false);
-    for (const pid of cliPids) expect(alive(pid)).toBe(false);
-    console.log(`[fkjob] 强杀后进程清单：worker 后代 0 个，marker 命中 0 个（强杀前 ${cliPids.length} 个 CLI 子孙 + 宿主/guard/worker 全部消失）`);
+    expect(alive(toolPid)).toBe(false);
+    console.log(`[pi-fkjob] 强杀后进程清单归零：worker=${pids.workerPid} 与工具孙进程=${toolPid} 均已由 Job Object 全灭`);
   });
 });

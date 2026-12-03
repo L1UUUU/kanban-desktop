@@ -18,7 +18,7 @@ vi.mock("electron", () => ({
 }));
 
 import { adapterEventSchema, trackerChangeSchema, type AdapterEvent, type IpcRequest, type IpcResult, type SkillObservation } from "@kanban/ipc-schema";
-import { TrackerEngine, transformHookEvents, type NormalizedEvent, type TrackerChange } from "@kanban/tracker";
+import { TrackerEngine, type NormalizedEvent, type TrackerChange } from "@kanban/tracker";
 import { CliHost, createDesktopAdapterFactory, createPortHandler, type ParentPortLike } from "@kanban/cli-host";
 import { DEFAULT_MODEL_ID, startTestGateway, textStream, usableModelEntry, type TestGateway } from "@kanban/cli-host/testing";
 import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
@@ -364,10 +364,24 @@ describe("Pi 会话的可信 Skill 观察 → 真实事件处理器 → Tracker 
 
   it("新旧证据并存读回：已存的 Claude hook verified 依据原样可读（来源 claude-hook），与新的 Pi 依据同在看板；来源词表只增不删", async () => {
     const rig = await makeRig();
-    // 旧证据：Claude hook 行（#10 的接入点）→ verified → 自动建卡；其会话不在这套登记里（历史会话）
-    const old = transformHookEvents([JSON.stringify({ hookEventName: "PreToolUse", toolName: "Skill", toolInput: { skill: "design-feature" }, sessionId: "cs-legacy", capturedAt: "2026-11-05T10:00:00.000Z" })]);
-    expect(old).toHaveLength(1);
-    const { changes } = rig.engine.process({ ...old[0], projectId: "p-1" });
+    // 旧证据：已存的 Claude hook verified 归一化事件 → 自动建卡；其会话不在这套登记里（历史会话）
+    const old: NormalizedEvent = {
+      eventId: "hook:cs-legacy:design-feature:2026-11-05T10:00:00.000Z",
+      kind: "skill",
+      sessionId: "cs-legacy",
+      cli: "claude-code",
+      skill: "design-feature",
+      stage: null,
+      requirementId: null,
+      title: null,
+      projectId: "p-1",
+      occurredAt: "2026-11-05T10:00:00.000Z",
+      receivedAt: "2026-11-05T10:00:00.000Z",
+      seq: null,
+      evidenceLevel: "verified",
+      source: "claude-hook",
+    };
+    const { changes } = rig.engine.process(old);
     expect(changes[0]).toMatchObject({ type: "requirement_created", requirementId: "REQ-001", sessionId: "cs-legacy" });
     // 新证据：Pi 会话
     const sessionId = await createPiSession(rig);

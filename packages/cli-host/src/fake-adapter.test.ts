@@ -1,8 +1,5 @@
 // 用途：FakeAdapter 测试 —— 消费 adapter.contract 契约套（六不变量可单测项）+ Fake 专属场景（审批过期/错误脚本/dispose/capabilities/中断细节）
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { AdapterEvent, ChatEvent } from "@kanban/ipc-schema";
 import { defineAdapterContractTests, createCollector } from "./adapter.contract";
 import { VirtualClock } from "./clock";
@@ -17,15 +14,6 @@ async function makeCtx() {
 
 defineAdapterContractTests(makeCtx, { listCommands: { atLeast: 0 } }); // ADR 0004：fake 通道零命令（无命令源），契约放宽为纯形状校验
 
-let fakeTmpRoot = "";
-
-afterEach(() => {
-  if (fakeTmpRoot) {
-    rmSync(fakeTmpRoot, { recursive: true, force: true });
-    fakeTmpRoot = "";
-  }
-});
-
 describe("FakeAdapter 专属场景", () => {
   it("capabilities 全真：UI 不隐藏审批/中断/恢复/历史/技能信号控件；可选面声明与方法在场同步（arch C13）", () => {
     const adapter = new FakeAdapter({ clock: new VirtualClock() });
@@ -36,8 +24,6 @@ describe("FakeAdapter 专属场景", () => {
       readHistory: true,
       skillSignal: true,
       adoptSession: true,
-      runOnce: false,
-      listChildPids: true,
       summarizeTitle: true,
     });
   });
@@ -55,41 +41,13 @@ describe("FakeAdapter 专属场景", () => {
     }
   });
 
-  it("listCommands 非 codex 恒为空集（ADR 0004：fake 会话无命令源，斜杠菜单空态引导）", async () => {
+  it("listCommands 恒为空集（ADR 0004：fake 会话无命令源，斜杠菜单空态引导）", async () => {
     const adapter = new FakeAdapter({ clock: new VirtualClock() });
     const first = await adapter.listCommands({ cwd: "C:\\demo" });
     const second = await adapter.listCommands({ cwd: "C:\\demo" });
     expect(first).toEqual([]);
     expect(second).toEqual([]);
     expect(first).not.toBe(second); // 每次新数组（不共享可变引用）
-  });
-
-  it("listCommands(forCli=codex) 模拟真实 codex 目录扫描（#92：KANBAN_DISABLE_CODEX 回落 Fake 时整机 e2e 可驱动展开链路；arch D2 起 codex 身份经 forCli 句柄绑定）", async () => {
-    fakeTmpRoot = mkdtempSync(join(tmpdir(), "kb-fake-cmd-"));
-    const home = join(fakeTmpRoot, "home");
-    const project = join(fakeTmpRoot, "proj");
-    const userPrompts = join(home, ".codex", "prompts");
-    const projPrompts = join(project, ".codex", "prompts");
-    mkdirSync(userPrompts, { recursive: true });
-    mkdirSync(projPrompts, { recursive: true });
-    writeFileSync(join(userPrompts, "global-probe.md"), "---\ndescription: 用户级探针\n---\n正文", "utf8");
-    writeFileSync(join(projPrompts, "commit.md"), "---\ndescription: 提交\nargument-hint: [说明]\n---\n生成提交：$ARGUMENTS", "utf8");
-
-    const adapter = new FakeAdapter({ clock: new VirtualClock(), homeDir: home });
-    const commands = await adapter.forCli("codex").listCommands({ cwd: project });
-    const commit = commands.find((c) => c.name === "commit");
-    expect(commit).toMatchObject({
-      cli: "codex",
-      source: "project",
-      argsHint: "[说明]",
-      sourcePath: join(projPrompts, "commit.md"),
-    });
-    expect(commands.find((c) => c.name === "global-probe")).toMatchObject({ source: "user" });
-    // 无 prompts 目录的（cwd, home）→ 空集不报错；非 codex CLI 恒为空集（ADR 0004）
-    const emptyHome = join(fakeTmpRoot, "empty-home");
-    mkdirSync(emptyHome, { recursive: true });
-    expect(await new FakeAdapter({ clock: new VirtualClock(), homeDir: emptyHome }).forCli("codex").listCommands({ cwd: join(fakeTmpRoot, "empty") })).toEqual([]);
-    expect(await adapter.listCommands({ cwd: project })).toEqual([]);
   });
 
   it("createSession 透传请求 model；未指定为 undefined（issue #76）", async () => {
@@ -305,14 +263,6 @@ describe("FakeAdapter 专属场景", () => {
     await adapter.sendTurn({ sessionId, text: "默认演示" });
     clock.runToIdle();
     expect(seen.every((e) => !("type" in e && e.type === "message_delta"))).toBe(true);
-  });
-
-  it("listChildPids（#44 C5 演进）：无真实子进程 —— 建会话前后均为空集", async () => {
-    const clock = new VirtualClock();
-    const adapter = new FakeAdapter({ clock });
-    expect(await adapter.listChildPids!()).toEqual([]);
-    await adapter.createSession({ cwd: "C:\\demo" });
-    expect(await adapter.listChildPids!()).toEqual([]);
   });
 
   it("createSession 记录 permMode/model（后续真实 Adapter 的映射输入），事件含初始空闲状态", async () => {

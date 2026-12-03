@@ -185,14 +185,4 @@ describe("kanban 结果载荷与错误码", () => {
     expect(() => ipcResultSchema.parse({ ok: true, linked: "yes" })).toThrow();
     expect(ipcResultSchema.parse({ ok: true, requirementId: "REQ-001" })).toEqual({ ok: true, requirementId: "REQ-001" });
   });
-
-  it("session:create（claude）载荷：skillConflicts 字符串数组（#17 固定空数组，真实检测 #21）", () => {
-    expect(
-      ipcResultSchema.parse({ ok: true, sessionId: "s-1", skillConflicts: [] }),
-    ).toEqual({ ok: true, sessionId: "s-1", skillConflicts: [] });
-    expect(
-      ipcResultSchema.parse({ ok: true, sessionId: "s-1", skillConflicts: ["code-review"] }),
-    ).toEqual({ ok: true, sessionId: "s-1", skillConflicts: ["code-review"] });
-    expect(() => ipcResultSchema.parse({ ok: true, skillConflicts: [1] })).toThrow();
-  });
 });

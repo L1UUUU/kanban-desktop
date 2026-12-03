@@ -130,3 +130,83 @@ describe("旧原生 CLI 安装探测入口清理（#106）", () => {
     expect(stripComments(readFileSync(RENDERER_API, "utf8"))).not.toContain("invokeCliStatus");
   });
 });
+
+describe("已退出原生 CLI 适配与一次性进程载体清理（#107）", () => {
+  it("三原生 CLI 适配、exe 探测链、skill-conflicts、run-once / one-shot 与退役 B 类文件均已删除", () => {
+    const removed = [
+      "packages/cli-host/src/codex-adapter.ts",
+      "packages/cli-host/src/claude-adapter.ts",
+      "packages/cli-host/src/opencode-adapter.ts",
+      "packages/cli-host/src/codex",
+      "packages/cli-host/src/claude",
+      "packages/cli-host/src/opencode",
+      "packages/cli-host/src/exe-registry.ts",
+      "packages/cli-host/src/exe-probes.ts",
+      "packages/cli-host/src/exe-chain.ts",
+      "packages/cli-host/src/skill-conflicts.ts",
+      "packages/cli-host/src/frontmatter.ts",
+      "packages/cli-host/src/tool-path-extract.ts",
+      "packages/cli-host/src/host/run-once.ts",
+      "packages/cli-host/src/one-shot.ts",
+      "packages/cli-host/tests/e2e/claude-adapter.e2e.test.ts",
+      "packages/cli-host/tests/e2e/codex-adapter.e2e.test.ts",
+      "packages/cli-host/tests/e2e/opencode-adapter.e2e.test.ts",
+      "packages/cli-host/tests/e2e/lifecycle.e2e.test.ts",
+      "packages/cli-host/tests/e2e/models-list.e2e.test.ts",
+      "packages/cli-host/tests/e2e/run-once-claude.e2e.test.ts",
+      "packages/cli-host/tests/e2e/run-once-job.e2e.test.ts",
+      "packages/cli-host/tests/e2e/session-clue-probe.e2e.test.ts",
+      "apps/desktop/tests/e2e/slash-command-trigger.e2e.test.ts",
+    ];
+    for (const rel of removed) {
+      expect(existsSync(resolve(REPO_ROOT, rel)), `已退役文件应已删除：${rel}`).toBe(false);
+    }
+  });
+
+  it("cli-host / tracker / Main IPC 不再暴露退役适配器、listChildPids、runOnce、transformHookEvents、skillConflicts 与 composer:expandCommand", () => {
+    const cliHostIndex = stripComments(readFileSync(CLI_HOST_INDEX, "utf8"));
+    for (const token of [
+      "CodexAdapter",
+      "ClaudeAdapter",
+      "OpenCodeAdapter",
+      "RunOnceRunner",
+      "CLI_REGISTRY",
+      "detectSkillConflicts",
+      "listClaudeSkillCommands",
+      "listCodexPromptCommands",
+      "expandCodexPromptCommand",
+    ]) {
+      expect(cliHostIndex, `cli-host/src/index.ts 不得再导出 ${token}`).not.toContain(token);
+    }
+    const adapterCode = stripComments(readFileSync(resolve(REPO_ROOT, "packages/cli-host/src/adapter.ts"), "utf8"));
+    for (const token of ["listChildPids", "runOnce", "cancelRunOnce", "ExeNotFoundError"]) {
+      expect(adapterCode, `adapter.ts 不得再含 ${token}`).not.toContain(token);
+    }
+    const trackerIndex = stripComments(readFileSync(resolve(REPO_ROOT, "packages/tracker/src/index.ts"), "utf8"));
+    expect(trackerIndex).not.toContain("transformHookEvents");
+
+    const composerCode = stripComments(readFileSync(resolve(import.meta.dirname, "ipc/composer.ts"), "utf8"));
+    expect(composerCode).not.toContain("composer:expandCommand");
+    expect(composerCode).not.toContain("expandCodexPromptCommand");
+
+    const sessionsCode = stripComments(readFileSync(resolve(import.meta.dirname, "ipc/sessions.ts"), "utf8"));
+    expect(sessionsCode).not.toContain("detectSkillConflicts");
+    expect(sessionsCode).not.toContain("skillConflicts");
+  });
+
+  it("反面护栏：Pi 共用底层模块与 Job Object 保护保持不变", () => {
+    const kept = [
+      "packages/cli-host/src/session-error.ts",
+      "packages/cli-host/src/turn-kernel.ts",
+      "packages/cli-host/src/title-summarize.ts",
+      "packages/cli-host/src/host/job-guard.ts",
+      "packages/cli-host/src/pi/codex-model-resolve.ts",
+      "packages/cli-host/tests/e2e/force-kill-job.e2e.test.ts",
+      "apps/desktop/tests/e2e/conpty.e2e.test.ts",
+      "apps/desktop/tests/e2e/git-diff.e2e.test.ts",
+    ];
+    for (const rel of kept) {
+      expect(existsSync(resolve(REPO_ROOT, rel)), `共用/保留文件不得误删：${rel}`).toBe(true);
+    }
+  });
+});

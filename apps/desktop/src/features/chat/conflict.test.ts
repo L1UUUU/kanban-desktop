@@ -21,8 +21,6 @@ function view(over: Partial<StructuredSessionView> & { sessionId: string }): Str
     pendingApproval: null,
     lastTurnInterrupted: false,
     lastError: null,
-    skillConflicts: [],
-    skillConflictDismissed: false,
     resumeState: { phase: "idle" },
     historyState: null,
     ...over,

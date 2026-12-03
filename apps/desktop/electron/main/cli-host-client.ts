@@ -16,8 +16,6 @@ import {
   type HostCommand,
   type ResolveApprovalInput,
   type ReturnOf,
-  type RunOnceInput,
-  type RunOnceResult,
   type SendTurnInput,
   type SetModelInput,
   type SetPermModeInput,
@@ -103,23 +101,20 @@ function forkUtilityProcess(options: CliHostClientOptions): UtilityProcessLike {
   return utilityProcess.fork(options.workerPath, [], { serviceName: "cli-host", env: buildWorkerEnv(options) });
 }
 
-/** pending 命令白名单摘要（#54 spec #52 G 节 M5 + issue #73 {kind,payload} 报文）：只取 kind/sessionId/cli/runId/callId（目录级命令的 cli 取自顶层参数，runOnce 的取自 payload）；禁止整包 JSON.stringify（runOnce 的 stdin 与一次性调用的 messages 含 chunk 正文，Q8） */
+/** pending 命令白名单摘要（#54 spec #52 G 节 M5 + issue #73 {kind,payload} 报文）：只取 kind/sessionId/cli/callId（目录级命令的 cli 取自顶层参数）；禁止整包 JSON.stringify（一次性调用的 messages 含 chunk 正文，Q8） */
 function summarizeCommand(cmd: HostCommand): string {
   const parts = [`kind=${String(cmd.kind)}`];
-  // 字符串 payload：cancelRunOnce 为 runId，cancelCompleteOnce 为 callId，interruptTurn/readHistory 等为 sessionId
+  // 字符串 payload：cancelCompleteOnce 为 callId，interruptTurn/readHistory 等为 sessionId
   if (typeof cmd.payload === "string") {
-    const label = cmd.kind === "cancelRunOnce" ? "runId" : cmd.kind === "cancelCompleteOnce" ? "callId" : "sessionId";
+    const label = cmd.kind === "cancelCompleteOnce" ? "callId" : "sessionId";
     parts.push(`${label}=${cmd.payload}`);
     return parts.join(" ");
   }
-  // 目录级命令（arch D2）：cli 顶层参数；会话级命令（runOnce）：cli 在 payload 内
   const cli = "cli" in cmd ? cmd.cli : undefined;
   const p = cmd.payload as Record<string, unknown> | undefined;
   if (p !== undefined) {
     if (p.sessionId !== undefined) parts.push(`sessionId=${String(p.sessionId)}`);
     if (cli !== undefined) parts.push(`cli=${String(cli)}`);
-    else if (p.cli !== undefined) parts.push(`cli=${String(p.cli)}`);
-    if (p.runId !== undefined) parts.push(`runId=${String(p.runId)}`);
     if (p.callId !== undefined) parts.push(`callId=${String(p.callId)}`);
   }
   return parts.join(" ");
@@ -131,9 +126,7 @@ function summarizeCommand(cmd: HostCommand): string {
  */
 export class CliHostClient implements CliAdapter {
   /**
-   * 托管形态静态能力面（arch C13）：可选面经 wire 恒可达——worker 内 router 所辖 Fake/三 CLI adapter 全实现
-   * adoptSession/listChildPids（能力并集 true），runOnce/cancelRunOnce 由 worker CliHost 的 RunOnceRunner 提供。
-   * summarizeTitle 并集 true（fake/codex/claude 有能力；opencode 缺席由 worker 内 router 按所属 adapter 能力位短路，arch D3）。
+   * 托管形态静态能力面（arch C13）：可选面经 wire 恒可达——worker 内 Pi/Fake 均支持 adoptSession 与 summarizeTitle。
    * wire 侧不往返能力查询，main 消费点按本声明统一门控降级。
    */
   readonly capabilities: AdapterCapabilities = {
@@ -143,8 +136,6 @@ export class CliHostClient implements CliAdapter {
     readHistory: true,
     skillSignal: false,
     adoptSession: true,
-    runOnce: true,
-    listChildPids: true,
     summarizeTitle: true,
   };
   private proc: UtilityProcessLike;
@@ -230,11 +221,6 @@ export class CliHostClient implements CliAdapter {
     return this.send({ kind: "readTranscript", payload: sessionId });
   }
 
-  /** 上报 worker 管理的全部活跃 CLI 子进程 pid（#44 C5 演进，spec #40 C 节；残留治理 #49 的本应用活跃集合基准） */
-  async listChildPids(): Promise<number[]> {
-    return this.send({ kind: "listChildPids", payload: undefined });
-  }
-
   async resume(sessionId: string): Promise<void> {
     return this.send({ kind: "resume", payload: sessionId });
   }
@@ -265,16 +251,6 @@ export class CliHostClient implements CliAdapter {
       this.live = false;
       proc.kill();
     }
-  }
-
-  /** 一次性执行（#29 C5 演进，spec #27 C 节）：worker 内 spawn 直连 CLI 进程（自动落入 Job Object；提取引擎的 Claude headless 临时进程载体） */
-  async runOnce(input: RunOnceInput): Promise<RunOnceResult> {
-    return this.send({ kind: "runOnce", payload: input });
-  }
-
-  /** 取消进行中的一次性执行（终结为 cancelled；未在执行则 no-op） */
-  async cancelRunOnce(runId: string): Promise<void> {
-    return this.send({ kind: "cancelRunOnce", payload: runId });
   }
 
   subscribe(handler: (event: AdapterEvent) => void): () => void {

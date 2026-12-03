@@ -78,8 +78,8 @@ describe("会话态发送：菜单选择与手输命令走同一入口（原文�
     expect(menu.transport.calls).toEqual([{ channel: "session:send", sessionId: "s1", text: "/design-feature 做登录页" }]);
     expect(typed.transport.calls).toEqual(menu.transport.calls); // 同一个调用、同一份载荷
     expect(menu.store.getSession("s1")).toMatchObject({ items: [{ kind: "user", text: "/design-feature 做登录页" }] });
-    // 没有客户端展开：不读 SKILL.md、不经 composer:expandCommand
-    expect(menu.transport.calls.some((c) => c.channel === "composer:expandCommand")).toBe(false);
+    // 没有客户端展开：不读 SKILL.md，只发出一条 session:send
+    expect(menu.transport.calls.map((c) => c.channel)).toEqual(["session:send"]);
   });
 
   it("未匹配的 /foo、大小写不一致的 /Design-Feature：原样按普通文本发送（目录可用与不可用都一样，不拦截）", async () => {

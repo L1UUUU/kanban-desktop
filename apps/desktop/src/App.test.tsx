@@ -100,25 +100,22 @@ describe("顶部 banner 叠加顺序（#42 / spec G·F18：全局条在上，会
       ctl.updateExternalStatus("run-2", "running");
       ctl.registerExternalSession({
         sessionId: "disc-1",
-        cli: "claude",
+        cli: "pi",
         title: "断开会话",
         permMode: "auto",
         ...repo,
-        skillConflicts: ["setup"],
       });
       ctl.updateExternalStatus("disc-1", "disconnected");
       ctl.switchTo("disc-1");
     });
-    // DOM 顺序断言（自上而下）：全局退出条 → 冲突条 → 同名 skill 条 → 恢复引导条
-    const [shutdown, conflict, skillConflict, resume] = [
+    // DOM 顺序断言（自上而下）：全局退出条 → 冲突条 → 恢复引导条
+    const [shutdown, conflict, resume] = [
       "shutdown-banner",
       "conflict-banner",
-      "skill-conflict-banner",
       "resume-banner",
     ].map((id) => screen.getByTestId(id));
     expect(shutdown.compareDocumentPosition(conflict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(conflict.compareDocumentPosition(skillConflict) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(skillConflict.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(conflict.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

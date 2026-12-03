@@ -29,7 +29,6 @@ const host = new CliHost(
     magpieDefaultAddr: process.env.KANBAN_MAGPIE_DEFAULT_ADDR,
     log: reportLog,
   }),
-  reportLog,
 );
 
 // 事件流 → 宿主（worker→main 方向，ADR-0001 实测 34k+ events/s 余量充足）

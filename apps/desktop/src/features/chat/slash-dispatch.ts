@@ -1,11 +1,9 @@
-// 用途：斜杠派发判定纯函数（issue #92 / spec #82 E 块；ADR 0004 零内置）—— 输入（命令目录快照 + 首 token + CLI）输出派发动作，与 React/store/IPC 解耦（PoC 结论矩阵：claude/opencode/fake=透传原文、codex=客户端读文件展开、未匹配原样；第一方内置命令冻结为零，/pty /kanban 走通用矩阵；fail-closed 只封「codex 无法判定/无法展开」，透传类 CLI 形态与匹配无关）
-import { parseCommandInvocation, type CliKind, type CommandEntry, type ErrorCode } from "@kanban/ipc-schema";
+// 用途：斜杠派发判定纯函数（ADR 0004 零内置；#107 移除已退役的 codex 客户端展开分支）——
+// Pi 运行时在 Worker 侧自行解析 Skill 首词，未匹配按普通文本原样发送（ADR 0004 降级判据）；渲染端所有斜杠/普通文本均透传原样发送。
+import { parseCommandInvocation, type CliKind, type CommandEntry } from "@kanban/ipc-schema";
 
-/** 派发动作：透传发送 / codex 展开（读来源文件替换占位符后作普通文本发送）/ fail-closed 拒绝 */
-export type SlashDispatch =
-  | { action: "send-text"; text: string }
-  | { action: "expand"; name: string; args: string; sourcePath: string }
-  | { action: "blocked"; code: ErrorCode; message: string };
+/** 派发动作：原文透传发送（Pi 的 Skill 解析在 Worker 侧执行，未知斜杠输入按普通文本发送） */
+export type SlashDispatch = { action: "send-text"; text: string };
 
 /** 切分斜杠调用：首 token 为命令名（/ 后至首个空白），余文为实参；非斜杠开头或仅 / 返回 null（#103 起切分规则单源在 ipc-schema，与 Pi 会话的 Skill 首词解析共用） */
 export const parseSlashInvocation = parseCommandInvocation;
@@ -13,28 +11,13 @@ export const parseSlashInvocation = parseCommandInvocation;
 export interface SlashDispatchInput {
   /** 完整输入文本（发送期判定，菜单接受只负责置入文本） */
   text: string;
-  /** 目标会话 CLI（决定派发形态的路由键，与 wire 一致） */
+  /** 目标会话 CLI */
   cli: CliKind;
-  /** 该 (cli,cwd) 的命令目录快照（与菜单同源）；null=目录不可用（loading/error）——仅 codex 判定需要 */
+  /** 命令目录快照（保留入参形状供调用方透传） */
   commands: CommandEntry[] | null;
 }
 
-/**
- * 派发判定（矩阵见 E-poc-results.md §4；ADR 0004 零内置——内容源仅 CLI 命令目录）：
- * 1. 非斜杠/未匹配 → send-text 原样（三 CLI 一致；降级判据）；
- * 2. claude/opencode/fake 匹配 → send-text 透传原文（CLI 侧/适配器自行解析，userOnly 不改变形态）；
- * 3. codex 匹配 → expand（app-server 不解析 / 前缀，客户端读 sourcePath 展开）；目录不可用或无来源文件 → blocked（fail-closed，不静默发原文）。
- */
+/** 派发判定（ADR 0004 零内置 + #103/#107 Pi 统一透传）：所有输入一律按原文透传给运行时解析 */
 export function resolveSlashDispatch(input: SlashDispatchInput): SlashDispatch {
-  const invocation = parseSlashInvocation(input.text);
-  if (!invocation) return { action: "send-text", text: input.text };
-  const lower = invocation.name.toLowerCase();
-  if (input.cli !== "codex") return { action: "send-text", text: input.text }; // 透传类：匹配与否形态一致
-  if (input.commands === null)
-    return { action: "blocked", code: "E_INTERNAL", message: `命令目录不可用，无法判定 /${invocation.name} 是否为已知命令（已拒绝发送）` };
-  const entry = input.commands.find((c) => c.name.toLowerCase() === lower);
-  if (!entry) return { action: "send-text", text: input.text }; // 未匹配：原样发送
-  if (!entry.sourcePath)
-    return { action: "blocked", code: "E_INTERNAL", message: `命令 /${entry.name} 无来源文件，无法展开（已拒绝发送）` };
-  return { action: "expand", name: entry.name, args: invocation.args, sourcePath: entry.sourcePath };
+  return { action: "send-text", text: input.text };
 }

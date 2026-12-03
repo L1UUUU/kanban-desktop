@@ -88,7 +88,7 @@ class EchoPty implements PtyLike {
 /** FakeAdapter 直连 transport：复用 Main 路由（handleIpc）做请求侧，adapter.subscribe 做 chat 事件侧，真实 createPtyHost + 回显 mock PTY 做 terminal 事件侧 —— 组件测试即全栈（除 Electron IPC/dialog） */
 function makeTransport(
   adapter: FakeAdapter,
-  opts?: { dbPath?: string; statePath?: string; pick?: () => Promise<string | null>; userClaudeDir?: string },
+  opts?: { dbPath?: string; statePath?: string; pick?: () => Promise<string | null> },
 ): ChatTransport {
   const db = opts?.dbPath ? openDatabase(opts.dbPath) : openDatabase(":memory:");
   openDbs.push(db);
@@ -144,8 +144,6 @@ function makeTransport(
       state.currentProjectId = id;
       if (opts?.statePath) writeFileSync(opts?.statePath, JSON.stringify(state), "utf-8");
     },
-    // #21：注入用户级 Claude 基准目录（同名 skill 检测；缺省走 process.env/主目录的路径组件测试不覆盖）
-    ...(opts?.userClaudeDir ? { resolveUserClaudeDir: () => opts.userClaudeDir! } : {}),
   };
   // #100：与生产装配的启动顺序一致——Main 启动时先把未归档的结构化会话收养为断开态（adoptRestored：进程已随上次运行退出），
   // 渲染端的请求在它完成之后才被处理（index.ts 里 adoptRestored 先于建窗口）。渲染端按 DB 行状态登记，不再一律视为断开。
@@ -1232,94 +1230,6 @@ describe("主仓库并行冲突提示条（spec I-4/#13）", () => {
   });
 });
 
-describe("Claude 同名 skill 提示条（#21 / 原型一致项 7：warn 样式、列冲突名、项目级优先生效说明、可关闭）", () => {
-  let tmpRoot = "";
-
-  afterEach(() => {
-    cleanup();
-    for (const db of openDbs.splice(0)) db.close();
-    if (tmpRoot) {
-      rmTmpDir(tmpRoot);
-      tmpRoot = "";
-    }
-  });
-
-  /** 项目含 .claude/skills/design-feature（主仓库 fixture）；userSkills 决定用户级与项目的交集（空=无冲突） */
-  function makeSkillConflictFixture(userSkills: string[]) {
-    tmpRoot = mkdtempSync(join(tmpdir(), "kb-ws-skillconf-"));
-    const projDir = join(tmpRoot, "demo-repo");
-    mkdirSync(join(projDir, ".git"), { recursive: true });
-    mkdirSync(join(projDir, ".claude", "skills", "design-feature"), { recursive: true });
-    const userDir = join(tmpRoot, "user-claude");
-    for (const n of userSkills) mkdirSync(join(userDir, "skills", n), { recursive: true });
-    const clock = new VirtualClock();
-    const adapter = new FakeAdapter({ clock });
-    const transport = makeTransport(adapter, {
-      dbPath: join(tmpRoot, "state.db"),
-      pick: async () => projDir,
-      userClaudeDir: userDir,
-    });
-    return { clock, transport };
-  }
-
-  /** 注册项目并挂载（返回驱动句柄；cli 控制「＋」默认运行时） */
-  async function boot(transport: ChatTransport, cli: CliKind = "claude") {
-    const t = mount(transport, { bootDraftCli: cli });
-    await t.flush();
-    fireEvent.click(screen.getByRole("button", { name: "＋ 注册本地目录…" }));
-    await t.flush();
-    await screen.findByText("demo-repo");
-    return t;
-  }
-
-  it("有冲突：Claude 会话顶部出现提示条（列冲突名 + 项目级优先生效 + 行为不稳定说明）；出现前（草稿态）不出现", async () => {
-    const { transport } = makeSkillConflictFixture(["Design-Feature", "user-only"]);
-    await boot(transport);
-    expect(screen.queryByTestId("skill-conflict-banner")).toBeNull(); // 草稿态：不提示
-
-    await createViaProjectPlus();
-    const banner = await screen.findByTestId("skill-conflict-banner");
-    expect(banner.textContent).toContain("检测到同名 skill");
-    expect(banner.textContent).toContain("design-feature"); // 冲突名（项目侧命名）
-    expect(banner.textContent).toContain("项目级将优先生效");
-    expect(banner.textContent).toContain("同名可能使模型行为不稳定");
-  });
-
-  it("可关闭：点「知道了」提示条消失；关闭后会话正常使用（发消息照常回显与回复）", async () => {
-    const { clock, transport } = makeSkillConflictFixture(["design-feature"]);
-    const t = await boot(transport);
-    // 首条消息即「继续工作」（建会话 + 起 turn 一步完成）
-    await createViaProjectPlus("继续工作");
-    expect(await screen.findByTestId("skill-conflict-banner")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "知道了" }));
-    await t.flush();
-    expect(screen.queryByTestId("skill-conflict-banner")).toBeNull(); // 关闭仅隐藏
-
-    // 会话正常：turn 推进完成（本地回显 + Fake 全 turn 回复；非阻塞：关闭不影响会话）
-    act(() => {
-      clock.runToIdle();
-    });
-    expect(centerTexts("继续工作").length).toBeGreaterThan(0); // 气泡（侧栏行标题同文，#94）
-    expect(screen.getByText("好的，我先跑一遍现有测试确认基线，然后开始拆分。")).toBeTruthy();
-    expect(screen.getByPlaceholderText("输入消息，/ 开头触发 Skill…")).toHaveProperty("disabled", false);
-  });
-
-  it("无冲突（用户级无同名）：Claude 会话不出现提示条", async () => {
-    const { transport } = makeSkillConflictFixture(["user-only"]);
-    await boot(transport);
-    await createViaProjectPlus();
-    expect(screen.queryByTestId("skill-conflict-banner")).toBeNull();
-  });
-
-  it("非 claude 会话不提示：同目录 Codex 会话无提示条（§7-4 决策：仅 Claude 检测）", async () => {
-    const { transport } = makeSkillConflictFixture(["design-feature"]);
-    await boot(transport, "codex");
-    await createViaProjectPlus();
-    expect(screen.queryByTestId("skill-conflict-banner")).toBeNull();
-  });
-});
-
 describe("草稿提交失败卡（#59：session:create+firstMessage 失败在草稿面板呈现，输入保留可重试；卡 3 信息结构沿 #46）", () => {
   let tmpRoot = "";
 
@@ -2174,43 +2084,6 @@ describe("斜杠派发闭环（#92：发送期派发判定 → 透传/展开，�
     });
     expect(screen.getByText("/nope 任意参数")).toBeTruthy(); // 未匹配：气泡为原文
     expect(screen.getAllByText("好的，我先跑一遍现有测试确认基线，然后开始拆分。").length).toBeGreaterThanOrEqual(2); // 两轮 turn 照常（默认脚本同文案）
-  });
-
-  it("codex 草稿匹配展开：菜单数据源（FakeAdapter codex 目录模拟）→ 发送期 composer:expandCommand（真实 Main 读文件）→ 展开文本为首条消息（气泡=展开结果，占位符已替换）", async () => {
-    tmpRoot = realpathSync.native(mkdtempSync(join(tmpdir(), "kb-ws-slash-")));
-    const projDir = join(tmpRoot, "demo-repo");
-    mkdirSync(join(projDir, ".git"), { recursive: true });
-    const promptsDir = join(projDir, ".codex", "prompts");
-    mkdirSync(promptsDir, { recursive: true });
-    writeFileSync(join(promptsDir, "kb-probe.md"), "---\ndescription: 展开探针\nargument-hint: [说明]\n---\n目标：$ARGUMENTS，首参=$1，标记 KB-CODEX-PROMPT-EXECUTED", "utf8");
-    const t = mount(makeTransport(new FakeAdapter({ clock: new VirtualClock() }), { pick: async () => projDir }));
-    await t.flush();
-    const projectId = await registerProject(t, projDir);
-    await act(async () => {
-      const r = t.ctl().openSessionDraft({ kind: "structured", projectId, cli: "codex" });
-      if (!r.ok) throw new Error("codex 草稿打开失败");
-    });
-    // 菜单可见（codex 目录模拟 → 项目级 prompt 进菜单）
-    const box = screen.getByPlaceholderText("输入消息，/ 开头触发 Skill…");
-    await act(async () => {
-      await waitFor(() => {
-        const d = t.ctl().draft;
-        if (d?.kind !== "structured" || d.data.model === undefined) throw new Error("模型未就绪");
-      });
-    });
-    fireEvent.change(box, { target: { value: "/kb", selectionStart: 3 } });
-    await waitFor(() => expect(screen.getByTestId("slash-menu")).toBeTruthy());
-    expect(screen.getAllByTestId("slash-menu-item").some((el) => (el.textContent ?? "").includes("/kb-probe"))).toBe(true);
-    // 接受置入 + 补实参 → 提交：展开链路（Main 读文件替换占位符）以展开文本为首条消息
-    fireEvent.keyDown(box, { key: "Enter" });
-    fireEvent.change(box, { target: { value: "/kb-probe alpha beta", selectionStart: 21 } });
-    await act(async () => {
-      send("/kb-probe alpha beta");
-    });
-    await t.flush();
-    expect(screen.getByText("目标：alpha beta，首参=alpha，标记 KB-CODEX-PROMPT-EXECUTED")).toBeTruthy(); // 气泡=展开文本
-    expect(screen.queryByText(/\$ARGUMENTS/)).toBeNull(); // 占位符已替换（无残留）
-    expect(sidebarText("目标：alpha beta，首参=alpha，标…")).toBeTruthy(); // 原子创建链成功（标题=展开文本派生截断，#94）
   });
 });
 

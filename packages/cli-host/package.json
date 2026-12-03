@@ -2,7 +2,7 @@
   "name": "@kanban/cli-host",
   "version": "0.1.0",
   "private": true,
-  "description": "C1 Adapter 统一契约 + 三 CLI 实现 + FakeAdapter + CliHost（本工单仅建包占位，自 #6/#7/#9/#10 填充）",
+  "description": "C1 Adapter 统一契约 + 内嵌 Pi 运行时 + FakeAdapter（仅测试）+ CliHost",
   "exports": {
     ".": "./src/index.ts",
     "./testing": "./src/testing/index.ts"
@@ -13,8 +13,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-coding-agent": "1.7.0",
-    "@kanban/ipc-schema": "workspace:*",
-    "@kanban/tracker": "workspace:*"
+    "@kanban/ipc-schema": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24",

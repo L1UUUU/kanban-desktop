@@ -153,18 +153,10 @@ export const ipcRequestSchema = z.discriminatedUnion("channel", [
   z.object({ channel: z.literal("kanban:link"), sessionId: sessionIdSchema, requirementId: z.string().min(1) }),
   z.object({ channel: z.literal("kanban:unlink"), sessionId: sessionIdSchema }),
   z.object({ channel: z.literal("kanban:delete"), requirementId: z.string().min(1) }),
-  /** 斜杠命令列举（issue #89 / spec #82 E 块）：按 CLI 返回统一命令目录（claude skills / codex prompts 目录扫描 + opencode 原生 API；Main 侧短 TTL 缓存） */
+  /** 斜杠命令 / Skill 列举（issue #89 / #103）：返回当前运行时的目录条目（Pi 经 SDK 读用户及项目 .agents/skills；Main 侧短 TTL 缓存） */
   z.object({
     channel: z.literal("composer:listCommands"),
     cli: cliKindSchema,
-    cwd: z.string().min(1),
-  }),
-  /** codex 斜杠命令客户端展开（issue #92 / spec #82 E 块派发）：读来源文件替换参数占位符返回普通文本（app-server 不解析 / 前缀；sourcePath 越出 prompts 目录或文件不可读 → E_INTERNAL fail-closed） */
-  z.object({
-    channel: z.literal("composer:expandCommand"),
-    sourcePath: z.string().min(1),
-    args: z.string(),
-    /** 请求方 cwd（项目级 .codex/prompts 安全边界；Main 校验 sourcePath 必须位于用户级或该项目级 prompts 目录之下） */
     cwd: z.string().min(1),
   }),
 ]);
@@ -207,12 +199,8 @@ export const ipcOkSchema = z.object({
   reason: z.string().optional(),
   /** #17 kanban:create 附带：新建需求的确定性 id（详情面板即开即用） */
   requirementId: z.string().optional(),
-  /** session:create（cli=claude）附带：项目级/用户级同名 skill 冲突名（#21 真实检测：项目 .claude/skills ∩ 用户级 skills；Codex/OpenCode 不带该字段） */
-  skillConflicts: z.array(z.string()).optional(),
-  /** composer:listCommands 附带（issue #89 / spec #82 E 块）：该 CLI 的统一命令目录（名称/描述/参数提示/来源/所属 CLI/来源文件路径/仅用户调用标记） */
+  /** composer:listCommands 附带（issue #89 / #103）：统一命令 / Skill 目录条目 */
   commands: z.array(commandEntrySchema).optional(),
-  /** composer:expandCommand 附带（issue #92 / spec #82 E 块）：展开后普通文本（frontmatter 已剥离、占位符已替换） */
-  text: z.string().optional(),
 });
 export type IpcOk = z.infer<typeof ipcOkSchema>;
 
