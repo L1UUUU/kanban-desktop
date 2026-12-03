@@ -1,8 +1,7 @@
-// 用途：Pi 专属目录与会话标识、Pi 专属环境兜底的密封测试（#99；D-04 / P5 / P4 修正 1）—— 全部是纯函数行为
+// 用途：Pi 专属目录与会话标识的密封测试（#99；D-04 / P5；P4 进程级清理单测见 process-env.test.ts）—— 全部是纯函数行为
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { resolvePiPaths, toPiSessionId } from "./session-store";
-import { PI_ENV_AGENT_DIR, PI_ENV_OFFLINE, applyPiProcessEnv } from "./process-env";
 
 /** SDK assertValidSessionId 的规则（session-manager.js：字母数字开头结尾，中间允许 . _ -） */
 const PI_SESSION_ID_RE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$/;
@@ -36,16 +35,5 @@ describe("toPiSessionId（P5：Pi 会话 ID 合规性）", () => {
     expect(piId).toMatch(PI_SESSION_ID_RE);
     expect(toPiSessionId(odd)).toBe(piId);
     expect(toPiSessionId("另一个 id")).not.toBe(piId);
-  });
-});
-
-describe("applyPiProcessEnv（P4 修正 1：只覆盖两个 Pi 专属变量）", () => {
-  it("覆盖 PI_CODING_AGENT_DIR / PI_OFFLINE，其余 env（代理、各家 key）原样保留", () => {
-    const env: NodeJS.ProcessEnv = { HTTPS_PROXY: "http://127.0.0.1:7897", ANTHROPIC_API_KEY: "k", PI_CODING_AGENT_DIR: "C:/Users/x/.pi/agent" };
-    applyPiProcessEnv(env, resolvePiPaths(join("X:", "userData")));
-    expect(env[PI_ENV_AGENT_DIR]).toBe(join("X:", "userData", "pi", "agent"));
-    expect(env[PI_ENV_OFFLINE]).toBe("1");
-    expect(env.HTTPS_PROXY).toBe("http://127.0.0.1:7897");
-    expect(env.ANTHROPIC_API_KEY).toBe("k");
   });
 });

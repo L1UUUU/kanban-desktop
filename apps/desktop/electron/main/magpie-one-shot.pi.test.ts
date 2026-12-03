@@ -38,7 +38,7 @@ import { SessionStore, type SessionRecord } from "./session-store";
 import { deriveTitle } from "./title-derive";
 import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
-const ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_DISABLE_CODEX", "KANBAN_DISABLE_CLAUDE", "KANBAN_DISABLE_OPENCODE", "KANBAN_TEST_SKILLS_HOME"] as const;
+const ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_TEST_SKILLS_HOME"] as const;
 const savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
 const roots: string[] = [];
 const dbs: SqliteDb[] = [];
@@ -181,10 +181,7 @@ async function makeRig(chat: ChatScript, options: { port?: number } = {}) {
 
   const gw = await startTestGateway({ catalog: [usableModelEntry()], chat, port: options.port });
   gateways.push(gw);
-  // 三原生 CLI 回落 Fake（工厂预热不触真实 exe 探测）；网关地址经 env 交给 Worker 侧工厂；用户级 Skill 目录指向不存在的路径（不加载本机 ~/.agents/skills）
-  process.env.KANBAN_DISABLE_CODEX = "1";
-  process.env.KANBAN_DISABLE_CLAUDE = "1";
-  process.env.KANBAN_DISABLE_OPENCODE = "1";
+  // 网关地址经 env 交给 Worker 侧工厂；用户级 Skill 目录指向不存在的路径（不加载本机 ~/.agents/skills）
   process.env.KANBAN_TEST_GATEWAY_URL = gw.baseUrl;
   process.env.KANBAN_TEST_SKILLS_HOME = join(root, "no-skills-home");
 
@@ -302,12 +299,25 @@ async function makeRig(chat: ChatScript, options: { port?: number } = {}) {
       await rig.settleSession(sessionId);
       return sessionId;
     },
-    /** 经现有通道创建并关联一条其它运行时的会话（演示 Fake；不启动任何进程） */
+    /** 播种一条其它运行时的历史关联会话（模拟旧库残留原生 CLI 会话；生产装配已禁止新建非 Pi 会话） */
     createLinkedFakeSession: async (requirementId: string): Promise<string> => {
-      const r = await handleIpc(deps, { channel: "session:create", cli: "fake", cwd: repo, projectId: "p-1", requirementId });
+      const sessionId = `legacy-claude-${Date.now()}`;
+      sessions.insert({
+        id: sessionId,
+        kind: "structured",
+        cli: "claude",
+        nativeSessionId: "legacy-native-id",
+        projectId: "p-1",
+        title: "旧 Claude 会话",
+        cwd: repo,
+        permMode: "auto",
+        status: "disconnected",
+        lastActiveAt: null,
+        archivedAt: null,
+      });
+      const r = await handleIpc(deps, { channel: "kanban:link", sessionId, requirementId });
       expect(r).toMatchObject({ ok: true, linked: true });
-      if (!r.ok || !r.sessionId) throw new Error("Fake 会话创建失败");
-      return r.sessionId;
+      return sessionId;
     },
     /** 等批次离开 running */
     waitBatch: (batchId: string) =>

@@ -20,8 +20,7 @@ async function launchApp(seed: MemorySeed): Promise<{ app: ElectronApplication; 
     env: {
       ...process.env,
       KANBAN_USER_DATA: seed.userData,
-      KANBAN_DISABLE_CLAUDE: "1",
-      KANBAN_DISABLE_OPENCODE: "1",
+      KANBAN_TEST_FAKE_ADAPTER: "1",
       KANBAN_TEST_PICK_DIRECTORY: seed.repoDir,
     },
   });

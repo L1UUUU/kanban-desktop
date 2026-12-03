@@ -47,8 +47,8 @@ export interface AutoArchiveEngineDeps {
   sessions: SessionStore;
   /** PTY 存活探测（判定用，权威：DB 状态可能滞后） */
   pty: Pick<PtyHost, "isRunning">;
-  /** 单会话归档编排（与 session:archive 通道共用同一 lifecycle 实例） */
-  lifecycle: Pick<SessionLifecycle, "archive">;
+  /** 单会话归档编排（与 session:archive 通道共用同一 lifecycle 实例；isVisibleSession 可选供单测，生产用于跳过已退役原生 CLI 行） */
+  lifecycle: Pick<SessionLifecycle, "archive"> & Partial<Pick<SessionLifecycle, "isVisibleSession">>;
   log?: LogFn;
 }
 
@@ -64,7 +64,10 @@ export async function runAutoArchiveScan(
 ): Promise<AutoArchiveScanSummary> {
   if (!config.enabled) return { archived: 0, failed: 0 };
   try {
-    const candidates: AutoArchiveCandidate[] = deps.sessions.listAll().map((r) => ({
+    const candidates: AutoArchiveCandidate[] = deps.sessions
+      .listAll()
+      .filter((r) => (deps.lifecycle.isVisibleSession ? deps.lifecycle.isVisibleSession(r) : true))
+      .map((r) => ({
       id: r.id,
       kind: r.kind,
       status: r.status ?? null,

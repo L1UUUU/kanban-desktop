@@ -30,15 +30,13 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
   return { userData, repoDir, repoRoot };
 }
 
-/** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离；extraEnv 透传 KANBAN_LOG_LEVEL / 测试网关地址等） */
+/** 启动应用（userData 隔离；extraEnv 透传 KANBAN_LOG_LEVEL / 测试网关地址等） */
 async function launchApp(userData: string, repoDir?: string, extraEnv?: Record<string, string>): Promise<{ app: ElectronApplication; win: Page }> {
   const app = await _electron.launch({
     args: [join(__dirname, "..")],
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
-      KANBAN_DISABLE_CLAUDE: "1",
-      KANBAN_DISABLE_OPENCODE: "1",
       ...(repoDir ? { KANBAN_TEST_PICK_DIRECTORY: repoDir } : {}),
       ...extraEnv,
     },
@@ -93,7 +91,6 @@ test("验收 1：四来源汇聚 —— 同一启动文件含 main/worker/render
   });
   try {
     const { app, win } = await launchApp(userData, repoDir, {
-      KANBAN_DISABLE_CODEX: "1",
       KANBAN_TEST_GATEWAY_URL: gw.baseUrl,
       KANBAN_TEST_SKILLS_HOME: join(repoRoot, "no-skills-home"),
     });

@@ -14,18 +14,18 @@ export const PACKAGED_SKIP_REASON =
 /** 代理变量名（本机代理可能失效；Pi 只连本机网关，整机用例一律去掉，避免出网请求被死代理拖住） */
 const PROXY_VARS = ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"];
 
-/** 打包应用启动 env：以测试进程 env 打底，去代理 + 隔离 userData + 三原生 CLI 禁用（回落 Fake，避免误触真实 CLI 探测） */
+/** 打包应用启动 env：以测试进程 env 打底，去代理 + 剥离测试用 Fake 开关 + 隔离 userData */
 export function packagedLaunchEnv(userData: string, extra: Record<string, string> = {}): Record<string, string> {
   const base: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
-    if (value !== undefined && !PROXY_VARS.includes(name)) base[name] = value;
+    if (value === undefined) continue;
+    if (PROXY_VARS.includes(name)) continue;
+    if (name === "KANBAN_TEST_FAKE_ADAPTER") continue;
+    base[name] = value;
   }
   return {
     ...base,
     KANBAN_USER_DATA: userData,
-    KANBAN_DISABLE_CODEX: "1",
-    KANBAN_DISABLE_CLAUDE: "1",
-    KANBAN_DISABLE_OPENCODE: "1",
     ...extra,
   };
 }
@@ -39,8 +39,8 @@ export async function launchPackagedApp(userData: string, extra: Record<string, 
 }
 
 /**
- * 以 Electron 原生 `--user-data-dir` 隔离拉起打包应用（不设 KANBAN_USER_DATA、不设 KANBAN_DISABLE_*、不设 KANBAN_TEST_BOOT_DRAFT_CLI）：
- * 用于生产装配验收（#105 AC2/AC3），避免任何测试隔离短路掩盖生产路径，同时不触碰本机用户真实 userData。
+ * 以 Electron 原生 `--user-data-dir` 隔离拉起打包应用（不设 KANBAN_USER_DATA、不设 KANBAN_TEST_FAKE_ADAPTER、不设 KANBAN_TEST_BOOT_DRAFT_CLI）：
+ * 用于生产装配验收（#105 / #107），避免任何测试隔离短路掩盖生产路径，同时不触碰本机用户真实 userData。
  */
 export async function launchPackagedAppWithUserDataDir(
   userDataDir: string,
@@ -51,7 +51,7 @@ export async function launchPackagedAppWithUserDataDir(
   for (const [name, value] of Object.entries(process.env)) {
     if (value === undefined) continue;
     if (PROXY_VARS.includes(name)) continue;
-    if (name === "KANBAN_USER_DATA" || name === "KANBAN_TEST_BOOT_DRAFT_CLI") continue;
+    if (name === "KANBAN_USER_DATA" || name === "KANBAN_TEST_BOOT_DRAFT_CLI" || name === "KANBAN_TEST_FAKE_ADAPTER") continue;
     env[name] = value;
   }
   const app = await _electron.launch({

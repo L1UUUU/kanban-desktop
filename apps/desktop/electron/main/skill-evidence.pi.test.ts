@@ -32,7 +32,7 @@ import { createHostedSessionProcesses, createSessionLifecycle, type SessionLifec
 import { createWorkerLossHandler } from "./worker-loss";
 import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
-const ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_TEST_SKILLS_HOME", "KANBAN_DISABLE_CODEX", "KANBAN_DISABLE_CLAUDE", "KANBAN_DISABLE_OPENCODE"] as const;
+const ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_TEST_SKILLS_HOME"] as const;
 const savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
 const roots: string[] = [];
 const dbs: SqliteDb[] = [];
@@ -146,9 +146,6 @@ async function makeRig(): Promise<Rig> {
 
   const gw = await startTestGateway({ catalog: [usableModelEntry()], chat: textStream(["好"]) });
   gateways.push(gw);
-  process.env.KANBAN_DISABLE_CODEX = "1";
-  process.env.KANBAN_DISABLE_CLAUDE = "1";
-  process.env.KANBAN_DISABLE_OPENCODE = "1";
   process.env.KANBAN_TEST_GATEWAY_URL = gw.baseUrl;
   process.env.KANBAN_TEST_SKILLS_HOME = home;
 

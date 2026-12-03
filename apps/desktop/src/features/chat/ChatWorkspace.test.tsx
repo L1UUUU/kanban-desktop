@@ -198,7 +198,7 @@ function mount(
         transport={tr}
         projects={projects}
         demoCwd={DEMO_CWD}
-        bootDraftCli={opts?.bootDraftCli}
+        bootDraftCli={opts && "bootDraftCli" in opts ? opts.bootDraftCli : "fake"}
         onController={onController}
         configPath={opts?.configPath ?? null}
         onSetView={opts?.onSetView}

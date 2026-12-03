@@ -124,7 +124,7 @@ describe("session:setPermMode（#102 / US07）", () => {
 
     // 启动收养：按库里的档位把会话交给 adapter（恢复后按它判定）
     const adopted: AdoptSessionInput[] = [];
-    const procs = { adopt: async (input: AdoptSessionInput & { cli: string }) => void adopted.push(input) } as unknown as SessionProcesses;
+    const procs = { adopt: async (input: AdoptSessionInput & { cli: string }) => void adopted.push(input), isSupportedCli: () => true } as unknown as SessionProcesses;
     await createSessionLifecycle({ sessions: fresh, procs }).adoptRestored();
     expect(adopted).toHaveLength(1);
     expect(adopted[0]).toMatchObject({ sessionId, permMode: "full" });

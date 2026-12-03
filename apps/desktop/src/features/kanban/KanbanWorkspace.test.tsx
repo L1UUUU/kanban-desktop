@@ -170,7 +170,7 @@ const DEMO_CWD = join(tmpdir(), "kb-fake-demo");
 /** 挂载 AppShell（App 的可注入骨架：视图切换 + 侧栏看板入口 + kanban controller）并暴露 chat controller */
 function mountApp(transport: ChatTransport) {
   const holder: { controller?: ChatController } = {};
-  render(<AppShell transport={transport} demoCwd={DEMO_CWD} onChatController={(c) => (holder.controller = c)} />);
+  render(<AppShell transport={transport} demoCwd={DEMO_CWD} bootDraftCli="fake" onChatController={(c) => (holder.controller = c)} />);
   return {
     ctl: (): ChatController => {
       if (!holder.controller) throw new Error("controller 未就绪");

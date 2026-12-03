@@ -33,9 +33,8 @@ async function launchApp(userData: string, repoDir: string, claudeCfg: string): 
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
+      KANBAN_TEST_FAKE_ADAPTER: "1",
       KANBAN_TEST_BOOT_DRAFT_CLI: "claude",
-      KANBAN_DISABLE_CLAUDE: "1",
-      KANBAN_DISABLE_OPENCODE: "1",
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
       CLAUDE_CONFIG_DIR: claudeCfg,
     },

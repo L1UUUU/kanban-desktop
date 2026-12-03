@@ -2,7 +2,6 @@
 import { randomUUID } from "node:crypto";
 import type { AdapterEvent, ChatEvent, TranscriptEvent } from "@kanban/ipc-schema";
 import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type DisposeInput, type OneShotCall, type ResolveApprovalInput, type SendTurnInput, type SetModelInput, type SetPermModeInput } from "./adapter";
-import { REAL_CLI_KINDS } from "./exe-registry";
 
 /** Router 构造工厂：cli → adapter（不支持该 CLI 时抛 AdapterError） */
 export type AdapterFactory = (cli: string) => CliAdapter;
@@ -32,9 +31,9 @@ export class AdapterRouter implements CliAdapter {
   readonly capabilities: AdapterCapabilities;
 
   constructor(private readonly factory: AdapterFactory) {
-    // 预热常见 CLI 拿能力并集（fake + 注册表真实 CLI，名单单源 = CLI_REGISTRY，arch D5）
+    // 预热当前启用的运行时拿能力并集（生产只启用 pi，测试工厂可含 fake；未支持 CLI 抛错自动跳过）
     const probes: CliAdapter[] = [];
-    for (const cli of ["fake", ...REAL_CLI_KINDS]) {
+    for (const cli of ["pi", "fake"]) {
       try {
         probes.push(factory(cli));
       } catch {

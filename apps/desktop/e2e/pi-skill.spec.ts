@@ -48,7 +48,7 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string; h
   return { userData, repoDir, repoRoot, home };
 }
 
-/** 启动应用（开发态构建；userData 隔离；三原生 CLI 回落 Fake） */
+/** 启动应用（开发态构建；userData 隔离） */
 async function launch(userData: string, repoDir: string, home: string, gatewayUrl: string): Promise<{ app: ElectronApplication; win: Page }> {
   const base: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
@@ -59,9 +59,6 @@ async function launch(userData: string, repoDir: string, home: string, gatewayUr
     env: {
       ...base,
       KANBAN_USER_DATA: userData,
-      KANBAN_DISABLE_CODEX: "1",
-      KANBAN_DISABLE_CLAUDE: "1",
-      KANBAN_DISABLE_OPENCODE: "1",
       KANBAN_TEST_PICK_DIRECTORY: repoDir,
       KANBAN_TEST_GATEWAY_URL: gatewayUrl,
       KANBAN_TEST_SKILLS_HOME: home,

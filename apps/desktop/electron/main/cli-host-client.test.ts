@@ -164,33 +164,25 @@ describe("CliHostClient 命令失败与白名单摘要（#54 spec #52 G 节 M5�
   });
 });
 
-describe("buildWorkerEnv（issue #73 env 显式化）", () => {
-  it("base 打底全保留：用户/测试手设 env（KANBAN_DISABLE_*、KANBAN_CODEX_MODEL 等）逐键继承；config 有值时叠加覆盖用户手设（与旧 process.env 突变语义一致）", () => {
+describe("buildWorkerEnv（issue #73 env 显式化；#107 移除退役原生 CLI *_BIN 传参）", () => {
+  it("base 打底全保留：用户/测试手设 env（KANBAN_TEST_GATEWAY_URL、KANBAN_CODEX_MODEL 等）逐键继承；KANBAN_DATA_DIR 无条件覆盖写入", () => {
     const env = buildWorkerEnv(
-      { dataDir: "C:\\ud", codexExe: "C:\\cx.exe" },
-      { PATH: "p1", KANBAN_DISABLE_CLAUDE: "1", KANBAN_CODEX_MODEL: "gpt-6-luna", KANBAN_CODEX_BIN: "user-set" },
+      { dataDir: "C:\\ud", magpieDefaultAddr: "127.0.0.1:4200" },
+      { PATH: "p1", KANBAN_TEST_GATEWAY_URL: "http://127.0.0.1:9000", KANBAN_CODEX_MODEL: "gpt-6-luna", KANBAN_DATA_DIR: "old" },
     );
     expect(env).toEqual({
       PATH: "p1",
-      KANBAN_DISABLE_CLAUDE: "1",
+      KANBAN_TEST_GATEWAY_URL: "http://127.0.0.1:9000",
       KANBAN_CODEX_MODEL: "gpt-6-luna",
-      KANBAN_CODEX_BIN: "C:\\cx.exe",
       KANBAN_DATA_DIR: "C:\\ud",
+      KANBAN_MAGPIE_DEFAULT_ADDR: "127.0.0.1:4200",
     });
   });
 
-  it("config 缺省（null/undefined/空串）不写对应 _BIN：用户手设值不被清空", () => {
-    const env = buildWorkerEnv(
-      { dataDir: "C:\\ud", codexExe: null, claudeExe: undefined, opencodeExe: "" },
-      { KANBAN_CLAUDE_BIN: "user-claude" },
-    );
-    expect(env).toEqual({ KANBAN_CLAUDE_BIN: "user-claude", KANBAN_DATA_DIR: "C:\\ud" });
-  });
-
   it("纯函数不突变 base：Main 进程 env 保持干净", () => {
-    const base: NodeJS.ProcessEnv = { KANBAN_CODEX_BIN: "user-set" };
-    buildWorkerEnv({ dataDir: "C:\\ud", codexExe: "C:\\cx.exe" }, base);
-    expect(base).toEqual({ KANBAN_CODEX_BIN: "user-set" });
+    const base: NodeJS.ProcessEnv = { KANBAN_DATA_DIR: "user-set" };
+    buildWorkerEnv({ dataDir: "C:\\ud", magpieDefaultAddr: "127.0.0.1:4200" }, base);
+    expect(base).toEqual({ KANBAN_DATA_DIR: "user-set" });
   });
 
   it("config magpie.defaultAddr 经 KANBAN_MAGPIE_DEFAULT_ADDR 传给 worker（#101）；未配置时不写该键", () => {

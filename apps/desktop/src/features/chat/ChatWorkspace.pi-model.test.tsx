@@ -203,14 +203,15 @@ describe("测试开关：启动演示草稿改用 Pi（整机走查的入口，K
     expect(pi.requests.some((r) => r.channel === "session:create")).toBe(false);
   });
 
-  it("不传开关时仍是 Fake 演示草稿（combobox，不是 Pi 选择器）", async () => {
-    const fake = makeTransport(empty, [READY_AB]);
-    mount(fake);
-    await fake.flush();
-    await fake.flush();
-    await waitFor(() => expect(screen.getByTestId("draft-pane")).toBeTruthy());
+  it("不传开关时（生产装配）：无项目无会话保持原型 F0 空态「暂无会话」，不打开 Fake 演示草稿", async () => {
+    const prod = makeTransport(empty, [READY_AB]);
+    mount(prod);
+    await prod.flush();
+    await prod.flush();
+    expect(screen.queryByTestId("draft-pane")).toBeNull();
     expect(screen.queryByTestId("pi-model-chip")).toBeNull();
-    expect(screen.getByRole("combobox", { name: "模型选择" })).toBeTruthy();
+    expect(screen.getAllByText("暂无会话").length).toBeGreaterThan(0);
+    expect(prod.modelCalls).toEqual([]);
   });
 });
 

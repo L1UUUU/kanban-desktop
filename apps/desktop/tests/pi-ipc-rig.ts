@@ -113,7 +113,7 @@ export interface PiIpcRig {
   chatRequests(): number;
 }
 
-const SAVED_ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_DISABLE_CODEX", "KANBAN_DISABLE_CLAUDE", "KANBAN_DISABLE_OPENCODE"] as const;
+const SAVED_ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL"] as const;
 const savedEnv = Object.fromEntries(SAVED_ENV_KEYS.map((k) => [k, process.env[k]]));
 const roots: string[] = [];
 const dbs: SqliteDb[] = [];
@@ -162,10 +162,7 @@ export async function makePiIpcRig(
 
   const gw = await startTestGateway({ catalog: [usableModelEntry()], chat: buildChat({ cwd, dataDir }) });
   gateways.push(gw);
-  // 三原生 CLI 回落 Fake（工厂预热不触真实 exe 探测）；网关地址经 env 交给 Worker 侧工厂
-  process.env.KANBAN_DISABLE_CODEX = "1";
-  process.env.KANBAN_DISABLE_CLAUDE = "1";
-  process.env.KANBAN_DISABLE_OPENCODE = "1";
+  // 网关地址经 env 交给 Worker 侧工厂
   process.env.KANBAN_TEST_GATEWAY_URL = options.gatewayUrl ?? gw.baseUrl;
 
   const workers: PiWorker[] = [];

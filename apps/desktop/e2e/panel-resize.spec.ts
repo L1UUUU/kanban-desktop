@@ -13,8 +13,8 @@ async function launchApp(userData: string): Promise<{ app: ElectronApplication; 
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
-      KANBAN_DISABLE_CLAUDE: "1",
-      KANBAN_DISABLE_OPENCODE: "1",
+      KANBAN_TEST_FAKE_ADAPTER: "1",
+      KANBAN_TEST_BOOT_DRAFT_CLI: "fake",
     },
   });
   const win = await app.firstWindow();

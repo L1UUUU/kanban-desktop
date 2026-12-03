@@ -26,14 +26,8 @@ import {
 export interface CliHostClientOptions {
   /** worker bundle 绝对路径（out/main/cli-host-worker.js） */
   workerPath: string;
-  /** 模型探测缓存目录（userData，经 fork env 显式传给 worker） */
+  /** 应用数据目录（userData，经 fork env 显式传给 worker；Pi 会话历史与专属目录的根） */
   dataDir: string;
-  /** config cliExe.codex 手动覆盖（经 fork env 显式传给 worker） */
-  codexExe?: string | null;
-  /** config cliExe.claude 手动覆盖（经 fork env 显式传给 worker） */
-  claudeExe?: string | null;
-  /** config cliExe.opencode 手动覆盖（经 fork env 显式传给 worker） */
-  opencodeExe?: string | null;
   /** config magpie.defaultAddr：Magpie 回退默认地址（#101，经 fork env KANBAN_MAGPIE_DEFAULT_ADDR 显式传给 worker 的 Pi 发现流程） */
   magpieDefaultAddr?: string;
   /** 全量 dispose 后等 worker 自行退出的上限 ms（超时 kill 兜底；与退出序列 graceMs 对齐，缺省 3000） */
@@ -90,19 +84,16 @@ function workerExitedError(detail: string): Error {
 }
 
 /**
- * worker env 构造（issue #73 纯函数）：以 base（缺省 Main 进程 env）打底叠加 config 传参键。
- * config 覆盖用户手设 env（与旧 process.env 突变语义一致）；KANBAN_DATA_DIR 无条件写、三个 _BIN 仅在 config 有值时写。
+ * worker env 构造（issue #73 纯函数；#107 去掉已退役三 CLI 的 *_BIN 传参）：以 base（缺省 Main 进程 env）打底叠加 config 传参键。
+ * KANBAN_DATA_DIR 无条件写、KANBAN_MAGPIE_DEFAULT_ADDR 仅在 config 有值时写。
  */
 export function buildWorkerEnv(
-  options: Pick<CliHostClientOptions, "dataDir" | "codexExe" | "claudeExe" | "opencodeExe" | "magpieDefaultAddr">,
+  options: Pick<CliHostClientOptions, "dataDir" | "magpieDefaultAddr">,
   base: NodeJS.ProcessEnv = process.env,
 ): NodeJS.ProcessEnv {
   return {
     ...base,
     KANBAN_DATA_DIR: options.dataDir,
-    ...(options.codexExe ? { KANBAN_CODEX_BIN: options.codexExe } : {}),
-    ...(options.claudeExe ? { KANBAN_CLAUDE_BIN: options.claudeExe } : {}),
-    ...(options.opencodeExe ? { KANBAN_OPENCODE_BIN: options.opencodeExe } : {}),
     ...(options.magpieDefaultAddr ? { KANBAN_MAGPIE_DEFAULT_ADDR: options.magpieDefaultAddr } : {}),
   };
 }

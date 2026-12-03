@@ -49,7 +49,7 @@ interface WireEvent {
 type ToolCall = { name: string; arguments: Record<string, unknown> };
 const write = (path: string, content: string): ToolCall => ({ name: "write", arguments: { path, content } });
 
-/** 启动应用（开发态构建；userData 隔离；三原生 CLI 回落 Fake） */
+/** 启动应用（开发态构建；userData 隔离） */
 async function launch(userData: string, env: Record<string, string>): Promise<{ app: ElectronApplication; win: Page }> {
   const base: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
@@ -57,7 +57,7 @@ async function launch(userData: string, env: Record<string, string>): Promise<{ 
   }
   const app = await _electron.launch({
     args: [join(__dirname, "..")],
-    env: { ...base, KANBAN_USER_DATA: userData, KANBAN_DISABLE_CODEX: "1", KANBAN_DISABLE_CLAUDE: "1", KANBAN_DISABLE_OPENCODE: "1", ...env },
+    env: { ...base, KANBAN_USER_DATA: userData, ...env },
   });
   const win = await app.firstWindow();
   return { app, win };

@@ -126,6 +126,7 @@ function makeProcs(
       calls.push(`perm:${input.sessionId}:${input.permMode}`);
       if (fails.setPermMode) throw new AdapterError("E_SESSION_NOT_FOUND", "会话不存在（注入）");
     },
+    isSupportedCli: () => true,
     // arch C11 全量形态：lifecycle 编排不消费（退出序列专用），fake 仅记录保持接口完整
     disposeAll: async () => {
       calls.push("dispose-all");

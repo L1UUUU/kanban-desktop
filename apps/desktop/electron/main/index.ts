@@ -18,6 +18,7 @@ import {
 import {
   AdapterRouter,
   createDesktopAdapterFactory,
+  isActiveStructuredCli,
   type CliAdapter,
 } from "@kanban/cli-host";
 import { TrackerEngine } from "@kanban/tracker";
@@ -73,9 +74,6 @@ function createHostedAdapter(appConfig: AppConfig): CliAdapter {
       return new CliHostClient({
         workerPath,
         dataDir,
-        codexExe: appConfig.cliExe.codex,
-        claudeExe: appConfig.cliExe.claude,
-        opencodeExe: appConfig.cliExe.opencode,
         magpieDefaultAddr: appConfig.magpie.defaultAddr,
         fullDisposeWaitMs: appConfig.shutdown.graceMs,
         log: logKind,
@@ -89,12 +87,12 @@ function createHostedAdapter(appConfig: AppConfig): CliAdapter {
     }
   }
   return new AdapterRouter(
-    // #54：进程内回退形态同一工厂注入点同目标替换 —— CLI stderr 亦可达 Logger（归 worker source，spec #52 C 节）
-    createDesktopAdapterFactory({ codexExe: appConfig.cliExe.codex, claudeExe: appConfig.cliExe.claude, opencodeExe: appConfig.cliExe.opencode, magpieDefaultAddr: appConfig.magpie.defaultAddr, cacheDir: dataDir, log: logKindAsWorker }),
+    // #54：进程内回退形态同一工厂注入点同目标替换 —— Worker 诊断亦可达 Logger（归 worker source，spec #52 C 节）
+    createDesktopAdapterFactory({ magpieDefaultAddr: appConfig.magpie.defaultAddr, cacheDir: dataDir, log: logKindAsWorker }),
   );
 }
 
-// Adapter 门面：fake/codex/claude/opencode 经 CliHost 分发（utilityProcess 托管；KANBAN_DISABLE_CODEX/KANBAN_DISABLE_CLAUDE/KANBAN_DISABLE_OPENCODE=1 时对应 CLI 回落 Fake 演示模式）
+// Adapter 门面：生产装配经 CliHost 分发到内嵌 Pi 运行时（utilityProcess 托管；Fake 仅在测试开关 KANBAN_TEST_FAKE_ADAPTER=1 下可达）
 let adapter: CliAdapter;
 
 let mainWindow: BrowserWindow | null = null;
@@ -242,8 +240,13 @@ app.whenReady().then(async () => {
   // #95（ADR 0003 决策 2 摘要段）：首轮 idle 触发一次性异步摘要，完成经 session:event 轻通道推送刷新侧栏
   // #100：同一轻通道另承载 Worker 失联判定（会话置断开）的通知 renderer
   const sendSessionEvent = createValidatedSender(sessionEventSchema, "session:event", getMainWindow);
-  // #100 / ID02：Worker 失联处理——受影响的结构化会话统一置断开并通知 renderer（恢复入口 = 断开态；不自动重发）
-  handleWorkerLoss = createWorkerLossHandler({ sessions, notify: sendSessionEvent, log: logger.log });
+  // #100 / ID02：Worker 失联处理——受影响的结构化会话统一置断开并通知 renderer（恢复入口 = 断开态；不自动重发；#107 只处理当前启用的运行时）
+  handleWorkerLoss = createWorkerLossHandler({
+    sessions,
+    notify: sendSessionEvent,
+    isSupportedCli: (cli) => isActiveStructuredCli(cli),
+    log: logger.log,
+  });
   // arch C10：chat:event 载荷已在 adapter-events 事件泵出站过 adapterEventSchema 校验（parse 前置），发送器走免二次校验变体
   const sendChatEvent = createPassthroughSender<AdapterEvent>("chat:event", getMainWindow);
   adapter.subscribe(

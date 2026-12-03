@@ -13,8 +13,8 @@ if (!port) {
   process.exit(1);
 }
 
-// #99（DECISIONS P4 修正 1）：Pi 专属环境兜底——worker 进程 env 里覆盖 PI_CODING_AGENT_DIR / PI_OFFLINE 两个 Pi 专属变量，
-// 把 SDK 未显式覆盖的路径收进 Kanban 自有目录并禁止模型目录联网；其余 env（代理、各家 key）原样保留给现有三 CLI
+// #99 / #107（DECISIONS §5 P4）：Worker 进程级环境清理——覆写 PI_CODING_AGENT_DIR / PI_OFFLINE=1，
+// 并剥离代理与各家模型 provider 凭据变量（原生 CLI 适配已退役，Worker 内只运行 Pi，只连同机 Magpie 网关）
 if (process.env.KANBAN_DATA_DIR) applyPiProcessEnv(process.env, resolvePiPaths(process.env.KANBAN_DATA_DIR));
 
 // #54（spec #52 B 节）：诊断上报目标 —— (kind, detail) 2 参回调签名不变，改为向父端口发 {log} 消息（与事件/命令响应/停机消息并列，不进 HostCommand；级别映射与落盘归 Main，本文件保持纯 Node，ADR-0001）

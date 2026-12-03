@@ -57,12 +57,21 @@ function defaultUserClaudeDir(): string {
 /** 会话通道 handler 子表（#6/#58/#59/#62） */
 export const sessionHandlers: SubChannelHandlers<SessionRequest, IpcResult, IpcDeps> = {
   "session:list": async (req, deps) => {
-    const rows = deps.sessions.list(req.projectId).map(toSessionRow);
+    const rows = deps.sessions
+      .list(req.projectId)
+      .filter((r) => deps.lifecycle.isVisibleSession(r))
+      .map(toSessionRow);
     return { ok: true, sessions: rows };
   },
   "session:archivedList": async (_req, deps) => {
-    // #58 归档视图（设置面板用）：含归档时间等展示字段
-    return { ok: true, sessions: deps.sessions.listArchived().map(toSessionRow) };
+    // #58 归档视图（设置面板用）：含归档时间等展示字段；#107 排除已退役原生 CLI 行（数据留库但不展示为可恢复）
+    return {
+      ok: true,
+      sessions: deps.sessions
+        .listArchived()
+        .filter((r) => deps.lifecycle.isVisibleSession(r))
+        .map(toSessionRow),
+    };
   },
   "session:archive": async (req, deps) => {
     // #58 归档编排（spec #57 D 节）：编排主体在 session-lifecycle（#70 C2 唯一写者，与 #64 自动归档引擎共用同一实现）；此处仅未知会话错误形状

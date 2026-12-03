@@ -37,15 +37,13 @@ function makeRepoWithChanges(): { repoDir: string; root: string } {
   return { repoDir, root };
 }
 
-/** 启动应用（Fake 演示链路 + userData 隔离 + 固定注册目录） */
+/** 启动应用（userData 隔离 + 固定注册目录） */
 async function launchApp(userData: string, projectDir?: string): Promise<{ app: ElectronApplication; win: Page }> {
   const app = await _electron.launch({
     args: [join(__dirname, "..")],
     env: {
       ...process.env,
       KANBAN_USER_DATA: userData,
-      KANBAN_DISABLE_CLAUDE: "1",
-      KANBAN_DISABLE_OPENCODE: "1",
       ...(projectDir ? { KANBAN_TEST_PICK_DIRECTORY: projectDir } : {}),
     },
   });

@@ -1,9 +1,9 @@
 // 用途：会话生命周期唯一编排写者（issue #70 C2，spec #57 D 节）—— 归档/取消归档/删除三编排自 ipc.ts、PTY 终端事件落库自 index.ts sink、启动收养编排自 shutdown.ts 收敛于此，进程能力经 SessionProcesses seam 注入（生产 = adapter/PTY 宿主分派，测试 = fake）；session-store 保持纯数据面（status 流转决策全在此，落库经 store）；arch C11 起 seam 扩全量形态 disposeAll/killAll（退出序列 shutdown 亦经此分派，「structured→adapter / pty→宿主」分派知识单点在此）；arch C12 起 create 侧编排收进（session:create/terminal:create 的「原生创建/占位落库/标题派生/首条消息/失败回滚」自 ipc 路由表迁入，insert/delete 生产写路径唯一经此——失败回滚与 remove 走同一「终止+删行」尾部，create/cancelCreate 对偶）
-import { AdapterError, findPiSessionFile, resolvePiPaths, type AdoptSessionInput, type CliAdapter, type CreateSessionInput, type SendTurnInput, type SetPermModeInput } from "@kanban/cli-host";
+import { AdapterError, findPiSessionFile, isActiveStructuredCli, resolvePiPaths, type AdoptSessionInput, type CliAdapter, type CreateSessionInput, type SendTurnInput, type SetPermModeInput } from "@kanban/cli-host";
 import { defaultSessionTitle, type CliKind, type ErrorCode, type PermMode, type TerminalCommand } from "@kanban/ipc-schema";
 import type { LogFn } from "./logger";
 import type { PtyHost, SpawnRequest, SpawnResult } from "./pty-host";
-import type { SessionStore } from "./session-store";
+import type { SessionRecord, SessionStore } from "./session-store";
 import { deriveTitle } from "./title-derive";
 
 /** 进程能力 seam：结构化会话创建/首条发送/中断/受控终止/收养登记与 PTY 启动/写入/终止（两个 adapter——生产分派与测试 fake，真 seam）；arch D2 起 create/adopt 的 cli 为 main 域字段（经 adapter.forCli(cli) 句柄进入目录级命令，adapter 单实现 input 不含 cli） */
@@ -30,6 +30,8 @@ export interface SessionProcesses {
   hasPersistedHistory(rec: { id: string; cli: string; nativeSessionId: string | null }): boolean;
   /** 会话级权限档位下发到运行时（#102 / US07）：运行中切档，下一个工具动作即按新档位判定；不支持的运行时只记录会话档位 */
   setPermMode(input: SetPermModeInput): Promise<void>;
+  /** 运行时种类过滤（#107 / DECISIONS §3）：生产装配仅认当前启用的结构化运行时（pi），旧 codex/claude/opencode 行不被收养、不展示为可恢复会话 */
+  isSupportedCli(cli: string): boolean;
 }
 
 /** 生产 SessionProcesses 装配（index.ts 装配现场与测试夹具共用同一分派）：structured → adapter.forCli(cli) 目录句柄 createSession/adoptSession + sendTurn/interruptTurn/dispose；pty → 宿主 spawn/write/kill（lifecycle 仅对 structured 调 adopt，pty 无进程恢复能力）；arch C11 起全量形态 disposeAll/killAll 承载退出序列（lifecycle 编排不消费） */
@@ -57,16 +59,18 @@ export function createAdapterSessionProcesses(
     writeTerminal: (terminalId, data) => pty.write(terminalId, data),
     disposeAll: () => adapter.dispose(),
     killAll: () => pty.killAll(),
-    // Fake 与三原生 CLI 没有 Kanban 自有的持久历史可查：回执丢失一律按未落盘处理（回滚，既有语义）
+    // Fake 与非 Pi 夹具没有 Kanban 自有的持久历史可查：回执丢失一律按未落盘处理（回滚，既有语义）
     hasPersistedHistory: () => false,
     setPermMode: (input) => adapter.setPermMode(input),
+    isSupportedCli: () => true,
   };
 }
 
 /**
- * 生产装配（index.ts）：通用分派 + Pi 持久历史探针。Pi 会话的历史文件由 Pi 在首条 user / assistant 消息落盘时创建，
+ * 生产装配（index.ts）：通用分派 + Pi 持久历史探针 + 运行时种类过滤。Pi 会话的历史文件由 Pi 在首条 user / assistant 消息落盘时创建，
  * 位于 <dataDir>/pi-sessions/<时间戳>_<Pi 会话 id>.jsonl（ADR 0005 实施记录）；「文件存在」即「首条已落盘」——
  * SDK 先持久化用户消息再发首个模型请求，所以文件不存在时也还没有任何模型请求发出，回滚重发是安全的。
+ * isSupportedCli 走 isActiveStructuredCli：生产只放行 pi，旧 codex/claude/opencode 会话行不被 Fake 收养、不展示为可恢复（数据原样留库）。
  */
 export function createHostedSessionProcesses(
   adapter: CliAdapter,
@@ -77,6 +81,7 @@ export function createHostedSessionProcesses(
   return {
     ...createAdapterSessionProcesses(adapter, pty),
     hasPersistedHistory: (rec) => rec.cli === "pi" && rec.nativeSessionId !== null && findPiSessionFile(sessionsDir, rec.nativeSessionId) !== null,
+    isSupportedCli: (cli) => isActiveStructuredCli(cli),
   };
 }
 
@@ -149,6 +154,8 @@ export interface SessionLifecycle {
   adoptRestored(): Promise<void>;
   /** 会话级权限档位变更（#102 / US07）：先下发到运行时（失败原样抛出、不落库——界面回滚），成功后写回 sessions.perm_mode（重启 / 恢复按它读回） */
   setPermMode(id: string, permMode: PermMode): Promise<void>;
+  /** 某会话行是否在当前运行环境可见 / 可恢复（#107：PTY 恒可见，结构化行按 isSupportedCli 过滤；旧原生 CLI 行数据留库但不展示为可恢复会话） */
+  isVisibleSession(rec: Pick<SessionRecord, "kind" | "cli">): boolean;
 }
 
 /** 编排内 best-effort 步骤：失败只记 warn 不阻断（进程已死等不应挡住归档/删除）——自 ipc.ts 随迁，日志 scope/文案逐字不变 */
@@ -286,8 +293,11 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
     async unarchive(id): Promise<{ outcome: "restored" | "noop" }> {
       const rec = deps.sessions.get(id);
       if (rec == null || rec.archivedAt == null) return { outcome: "noop" }; // 未归档 no-op（不写活跃时间）
-      // 结构化先重新登记可恢复句柄：adopt 抛错（含 CLI 不支持）原地传播——留在归档态由 ipc 层报错，可重试
+      // 结构化先重新登记可恢复句柄：已退役运行时或 adopt 抛错原地传播——留在归档态由 ipc 层报错
       if (rec.kind === "structured") {
+        if (!deps.procs.isSupportedCli(rec.cli)) {
+          throw new AdapterError("E_INTERNAL", `已退出的原生 CLI 会话不支持恢复：${rec.cli}`);
+        }
         await deps.procs.adopt({
           sessionId: rec.id,
           nativeSessionId: rec.nativeSessionId ?? "",
@@ -328,8 +338,11 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
 
     async adoptRestored(): Promise<void> {
       // #58：启动收养走全量查询但跳过已归档行——各 adapter 对重复 adopt 报「会话已存在」，
-      // 已归档会话留待取消归档时按需 adopt（session:unarchive），避免登记冲突
-      const rows = deps.sessions.listAll().filter((r) => r.kind === "structured" && r.archivedAt == null);
+      // 已归档会话留待取消归档时按需 adopt（session:unarchive），避免登记冲突；
+      // #107（DECISIONS §3）：按运行时种类过滤——已退役原生 CLI 行（codex/claude/opencode）不收养、不落库改写，数据原样保留
+      const rows = deps.sessions
+        .listAll()
+        .filter((r) => r.kind === "structured" && r.archivedAt == null && deps.procs.isSupportedCli(r.cli));
       for (const r of rows) {
         const input: AdoptSessionInput & { cli: string } = {
           sessionId: r.id,
@@ -361,6 +374,10 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
       // 先运行时后落库：运行时拒绝（会话已不存在等）时库与界面都保持原值；成功后库与在线会话一致
       await deps.procs.setPermMode({ sessionId: id, permMode });
       deps.sessions.updatePermMode(id, permMode);
+    },
+
+    isVisibleSession(rec): boolean {
+      return rec.kind === "pty" || deps.procs.isSupportedCli(rec.cli);
     },
   };
 }

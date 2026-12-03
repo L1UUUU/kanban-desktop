@@ -61,13 +61,13 @@ function makeFixture(prefix = "kb-sw"): { userData: string; repoDir: string; rep
   return { userData, repoDir, repoRoot };
 }
 
-/** 启动开发态应用（绝不设 KANBAN_TEST_BOOT_DRAFT_CLI / KANBAN_DISABLE_*，验生产默认 Pi 入口与未接线残留扫描） */
+/** 启动开发态应用（绝不设 KANBAN_TEST_BOOT_DRAFT_CLI / KANBAN_TEST_FAKE_ADAPTER，验生产默认 Pi 入口与未接线残留扫描） */
 async function launchDefaultApp(userData: string, extra: Record<string, string> = {}): Promise<{ app: ElectronApplication; win: Page }> {
   const base: Record<string, string> = {};
   for (const [name, value] of Object.entries(process.env)) {
     if (value === undefined) continue;
     if (PROXY_VARS.includes(name)) continue;
-    if (name === "KANBAN_TEST_BOOT_DRAFT_CLI" || name.startsWith("KANBAN_DISABLE_")) continue;
+    if (name === "KANBAN_TEST_BOOT_DRAFT_CLI" || name === "KANBAN_TEST_FAKE_ADAPTER") continue;
     base[name] = value;
   }
   const app = await _electron.launch({

@@ -498,11 +498,11 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
 
 /**
  * 启动自举：恢复 DB 历史会话（统一断开态）；自动选中当前项目（issue #86：无=无项目会话）下最近活跃的
- * 未归档结构化会话——只选中不恢复（不读历史、不拉起 CLI 进程，恢复横幅常驻），用户先手（已选中会话/已开
- * 任一类草稿）则让位跳过；无项目且无会话时打开演示草稿（#59：不落库，发第一条消息才成会话；运行时缺省 Fake，
- * 测试开关 KANBAN_TEST_BOOT_DRAFT_CLI 可改为其它——#101 整机走查用它打开 Pi 草稿）
+ * 未归档结构化会话——只选中不恢复（不读历史、不拉起进程，恢复横幅常驻），用户先手（已选中会话/已开
+ * 任一类草稿）则让位跳过；无项目且无会话时仅当显式传入测试开关 bootDraftCli（KANBAN_TEST_BOOT_DRAFT_CLI）
+ * 才打开演示草稿（#107 生产装配不自动打开 Fake 演示草稿，保持原型 F0 空态「暂无会话」）。
  */
-async function bootstrap(transport: ChatTransport, store: ChatStore, demoCwd: string, bootDraftCli: CliKind = "fake"): Promise<void> {
+async function bootstrap(transport: ChatTransport, store: ChatStore, demoCwd: string, bootDraftCli?: CliKind): Promise<void> {
   const [projRes, sessRes] = await Promise.all([
     transport.invoke({ channel: "project:list" }),
     transport.invoke({ channel: "session:list" }),
@@ -518,7 +518,7 @@ async function bootstrap(transport: ChatTransport, store: ChatStore, demoCwd: st
     if (target) store.setActive(target);
   }
   const hasProjects = projRes.ok && (projRes.projects?.length ?? 0) > 0;
-  if (!hasProjects && store.getSnapshot().sessions.length === 0) {
+  if (!hasProjects && store.getSnapshot().sessions.length === 0 && bootDraftCli) {
     // Fake 演示草稿带显式草稿名；其它运行时（测试开关）不命名，提示行占位名由 defaultSessionTitle 派生
     store.openDraft({ cli: bootDraftCli, cwd: demoCwd, ...(bootDraftCli === "fake" ? { title: "演示会话 · Fake" } : {}) });
   }
