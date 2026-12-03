@@ -20,6 +20,7 @@ import {
   type RunOnceResult,
   type SendTurnInput,
   type SetModelInput,
+  type SetPermModeInput,
 } from "@kanban/cli-host";
 
 export interface CliHostClientOptions {
@@ -205,6 +206,11 @@ export class CliHostClient implements CliAdapter {
   /** 会话中途切换模型（issue #79）：返回下一轮实际生效的模型名（claude 为 set_model 响应实际名，其余回显请求值） */
   async setModel(input: SetModelInput): Promise<{ model: string }> {
     return this.send({ kind: "setModel", payload: input });
+  }
+
+  /** 会话级权限档位变更（#102）：worker 内 router → 所属 adapter；下一次工具调用即按新档位判定 */
+  async setPermMode(input: SetPermModeInput): Promise<void> {
+    return this.send({ kind: "setPermMode", payload: input });
   }
 
   /** #95 / ADR 0003：一次性标题摘要（worker 内 router → adapter；返回值经命令往返，不入 ChatEvent 事件流；null = 无摘要能力） */

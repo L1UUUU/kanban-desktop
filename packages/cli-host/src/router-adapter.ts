@@ -1,7 +1,7 @@
 // 用途：AdapterRouter —— 多 CLI 分发门面：目录级四命令（createSession/listModels/listCommands/adoptSession）经 forCli(cli) 句柄按 CLI 分发并登记路由，其余 C1 会话级方法按 sessionId 路由（ipc 单 adapter 注入位不变）；「cli 缺省 → fake」兜底单点在此（arch D2）
 import { randomUUID } from "node:crypto";
 import type { AdapterEvent, ChatEvent, TranscriptEvent } from "@kanban/ipc-schema";
-import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type DisposeInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput } from "./adapter";
+import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type DisposeInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput, type SetPermModeInput } from "./adapter";
 import { REAL_CLI_KINDS } from "./exe-registry";
 
 /** Router 构造工厂：cli → adapter（不支持该 CLI 时抛 AdapterError） */
@@ -84,6 +84,11 @@ export class AdapterRouter implements CliAdapter {
   /** 会话中途切换模型（issue #79）：按 sessionId 路由到所属 Adapter（三 CLI 统一 idle 可切、下一轮生效语义在各实现内） */
   async setModel(input: SetModelInput): Promise<{ model: string }> {
     return this.route(input.sessionId).setModel(input);
+  }
+
+  /** 会话级权限档位变更（#102）：按 sessionId 路由到所属 Adapter（三档判定由各实现在工具执行前落实） */
+  async setPermMode(input: SetPermModeInput): Promise<void> {
+    return this.route(input.sessionId).setPermMode(input);
   }
 
   /** 一次性标题摘要（#95 / ADR 0003）：按 sessionId 路由到所属 Adapter；arch D3 能力位先行——所属 CLI 无摘要能力（opencode）直接返回 null，不白付 adapter 调用（null 语义不变） */

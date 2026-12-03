@@ -2,7 +2,8 @@
 // 工具是否执行完全由宿主在扩展事件 tool_call 里决定。本模块把「档位判定（策略）」与「询问用户（审批桥）」拆成两个注入点：
 //   policy：按工具调用与会话权限档位给出 allow / ask / deny（#99 只有「每个工具都询问」一种策略；#102 在这里挂三档判定）
 //   bridge：ask 时发起审批并等待决定；拦截点自己监听 abort 信号，取消时立即 settle（否则 SDK 的 abort() 会一直等这个处理器）
-// 「总是允许」的有效范围 = 当前会话内的同一实际操作（工具名 + 规范化参数），由本会话的 ToolGate 实例记忆。
+// 「总是允许」的有效范围 = 当前会话内的同一实际操作，由本会话的 ToolGate 实例记忆；操作键缺省为「工具名 + 规范化参数」，
+// 可经 keyOf 注入换成「工具名 + 规范化后的目标」（#102 三档策略）。
 import type { ExtensionAPI, ExtensionContext, ExtensionFactory, ToolCallEvent, ToolCallEventResult } from "@earendil-works/pi-coding-agent";
 import type { PermMode } from "@kanban/ipc-schema";
 
@@ -31,6 +32,8 @@ export interface ToolGateOptions {
   bridge: ApprovalBridge;
   /** 会话当前权限档位（运行中切档后下次调用即生效） */
   getMode: () => PermMode;
+  /** 「总是允许」的操作键算法（缺省 = 工具名 + 规范化参数 operationKey）；三档策略改用「工具名 + 规范化后的目标」（tool-policy.permissionKey） */
+  keyOf?: (call: ToolCallRequest) => string;
 }
 
 /** 用户拒绝时回给模型的理由（模型据此改走别的路或收尾） */
@@ -60,15 +63,23 @@ export function operationKey(call: ToolCallRequest): string {
 export class ToolGate {
   /** 本会话已「总是允许」的操作键 */
   readonly alwaysAllowed = new Set<string>();
+  private readonly keyOf: (call: ToolCallRequest) => string;
 
-  constructor(private readonly options: ToolGateOptions) {}
+  constructor(private readonly options: ToolGateOptions) {
+    this.keyOf = options.keyOf ?? operationKey;
+  }
+
+  /** 记住一次「总是允许」（有效范围 = 本会话的同一实际操作，键由 keyOf 给出） */
+  remember(call: ToolCallRequest): void {
+    this.alwaysAllowed.add(this.keyOf(call));
+  }
 
   /** 给 SDK 的 tool_call 处理结果：undefined = 放行执行；{ block, reason } = 拦截 */
   async handle(call: ToolCallRequest, signal: AbortSignal | undefined): Promise<ToolCallEventResult | undefined> {
     const verdict = this.options.policy.decide(call, this.options.getMode());
     if (verdict === "allow") return undefined;
     if (verdict === "deny") return { block: true, reason: TOOL_DENIED_REASON };
-    if (this.alwaysAllowed.has(operationKey(call))) return undefined;
+    if (this.alwaysAllowed.has(this.keyOf(call))) return undefined;
     if (signal?.aborted) return { block: true, reason: TOOL_ABORTED_REASON };
     const allowed = await Promise.race([
       this.options.bridge.request(call, signal),

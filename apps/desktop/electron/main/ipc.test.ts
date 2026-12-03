@@ -1500,6 +1500,7 @@ function spyAdapter(
       };
     },
     setModel: (i) => base.setModel(i),
+    setPermMode: (i) => base.setPermMode(i),
     summarizeTitle: (id) => base.summarizeTitle(id),
     sendTurn: (i) => base.sendTurn(i),
     interruptTurn: async (id) => {

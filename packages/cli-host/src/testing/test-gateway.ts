@@ -28,10 +28,16 @@ export interface GatewayRequest {
   receivedAt: string;
 }
 
-/** 一次 chat 请求的应答脚本结果 */
+/** 一次工具调用的描述（工具名 + 已解析的参数对象） */
+export interface ToolCallSpec {
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
+/** 一次 chat 请求的应答脚本结果；toolCall 的 tool 给数组 = 同一条助手消息里的多个工具调用（各带自己的调用 id） */
 export type ChatReply =
   | { kind: "text"; chunks: readonly string[] }
-  | { kind: "toolCall"; tool: { name: string; arguments: Record<string, unknown> }; chunks?: readonly string[] }
+  | { kind: "toolCall"; tool: ToolCallSpec | readonly ToolCallSpec[]; chunks?: readonly string[] }
   | { kind: "httpError"; status: number; message: string; type?: string }
   | { kind: "break"; chunks: readonly string[] }
   | { kind: "hang"; chunks: readonly string[] };
@@ -140,6 +146,9 @@ export async function startTestGateway(options: TestGatewayOptions = {}): Promis
     const reply: ChatReply = options.chat ? options.chat(request, chatCount) : { kind: "text", chunks: ["默认回复"] };
     const completionId = `chatcmpl-fake-${request.seq}`;
     const textChunks = textChunksOf(reply);
+    // 本次应答里的工具调用（单个与数组同形处理）；调用 id 互不相同，Pi 运行时用它作审批请求标识
+    const tools: ToolCallSpec[] = reply.kind === "toolCall" ? (Array.isArray(reply.tool) ? [...reply.tool] : [reply.tool]) : [];
+    const callId = (index: number): string => (tools.length > 1 ? `call_${request.seq}_${index}` : `call_${request.seq}`);
     if (reply.kind === "httpError") {
       sendJson(res, reply.status, errorBody(reply.message, reply.type ?? "server_error"));
       return;
@@ -151,7 +160,7 @@ export async function startTestGateway(options: TestGatewayOptions = {}): Promis
           ? {
               role: "assistant",
               content: null,
-              tool_calls: [{ id: `call_${request.seq}`, type: "function", function: { name: reply.tool.name, arguments: JSON.stringify(reply.tool.arguments) } }],
+              tool_calls: tools.map((t, i) => ({ id: callId(i), type: "function", function: { name: t.name, arguments: JSON.stringify(t.arguments) } })),
             }
           : { role: "assistant", content: textChunks.join("") };
       sendJson(res, 200, {
@@ -185,11 +194,13 @@ export async function startTestGateway(options: TestGatewayOptions = {}): Promis
       return;
     }
     if (reply.kind === "toolCall") {
-      const args = JSON.stringify(reply.tool.arguments);
-      const cut = args.length > 2 ? Math.ceil(args.length / 2) : args.length;
-      res.write(chunk({ tool_calls: [{ index: 0, id: `call_${request.seq}`, type: "function", function: { name: reply.tool.name, arguments: "" } }] }));
-      res.write(chunk({ tool_calls: [{ index: 0, function: { arguments: args.slice(0, cut) } }] }));
-      if (cut < args.length) res.write(chunk({ tool_calls: [{ index: 0, function: { arguments: args.slice(cut) } }] }));
+      for (const [i, tool] of tools.entries()) {
+        const args = JSON.stringify(tool.arguments);
+        const cut = args.length > 2 ? Math.ceil(args.length / 2) : args.length;
+        res.write(chunk({ tool_calls: [{ index: i, id: callId(i), type: "function", function: { name: tool.name, arguments: "" } }] }));
+        res.write(chunk({ tool_calls: [{ index: i, function: { arguments: args.slice(0, cut) } }] }));
+        if (cut < args.length) res.write(chunk({ tool_calls: [{ index: i, function: { arguments: args.slice(cut) } }] }));
+      }
     }
     res.write(chunk({}, reply.kind === "toolCall" ? "tool_calls" : "stop"));
     res.write(`data: ${JSON.stringify({ id: completionId, object: "chat.completion.chunk", created: CREATED, model, choices: [], usage: usage(textChunks.length) })}\n\n`);
