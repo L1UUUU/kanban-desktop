@@ -185,6 +185,11 @@ describe("buildWorkerEnv（issue #73 env 显式化）", () => {
     buildWorkerEnv({ dataDir: "C:\\ud", codexExe: "C:\\cx.exe" }, base);
     expect(base).toEqual({ KANBAN_CODEX_BIN: "user-set" });
   });
+
+  it("config magpie.defaultAddr 经 KANBAN_MAGPIE_DEFAULT_ADDR 传给 worker（#101）；未配置时不写该键", () => {
+    expect(buildWorkerEnv({ dataDir: "C:\\ud", magpieDefaultAddr: "127.0.0.1:4200" }, {})).toEqual({ KANBAN_DATA_DIR: "C:\\ud", KANBAN_MAGPIE_DEFAULT_ADDR: "127.0.0.1:4200" });
+    expect(buildWorkerEnv({ dataDir: "C:\\ud" }, {})).toEqual({ KANBAN_DATA_DIR: "C:\\ud" });
+  });
 });
 
 describe("CliHostClient worker 退出处置（#54 spec #52 F 节 M2）", () => {

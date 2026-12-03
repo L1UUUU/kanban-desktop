@@ -18,6 +18,9 @@ export const ERROR_CODES = [
   "E_INTERNAL",
   "E_SPAWN_NOT_FOUND",
   "E_SESSION_EXISTS",
+  // #101（spec #98 US05 / ID03）：本机 Magpie 网关的两种可区分的不可用来源——连不上（未启动）vs 有服务应答但不是 Magpie；供 models:list / session:create / resume / setModel 共用，渲染端据此给出对应原因
+  "E_GATEWAY_UNREACHABLE",
+  "E_GATEWAY_MISMATCH",
 ] as const;
 export const errorCodeSchema = z.enum(ERROR_CODES);
 export type ErrorCode = z.infer<typeof errorCodeSchema>;

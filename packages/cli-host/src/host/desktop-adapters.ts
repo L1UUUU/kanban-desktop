@@ -1,5 +1,6 @@
 // 用途：desktop 场景 Adapter 工厂 —— fake/codex/claude/opencode 构造与 env 开关（KANBAN_DISABLE_* 回切 Fake 演示模式）+ pi（#99 隔离入口：Kanban 托管的 Pi 运行时，仅经 cli="pi" 显式到达）；utilityProcess worker 与 Main 进程内回退共用
-import type { LogKind } from "@kanban/ipc-schema";
+import { MAGPIE_DEFAULT_ADDR, type LogKind } from "@kanban/ipc-schema";
+import { homedir } from "node:os";
 import path from "node:path";
 import { AdapterError, type CliAdapter } from "../adapter";
 import { ClaudeAdapter } from "../claude-adapter";
@@ -9,7 +10,7 @@ import { OpenCodeAdapter } from "../opencode-adapter";
 import { createDefaultModelResolver } from "../codex/model-probe";
 import { CLI_REGISTRY } from "../exe-registry";
 import { PiAdapter } from "../pi/pi-adapter";
-import { gatewayFromEnv } from "../pi/gateway-config";
+import { createGatewaySource, resolveMagpieConfigDir } from "../pi/gateway-discovery";
 
 export interface DesktopAdapterFactoryOptions {
   /** config cliExe.codex 手动覆盖（缺省探测链） */
@@ -20,6 +21,8 @@ export interface DesktopAdapterFactoryOptions {
   opencodeExe?: string | null;
   /** 模型探测缓存目录（userData；缺省不落盘）——亦作 OpenCode 孤儿接管注册表落盘目录 */
   cacheDir?: string;
+  /** Magpie 回退默认地址（#101；config.magpie.defaultAddr 经 KANBAN_MAGPIE_DEFAULT_ADDR 传到 worker；缺省用文档默认） */
+  magpieDefaultAddr?: string;
   /** 诊断日志 */
   log?: (kind: LogKind, detail: string) => void;
 }
@@ -79,8 +82,17 @@ export function createDesktopAdapterFactory(options: DesktopAdapterFactoryOption
     if (cli === "pi") {
       // #99：Pi 运行时的会话历史与专属目录都挂在应用数据目录下（ID03 不碰 ~/.pi）；无数据目录即明确拒绝
       if (!options.cacheDir) throw new AdapterError("E_INTERNAL", "Pi 运行时缺少应用数据目录，无法启动");
-      // 模型网关来自 env（#99：测试专用 KANBAN_TEST_GATEWAY_URL；#101 换成 Magpie 发现流程，同一配置对象）
-      return new PiAdapter({ dataDir: options.cacheDir, gateway: gatewayFromEnv(process.env), log: options.log });
+      // 模型网关（#101）：测试 env 设了即唯一候选（KANBAN_TEST_GATEWAY_URL）；否则走真实 Magpie 发现流程——
+      // <配置目录>/gateway.json 的 addr → 回退 config.magpie.defaultAddr，/api/hello 校验身份；同一个配置对象
+      return new PiAdapter({
+        dataDir: options.cacheDir,
+        gateway: createGatewaySource({
+          env: process.env,
+          defaultAddr: options.magpieDefaultAddr ?? MAGPIE_DEFAULT_ADDR,
+          configDir: resolveMagpieConfigDir(process.env, homedir()),
+        }),
+        log: options.log,
+      });
     }
     return makeFake();
   };

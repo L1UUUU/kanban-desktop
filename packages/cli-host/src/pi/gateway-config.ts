@@ -1,5 +1,5 @@
 // 用途：Pi 的 provider / 网关 / 模型配置（#99；DECISIONS D-05）—— 测试网关与真实 Magpie 共用同一个网关配置对象与同一套映射，
-// 从假网关切到真实网关只差 baseUrl 与 key（#101 把来源换成 Magpie 发现流程，本模块接口不变）。
+// 从假网关切到真实网关只差 baseUrl 与 key（网关地址的发现与身份校验见 gateway-discovery.ts，本模块只管配置对象与目录映射）。
 // provider 块照 Magpie 官方 Pi 适配器写的形状以编程方式注入内存 ModelRuntime，不写 ~/.pi 的 models.json（ID03）；
 // 模型条目的能力字段（上下文窗口、最大输出、是否支持工具）来自目录，缺必需资料即「不可用」，不沿用 Pi 的默认值（128K / 16384）。
 import type { ModelEntry } from "@kanban/ipc-schema";
@@ -13,8 +13,11 @@ export const PI_GATEWAY_PROVIDER_ID = "magpie";
 /** 应用 key：Magpie 约定 magpie-<应用名>，回环地址任意 key 可用，key 决定调用在 Magpie Usage 里的归属 */
 export const PI_GATEWAY_API_KEY = "magpie-kanban-desktop";
 
-/** 测试专用 env：本机测试网关根地址（生产装配不读真实地址以外的任何模型端点；#101 接入真实 Magpie 的发现流程） */
+/** 测试专用 env：本机测试网关根地址（设了即唯一候选，不读 gateway.json、不试默认地址——见 gateway-discovery；生产装配不设） */
 export const ENV_TEST_GATEWAY_URL = "KANBAN_TEST_GATEWAY_URL";
+
+/** 网关地址的来源（#101）：测试 env ｜ Magpie 写下的 gateway.json ｜ 配置的默认地址 */
+export type GatewayCandidateSource = "test-env" | "gateway-json" | "default";
 
 /** 网关配置对象：Pi 运行时的唯一模型来源 */
 export interface PiGatewayConfig {
@@ -24,25 +27,28 @@ export interface PiGatewayConfig {
   apiKey: string;
   /** Pi 侧 provider 名 */
   providerId: string;
+  /** 地址来源（诊断用；由发现流程填写） */
+  source?: GatewayCandidateSource;
+}
+
+/**
+ * 网关来源：解析出经身份校验的网关配置对象（发现流程见 gateway-discovery.ts）。
+ * 失败抛 AdapterError（E_GATEWAY_UNREACHABLE 未运行 / E_GATEWAY_MISMATCH 连到的不是 Magpie），由调用方按来源状态呈现。
+ */
+export interface PiGatewaySource {
+  resolve(): Promise<PiGatewayConfig>;
 }
 
 /** 目录条目（容错读取：真实网关含无契约保证的扩展字段，任何字段都可能缺失或类型不对） */
 export type GatewayCatalogEntry = Record<string, unknown>;
 
-/** 从测试 env 读网关配置（未设 → null，调用方据此拒绝创建 Pi 会话） */
-export function gatewayFromEnv(env: NodeJS.ProcessEnv): PiGatewayConfig | null {
-  const raw = env[ENV_TEST_GATEWAY_URL];
-  if (!raw) return null;
-  return { baseUrl: raw.replace(/\/+$/, ""), apiKey: PI_GATEWAY_API_KEY, providerId: PI_GATEWAY_PROVIDER_ID };
-}
-
-/** 拉取目录：GET <baseUrl>/v1/models（OpenAI list 形态，data 为条目数组） */
+/** 拉取目录：GET <baseUrl>/v1/models（OpenAI list 形态，data 为条目数组）；连不上按「网关未运行」（E_GATEWAY_UNREACHABLE）上报 */
 export async function fetchGatewayCatalog(config: PiGatewayConfig, fetchImpl: typeof fetch = fetch): Promise<GatewayCatalogEntry[]> {
   let res: Response;
   try {
     res = await fetchImpl(`${config.baseUrl}/v1/models`, { headers: { Authorization: `Bearer ${config.apiKey}` } });
   } catch (err) {
-    throw new AdapterError("E_INTERNAL", `模型网关不可达（${config.baseUrl}）：${err instanceof Error ? err.message : String(err)}`);
+    throw new AdapterError("E_GATEWAY_UNREACHABLE", `模型网关不可达（${config.baseUrl}）：${err instanceof Error ? err.message : String(err)}`);
   }
   if (!res.ok) throw new AdapterError("E_INTERNAL", `模型目录拉取失败：HTTP ${res.status}（${config.baseUrl}/v1/models）`);
   let body: unknown;
@@ -59,8 +65,10 @@ export async function fetchGatewayCatalog(config: PiGatewayConfig, fetchImpl: ty
 /** Pi 的推理档位全集（顺序即 Pi 的 clamp 顺序） */
 const PI_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
-/** 模型条目的可用性判定结果 */
-export type PiModelUsability = { usable: true; model: PiChatModelConfig } | { usable: false; reason: string };
+/** 模型条目的可用性判定结果：不可用时带可用性分类与可定位原因（缺哪项资料 / 路由组） */
+export type PiModelUsability =
+  | { usable: true; model: PiChatModelConfig }
+  | { usable: false; availability: "insufficient-metadata" | "routing-group"; reason: string };
 
 /** Pi 的 chat 模型条目（SDK 根入口再导出的 ProviderModelConfig 的对话模型分支） */
 export type PiChatModelConfig = Extract<ProviderModelConfig, { type?: "chat" }>;
@@ -105,7 +113,7 @@ export function toPiModel(entry: GatewayCatalogEntry): PiModelUsability {
   ];
   // 早返回同时完成类型收窄：此后 contextWindow / maxTokens 必为正数
   if (contextWindow === null || maxTokens === null || reasons.length > 0) {
-    return { usable: false, reason: `${id || "（无 id）"}：${reasons.join("；")}` };
+    return { usable: false, availability: id.startsWith("group/") ? "routing-group" : "insufficient-metadata", reason: reasons.join("；") };
   }
 
   const model: PiChatModelConfig = {
@@ -121,21 +129,37 @@ export function toPiModel(entry: GatewayCatalogEntry): PiModelUsability {
   return { usable: true, model };
 }
 
-/** 目录 → 统一 ModelEntry（只列可用模型；不标记默认项：新草稿的模型由用户手选） */
+/**
+ * 目录 → 统一 ModelEntry：可用模型照常列出；不可用条目（资料不足 / 路由组）一并列出并带可用性与可定位原因——
+ * 在选择器里不可选、不隐藏（D-05 第 7–8 条）；不标记默认项：新草稿的模型由用户手选。无 id 的坏条目丢弃。
+ */
 export function toModelEntries(catalog: readonly GatewayCatalogEntry[]): ModelEntry[] {
-  const out: ModelEntry[] = [];
+  return mapGatewayCatalog(catalog).entries;
+}
+
+/** 目录一次遍历的两份产出（对同一目录一致）：entries = 选择器用的统一条目（含不可用）；models = 可注册进 Pi 运行时的可用模型 */
+export function mapGatewayCatalog(catalog: readonly GatewayCatalogEntry[]): { entries: ModelEntry[]; models: PiChatModelConfig[] } {
+  const entries: ModelEntry[] = [];
+  const models: PiChatModelConfig[] = [];
   for (const entry of catalog) {
     const result = toPiModel(entry);
-    if (!result.usable) continue;
+    const id = typeof entry.id === "string" ? entry.id : "";
+    if (!id) continue;
+    const name = typeof entry.display_name === "string" && entry.display_name ? entry.display_name : id;
+    if (!result.usable) {
+      entries.push({ id, displayName: name, description: "", isDefault: false, availability: result.availability, unavailableReason: result.reason });
+      continue;
+    }
     const owned = typeof entry.owned_by === "string" ? entry.owned_by : "";
-    out.push({
-      id: result.model.id,
-      displayName: result.model.name,
+    entries.push({
+      id,
+      displayName: name,
       description: `${owned} · 上下文 ${result.model.contextWindow} · 最大输出 ${result.model.maxTokens}`,
       isDefault: false,
     });
+    models.push(result.model);
   }
-  return out;
+  return { entries, models };
 }
 
 /**

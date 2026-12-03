@@ -3,6 +3,8 @@
 // 工具执行前的单一拦截点 = ToolGate（经资源加载器的内联扩展挂到 SDK 的 tool_call）；模型来源 = PiGatewayConfig（唯一 provider）。
 // 会话身份 / 历史 / 恢复（#100，ID01）：创建阶段不发事件（登记先于一切）；sendTurn 返回 = 运行时已接受且用户消息已落盘（prompt-acceptance）；
 // 断开会话的历史按已登记的 Pi 会话 id 只读读回（session-history），resume 续接同一会话文件（session-runtime）。
+// 模型目录（#101，US04 / US05）：网关经发现与身份校验得到（gateway-discovery）；目录含不可用条目（资料不足 / 路由组），选择必须是目录里的可用完整 ID
+//（model-selection）——已移除 / 资料不足 / 路由组各自明确拒绝，不换模型、不回退；断开的会话可以重选模型，恢复时用新的选择。
 // 本票范围外的能力是显式的「未实现」语义：listCommands 恒空、summarizeTitle 恒 null（#103 / #104）。
 import { mkdirSync } from "node:fs";
 import type { AgentSession, AgentSessionEvent, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
@@ -25,12 +27,13 @@ import {
 import {
   fetchGatewayCatalog,
   createPiModelRuntime,
+  mapGatewayCatalog,
   registerGatewayProvider,
   toModelEntries,
-  toPiModel,
-  type PiChatModelConfig,
   type PiGatewayConfig,
+  type PiGatewaySource,
 } from "./gateway-config";
+import { requireUsableModel } from "./model-selection";
 import { PI_SDK_PACKAGE, loadPiSdk, type PiSdk } from "./load-sdk";
 import { PI_ABORTED_TOOL_TEXT, classifyPiError, describeToolCall, summarizeArgs, toolResultText } from "./pi-events";
 import { submitPrompt } from "./prompt-acceptance";
@@ -83,8 +86,11 @@ interface SessionState extends TurnState<PiApproval> {
 export interface PiAdapterOptions {
   /** 应用数据目录（userData）：Pi 会话历史与 Pi 专属目录的根 */
   dataDir: string;
-  /** 模型网关 = 唯一 provider；缺省时拒绝创建 Pi 会话（不自动选默认模型、不回退到其它 provider） */
-  gateway: PiGatewayConfig | null;
+  /**
+   * 模型网关 = 唯一 provider：发现流程（gateway-discovery，#101）或固定的配置对象（测试 / 既有接线用例）；
+   * 缺省（null）时拒绝创建 Pi 会话（不自动选默认模型、不回退到其它 provider）
+   */
+  gateway: PiGatewaySource | PiGatewayConfig | null;
   /** 诊断日志（worker 形态经 {log} 上报 Main） */
   log?: (kind: LogKind, detail: string) => void;
   /** 档位判定策略（#102 的扩展入口）；缺省「每个工具调用都询问」 */
@@ -94,6 +100,14 @@ export interface PiAdapterOptions {
 /** SDK 加载失败的日志 kind */
 const LOAD_ERROR_KIND: LogKind = "init-error";
 
+/** 网关地址来源的日志用词 */
+const GATEWAY_SOURCE_LABEL: Record<NonNullable<PiGatewayConfig["source"]> | "fixed", string> = {
+  "test-env": "测试 env",
+  "gateway-json": "gateway.json",
+  default: "配置的默认地址",
+  fixed: "固定配置",
+};
+
 export class PiAdapter implements CliAdapter, CliDirectory {
   readonly capabilities = PI_CAPABILITIES;
   private readonly paths: PiPaths;
@@ -102,6 +116,8 @@ export class PiAdapter implements CliAdapter, CliDirectory {
   private readonly handlers = new Set<(event: AdapterEvent) => void>();
   private sdk: PiSdk | null = null;
   private runtime: ModelRuntime | null = null;
+  /** 上次采用的网关（地址或来源变化时记一条日志，便于定位连到了哪里） */
+  private lastGateway: PiGatewayConfig | null = null;
 
   constructor(private readonly options: PiAdapterOptions) {
     this.paths = resolvePiPaths(options.dataDir);
@@ -117,9 +133,9 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     return this;
   }
 
-  /** 模型目录：网关目录里资料齐全的模型（不标记默认项） */
+  /** 模型目录：网关目录里的全部条目（可用的 + 资料不足 / 路由组等不可用条目，带原因；不标记默认项） */
   async listModels(_input: ListModelsInput): Promise<ModelEntry[]> {
-    const gateway = this.requireGateway();
+    const gateway = await this.resolveGateway();
     const sdk = await this.loadSdk();
     void sdk;
     return toModelEntries(await fetchGatewayCatalog(gateway));
@@ -131,15 +147,12 @@ export class PiAdapter implements CliAdapter, CliDirectory {
   }
 
   async createSession(init: CreateSessionInput): Promise<CreateSessionResult> {
-    const gateway = this.requireGateway();
+    const gateway = await this.resolveGateway();
     if (!init.model) {
       throw new AdapterError("E_INTERNAL", "Pi 会话必须显式选择模型（不会自动选择默认模型，也不回退到其它模型）");
     }
     const sdk = await this.loadSdk();
-    const models = await this.refreshCatalog(sdk, gateway);
-    if (!models.some((m) => m.id === init.model)) {
-      throw new AdapterError("E_INTERNAL", `模型不可用：${init.model}（目录里没有这个完整 ID，或资料不足）`);
-    }
+    requireUsableModel(await this.refreshCatalog(sdk, gateway), init.model);
     const piModel = this.runtime!.getModel(gateway.providerId, init.model);
     if (!piModel) throw new AdapterError("E_INTERNAL", `模型不可用：${init.model}`);
     const sessionId = `s-${globalThis.crypto.randomUUID().slice(0, 8)}`;
@@ -242,11 +255,8 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     if (!load.ok) throw new AdapterError("E_INTERNAL", `无法恢复会话：${load.message}`);
     const model = s.model ?? load.history.model;
     if (!model) throw new AdapterError("E_INTERNAL", "无法恢复会话：没有已登记的模型选择，会话历史里也没有记录");
-    const gateway = this.requireGateway();
-    const models = await this.refreshCatalog(sdk, gateway);
-    if (!models.some((m) => m.id === model)) {
-      throw new AdapterError("E_INTERNAL", `无法恢复会话，模型不可用：${model}（目录里没有这个完整 ID，或资料不足）`);
-    }
+    const gateway = await this.resolveGateway();
+    requireUsableModel(await this.refreshCatalog(sdk, gateway), model, "无法恢复会话");
     const piModel = this.runtime!.getModel(gateway.providerId, model);
     if (!piModel) throw new AdapterError("E_INTERNAL", `无法恢复会话，模型不可用：${model}`);
     // 续接既有会话文件；只读投影作为事件日志前缀——此后的实时事件与快照同键、seq 续接（不变量 4）
@@ -292,17 +302,17 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     this.sessions.clear();
   }
 
-  /** 会话中途切换模型：重新拉目录确认该完整 ID 仍可用，再切 SDK 会话模型（下一轮生效；忙态由 main 侧校验拒绝） */
+  /**
+   * 会话中途切换模型：重新拉目录确认该完整 ID 仍可用，再切 SDK 会话模型（下一轮生效；忙态由 main 侧校验拒绝）。
+   * 断开的会话（重启收养 / Worker 失联后重新收养）没有 Pi 句柄：只登记选择、不发任何请求，恢复时用新的选择（#101）。
+   */
   async setModel(input: SetModelInput): Promise<{ model: string }> {
-    const s = this.requireLive(input.sessionId);
-    const gateway = this.requireGateway();
-    const models = await this.refreshCatalog(await this.loadSdk(), gateway);
-    if (!models.some((m) => m.id === input.model)) {
-      throw new AdapterError("E_INTERNAL", `模型不可用：${input.model}（目录里没有这个完整 ID，或资料不足）`);
-    }
+    const s = this.requireSession(input.sessionId);
+    const gateway = await this.resolveGateway();
+    requireUsableModel(await this.refreshCatalog(await this.loadSdk(), gateway), input.model);
     const piModel = this.runtime!.getModel(gateway.providerId, input.model);
     if (!piModel) throw new AdapterError("E_INTERNAL", `模型不可用：${input.model}`);
-    await s.pi!.setModel(piModel);
+    if (s.pi) await s.pi.setModel(piModel);
     s.model = input.model;
     return { model: input.model };
   }
@@ -321,9 +331,24 @@ export class PiAdapter implements CliAdapter, CliDirectory {
 
   /* ---------------- 内部：装配 ---------------- */
 
-  private requireGateway(): PiGatewayConfig {
-    if (!this.options.gateway) throw new AdapterError("E_INTERNAL", "Pi 运行时未配置模型网关，无法使用");
-    return this.options.gateway;
+  /**
+   * 解析网关：未配置 → 明确拒绝；来源对象 → 发现 + 身份校验（每次重新发现，Magpie 重启换端口后照常连上），
+   * 失败按来源状态上抛（E_GATEWAY_UNREACHABLE 未运行 / E_GATEWAY_MISMATCH 连到的不是 Magpie）。地址变化与每次失败各留一条日志（只记地址，不记配置内容）。
+   */
+  private async resolveGateway(): Promise<PiGatewayConfig> {
+    const source = this.options.gateway;
+    if (!source) throw new AdapterError("E_INTERNAL", "Pi 运行时未配置模型网关，无法使用");
+    try {
+      const config = "resolve" in source ? await source.resolve() : source;
+      if (config.baseUrl !== this.lastGateway?.baseUrl || config.source !== this.lastGateway?.source) {
+        this.lastGateway = config;
+        this.options.log?.("pi-runtime", `Magpie 网关：${config.baseUrl}（来源：${GATEWAY_SOURCE_LABEL[config.source ?? "fixed"]}）`);
+      }
+      return config;
+    } catch (err) {
+      this.options.log?.("pi-error", `Magpie 网关不可用：${err instanceof Error ? err.message : String(err)}`);
+      throw err;
+    }
   }
 
   /** 加载 SDK 并上报版本（打包产物能否载入 Pi 的可检索证据：日志 kind=pi-runtime，每个 Adapter 实例一次）；失败归一为 AdapterError */
@@ -340,16 +365,12 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     }
   }
 
-  /** 拉目录 → 可用模型 → （重新）注册网关 provider（目录刷新后整体替换模型列表）；运行时按需创建 */
-  private async refreshCatalog(sdk: PiSdk, gateway: PiGatewayConfig): Promise<PiChatModelConfig[]> {
-    const catalog = await fetchGatewayCatalog(gateway);
-    const models = catalog.flatMap((entry) => {
-      const result = toPiModel(entry);
-      return result.usable ? [result.model] : [];
-    });
+  /** 拉目录 → 可用模型注册进网关 provider（目录刷新后整体替换模型列表；运行时按需创建）；返回含不可用条目的统一目录供校验与展示 */
+  private async refreshCatalog(sdk: PiSdk, gateway: PiGatewayConfig): Promise<ModelEntry[]> {
+    const { entries, models } = mapGatewayCatalog(await fetchGatewayCatalog(gateway));
     if (!this.runtime) this.runtime = await createPiModelRuntime(sdk, gateway, models);
     else registerGatewayProvider(this.runtime, gateway, models);
-    return models;
+    return entries;
   }
 
   /** 把装配好的 Pi 会话接到本会话状态上（新建与续接共用；装配细节见 session-runtime），并订阅事件流 */

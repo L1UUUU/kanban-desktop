@@ -62,13 +62,28 @@ describe("saveConfig / loadConfig 往返", () => {
   it("save 后 load 得到等值配置（含父目录自动创建）", () => {
     const dir = newTempDir();
     const path = join(dir, "nested", "config.json");
-    saveConfig(path, { cliExe: { codex: "C:/codex.exe", claude: null, opencode: "C:/oc.exe" }, currentProjectId: "p-9", gitExe: null, diff: { maxBytes: 4096, maxFiles: 5, maxUntrackedLines: 10 }, terminal: { shell: null }, shutdown: { graceMs: 3000 }, logging: { level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 }, autoArchive: { enabled: true, days: 60 } });
+    saveConfig(path, { cliExe: { codex: "C:/codex.exe", claude: null, opencode: "C:/oc.exe" }, currentProjectId: "p-9", gitExe: null, diff: { maxBytes: 4096, maxFiles: 5, maxUntrackedLines: 10 }, terminal: { shell: null }, shutdown: { graceMs: 3000 }, logging: { level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 }, autoArchive: { enabled: true, days: 60 }, magpie: { defaultAddr: "127.0.0.1:3425" } });
     const loaded = loadConfig(path);
     expect(loaded.cliExe).toEqual({ codex: "C:/codex.exe", claude: null, opencode: "C:/oc.exe" });
     expect(loaded.currentProjectId).toBe("p-9");
     expect(loaded.diff).toEqual({ maxBytes: 4096, maxFiles: 5, maxUntrackedLines: 10 });
     expect(loaded.logging).toEqual({ level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 });
     expect(loaded.autoArchive).toEqual({ enabled: true, days: 60 });
+    expect(loaded.magpie).toEqual({ defaultAddr: "127.0.0.1:3425" });
+  });
+});
+
+describe("magpie 配置（#101 / spec #98 ID03：回退默认地址可配置，非法值回退文档默认）", () => {
+  it("缺省 127.0.0.1:3425；合法值往返；空串 / 非字符串 / 非对象节回退缺省", () => {
+    expect(loadConfig(join(newTempDir(), "config.json")).magpie).toEqual({ defaultAddr: "127.0.0.1:3425" });
+    const dir = newTempDir();
+    const path = join(dir, "config.json");
+    writeFileSync(path, JSON.stringify({ magpie: { defaultAddr: "127.0.0.1:4200" } }), "utf8");
+    expect(loadConfig(path).magpie.defaultAddr).toBe("127.0.0.1:4200");
+    for (const bad of [{ magpie: { defaultAddr: "" } }, { magpie: { defaultAddr: 4200 } }, { magpie: "x" }]) {
+      writeFileSync(path, JSON.stringify(bad), "utf8");
+      expect(loadConfig(path).magpie).toEqual({ defaultAddr: "127.0.0.1:3425" });
+    }
   });
 });
 

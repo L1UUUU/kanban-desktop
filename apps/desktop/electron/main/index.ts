@@ -83,6 +83,7 @@ function createHostedAdapter(appConfig: AppConfig): CliAdapter {
         codexExe: appConfig.cliExe.codex,
         claudeExe: appConfig.cliExe.claude,
         opencodeExe: appConfig.cliExe.opencode,
+        magpieDefaultAddr: appConfig.magpie.defaultAddr,
         fullDisposeWaitMs: appConfig.shutdown.graceMs,
         log: logKind,
         onWorkerLog: logKindAsWorker,
@@ -96,7 +97,7 @@ function createHostedAdapter(appConfig: AppConfig): CliAdapter {
   }
   return new AdapterRouter(
     // #54：进程内回退形态同一工厂注入点同目标替换 —— CLI stderr 亦可达 Logger（归 worker source，spec #52 C 节）
-    createDesktopAdapterFactory({ codexExe: appConfig.cliExe.codex, claudeExe: appConfig.cliExe.claude, opencodeExe: appConfig.cliExe.opencode, cacheDir: dataDir, log: logKindAsWorker }),
+    createDesktopAdapterFactory({ codexExe: appConfig.cliExe.codex, claudeExe: appConfig.cliExe.claude, opencodeExe: appConfig.cliExe.opencode, magpieDefaultAddr: appConfig.magpie.defaultAddr, cacheDir: dataDir, log: logKindAsWorker }),
   );
 }
 

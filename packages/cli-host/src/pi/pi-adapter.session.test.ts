@@ -259,7 +259,8 @@ describe("恢复（US09：模型可用后从这条 Kanban 会话继续；US08：
     await adapter.adoptSession({ sessionId, nativeSessionId, cwd });
     const unreachable = new PiAdapter({ dataDir, gateway: { baseUrl: "http://127.0.0.1:1", apiKey: "magpie-kanban-desktop", providerId: "magpie" } });
     await unreachable.adoptSession({ sessionId, nativeSessionId, cwd });
-    await expect(unreachable.resume(sessionId)).rejects.toMatchObject({ code: "E_INTERNAL", message: expect.stringContaining("不可达") });
+    // #101：网关未运行是可区分的来源状态（E_GATEWAY_UNREACHABLE），不再是笼统的 E_INTERNAL
+    await expect(unreachable.resume(sessionId)).rejects.toMatchObject({ code: "E_GATEWAY_UNREACHABLE", message: expect.stringContaining("不可达") });
     await expect(adapter.resume(sessionId)).rejects.toMatchObject({ code: "E_INTERNAL" }); // 未配置网关
     await expect(unreachable.sendTurn({ sessionId, text: "不应发出" })).rejects.toMatchObject({ code: "E_INTERNAL" });
     expect((await adapter.readHistory(sessionId)).length).toBeGreaterThan(0);
