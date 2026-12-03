@@ -432,4 +432,73 @@ describe("三档权限的作用范围：本会话已加载的 Skill 目录（#10
     expect(existsSync(writeInSkill)).toBe(false);
     expect(lastTool()).toMatchObject({ status: "denied" });
   }, 60_000);
+
+  it("自动档只放行已加载 Skill 目录：用户级根下未加载的文件（名称不合规 / 散落 md / 被同名覆盖的用户版）均进审批", async () => {
+    const base = tmp("scope-loaded-only");
+    const repo = join(base, "repo");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    const home = join(base, "home");
+    // 合规并被加载的用户 Skill A
+    skill(join(home, ".agents", "skills", "skill-a"), "skill-a");
+    const loadedRef = join(home, ".agents", "skills", "skill-a", "ref.md");
+    writeFileSync(loadedRef, "LOADED-A-OK\n", "utf8");
+    // 名称不合规的 SKILL.md（未被宿主目录表收录）
+    const invalidSkill = skillFile(join(home, ".agents", "skills", "bad_name"), { name: "bad_name", description: "不合规名称" }, "BAD-SECRET");
+    // 散落在用户 Skill 根目录下的 md 文件（未被加载）
+    const looseFile = join(home, ".agents", "skills", "secret.md");
+    writeFileSync(looseFile, "LOOSE-SECRET\n", "utf8");
+    // 被项目同名覆盖的用户版 Skill（项目版已加载，用户版未加载）
+    skill(join(repo, ".agents", "skills", "dup"), "dup");
+    const shadowedUserFile = skill(join(home, ".agents", "skills", "dup"), "dup");
+
+    const gw = await startTestGateway({
+      catalog: [usableModelEntry()],
+      chat: oneToolCallPerTurn([
+        { name: "read", arguments: { path: loadedRef } },
+        { name: "read", arguments: { path: invalidSkill } },
+        { name: "read", arguments: { path: looseFile } },
+        { name: "read", arguments: { path: shadowedUserFile } },
+      ]),
+    });
+    opened.push(gw);
+    const { adapter, events } = makeAdapter(gw, home);
+    const { sessionId } = await adapter.createSession({ cwd: repo, model: DEFAULT_MODEL_ID });
+    const chat = () => events.filter((e) => e.sessionId === sessionId);
+    const approvals = () => chat().filter((e) => e.type === "approval_requested");
+    const lastTool = () => chat().filter((e) => e.type === "tool_completed").at(-1);
+    const waitIdle = async () => {
+      await waitFor(() => {
+        const last = chat().at(-1);
+        return last?.type === "session_status" && last.status === "idle";
+      }, "回合结束");
+    };
+
+    // ① 已加载 Skill A 目录内的文件 → 放行
+    await adapter.sendTurn({ sessionId, text: "读已加载 Skill A" });
+    await waitIdle();
+    expect(approvals()).toHaveLength(0);
+    expect(lastTool()).toMatchObject({ status: "completed" });
+    expect(JSON.stringify(chatRequests(gw).at(-1)!.body)).toContain("LOADED-A-OK");
+
+    // ② 名称不合规的 SKILL.md → 进审批
+    await adapter.sendTurn({ sessionId, text: "读不合规 Skill" });
+    await waitFor(() => approvals()[0], "不合规 Skill 读的审批");
+    await adapter.resolveApproval({ sessionId, requestId: approvals()[0].requestId, decision: "deny" });
+    await waitIdle();
+    expect(lastTool()).toMatchObject({ status: "denied" });
+
+    // ③ 散落的 secret.md → 进审批
+    await adapter.sendTurn({ sessionId, text: "读散落文件" });
+    await waitFor(() => approvals()[1], "散落文件读的审批");
+    await adapter.resolveApproval({ sessionId, requestId: approvals()[1].requestId, decision: "deny" });
+    await waitIdle();
+    expect(lastTool()).toMatchObject({ status: "denied" });
+
+    // ④ 被同名覆盖的用户版 Skill → 进审批
+    await adapter.sendTurn({ sessionId, text: "读被覆盖用户版 Skill" });
+    await waitFor(() => approvals()[2], "被覆盖用户版读的审批");
+    await adapter.resolveApproval({ sessionId, requestId: approvals()[2].requestId, decision: "deny" });
+    await waitIdle();
+    expect(lastTool()).toMatchObject({ status: "denied" });
+  }, 60_000);
 });
