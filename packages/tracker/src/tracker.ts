@@ -16,6 +16,8 @@ export interface RequirementState {
   sessions: Set<string>;
   /** 需求归属项目（#16 spec #15 B 节）：自动建卡取触发会话项目，手动建卡取事件携带 projectId */
   projectId: string | null;
+  /** 发起会话（#103 / DECISIONS H）：自动建卡时 = 触发该 Skill 观察的会话；手动建卡为 null。之后的手动关联 / 解除关联不改变它（历史事实，重放可重建） */
+  originSessionId: string | null;
 }
 
 /** 状态机引发的变更（空数组 = 无变化；供 UI/审计消费） */
@@ -36,6 +38,7 @@ export interface RequirementSnapshot {
   uncertain: boolean;
   sessions: string[];
   projectId: string | null;
+  originSessionId: string | null;
 }
 
 /** 决策日志行（建卡/阶段变化/拒绝原因，测试与审计用） */
@@ -114,9 +117,14 @@ export class RequirementTracker {
     return ev.projectId ?? (ev.sessionId ? (this.sessionProject.get(ev.sessionId) ?? null) : null);
   }
 
-  createRequirement({ title = "待命名需求", sessionId, projectId = null }: { title?: string; sessionId?: string; projectId?: string | null }): string {
+  createRequirement({
+    title = "待命名需求",
+    sessionId,
+    projectId = null,
+    originSessionId = null,
+  }: { title?: string; sessionId?: string; projectId?: string | null; originSessionId?: string | null }): string {
     const id = formatRequirementId(this.nextId++);
-    const r: RequirementState = { id, title, stage: null, stageBasisAt: null, stageBasis: null, uncertain: false, sessions: new Set(), projectId };
+    const r: RequirementState = { id, title, stage: null, stageBasisAt: null, stageBasis: null, uncertain: false, sessions: new Set(), projectId, originSessionId };
     this.requirements.set(id, r);
     if (sessionId) {
       r.sessions.add(sessionId);
@@ -174,7 +182,7 @@ export class RequirementTracker {
           this.log.push({ decision: "unprojected_no_card", sessionId: ev.sessionId, cli: ev.cli, skill: ev.skill });
           return changes;
         }
-        const newId = this.createRequirement({ sessionId: ev.sessionId, projectId });
+        const newId = this.createRequirement({ sessionId: ev.sessionId, projectId, originSessionId: ev.sessionId });
         const r = this.req(newId)!;
         r.stage = "Design";
         r.stageBasisAt = parseTs(ev.occurredAt);
@@ -321,6 +329,7 @@ export class RequirementTracker {
       uncertain: false,
       sessions: new Set(),
       projectId: ev.projectId,
+      originSessionId: null,
     };
     this.requirements.set(r.id, r);
     // 确定性编号推进：REQ-005 手动建卡后 nextId 至少 6，后续自动建卡不冲突
@@ -364,7 +373,7 @@ export class RequirementTracker {
   snapshot(): RequirementSnapshot[] {
     const out: RequirementSnapshot[] = [];
     for (const r of this.requirements.values()) {
-      out.push({ id: r.id, title: r.title, stage: r.stage, stageBasis: r.stageBasis, uncertain: r.uncertain, sessions: [...r.sessions], projectId: r.projectId });
+      out.push({ id: r.id, title: r.title, stage: r.stage, stageBasis: r.stageBasis, uncertain: r.uncertain, sessions: [...r.sessions], projectId: r.projectId, originSessionId: r.originSessionId });
     }
     return out;
   }

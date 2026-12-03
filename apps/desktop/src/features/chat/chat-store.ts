@@ -5,7 +5,7 @@
 // （changed + 引用稳定 snapshot + 订阅），拆开只复制骨架不减耦合，本次不拆；触发条件：草稿域膨胀出独立面板状态或事件归并需要独立演进时按域拆分。
 // issue #71 搭车：SessionView 族类型已 type-only 搬移 session-view.ts（单源），此处 re-export 保持既有 import 不变（过渡期）
 // arch C6：SessionView 为判别联合（kind=structured/pty），wire→view 转换单点在 session-view.ts（parseWireCli/sessionViewFromWire）
-import type { ChatEvent, CliKind, IpcRequest, IpcResult, PermMode, SessionRow, SessionStatus } from "@kanban/ipc-schema";
+import type { ChatEvent, CliKind, IpcRequest, IpcResult, PermMode, SessionRow, SessionStatus, SkillObservation } from "@kanban/ipc-schema";
 import { isSessionBusy } from "@kanban/ipc-schema";
 import { createScopedLogger } from "../../lib/logger";
 import { TerminalDraftController, type OpenDraftOptions, type TerminalDraftCreated, type TerminalDraftSnapshot } from "../terminal/terminal-draft";
@@ -420,6 +420,17 @@ export class ChatStore {
     const s = this.requireStructuredView(id);
     userItemSeq += 1;
     s.items.push({ kind: "user", itemId: `u-${userItemSeq}`, text });
+    this.changed();
+  }
+
+  /** #103：运行时确认的 Skill 调用（Pi 会话的 verified 观察）→ 时间线回执条目；同一 eventId 只落一次；其它运行时 / 非可信等级 / 未登记会话不落 */
+  applySkillObservation(observation: SkillObservation): void {
+    if (observation.cli !== "pi" || observation.evidenceLevel !== "verified") return;
+    const s = this.sessions.get(observation.sessionId);
+    if (!s || s.kind !== "structured") return;
+    const itemId = `skill:${observation.eventId}`;
+    if (s.items.some((i) => i.kind === "skill-receipt" && i.itemId === itemId)) return;
+    s.items.push({ kind: "skill-receipt", itemId, skill: observation.skill, at: observation.occurredAt });
     this.changed();
   }
 

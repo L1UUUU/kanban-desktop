@@ -18,7 +18,7 @@ afterEach(() => {
 
 /** 投影行工厂（session 关联不落 requirements 表，缺省空集） */
 function mkReqState(id: string, overrides: Partial<RequirementState> = {}): RequirementState {
-  return { id, title: `标题-${id}`, stage: null, stageBasisAt: null, stageBasis: null, uncertain: false, sessions: new Set(), projectId: "p-1", ...overrides };
+  return { id, title: `标题-${id}`, stage: null, stageBasisAt: null, stageBasis: null, uncertain: false, sessions: new Set(), projectId: "p-1", originSessionId: null, ...overrides };
 }
 
 describe("saveProjection 投影落库单事务", () => {

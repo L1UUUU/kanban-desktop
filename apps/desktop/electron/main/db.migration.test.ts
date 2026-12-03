@@ -153,6 +153,7 @@ describe("迁移 v2：v1 库 → project_id 回填 + payload 补写", () => {
         uncertain: false,
         sessions: ["s-1"],
         projectId: "p-1",
+        originSessionId: "s-1",
       },
     ]);
     // 重放态投影与迁移回填一致（无分叉）
@@ -224,6 +225,7 @@ describe("迁移 v2：v1 库 → project_id 回填 + payload 补写", () => {
         uncertain: false,
         sessions: ["s-f"],
         projectId: "p-1",
+        originSessionId: "s-f",
       },
       {
         id: "REQ-002",
@@ -233,6 +235,7 @@ describe("迁移 v2：v1 库 → project_id 回填 + payload 补写", () => {
         uncertain: false,
         sessions: ["s-a"],
         projectId: "p-2",
+        originSessionId: "s-a",
       },
     ]);
     // 投影不分叉：restore 纯重放不落库，回填的 project_id/stage 保持

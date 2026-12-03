@@ -1,5 +1,5 @@
 // 用途：斜杠派发判定纯函数（issue #92 / spec #82 E 块；ADR 0004 零内置）—— 输入（命令目录快照 + 首 token + CLI）输出派发动作，与 React/store/IPC 解耦（PoC 结论矩阵：claude/opencode/fake=透传原文、codex=客户端读文件展开、未匹配原样；第一方内置命令冻结为零，/pty /kanban 走通用矩阵；fail-closed 只封「codex 无法判定/无法展开」，透传类 CLI 形态与匹配无关）
-import type { CliKind, CommandEntry, ErrorCode } from "@kanban/ipc-schema";
+import { parseCommandInvocation, type CliKind, type CommandEntry, type ErrorCode } from "@kanban/ipc-schema";
 
 /** 派发动作：透传发送 / codex 展开（读来源文件替换占位符后作普通文本发送）/ fail-closed 拒绝 */
 export type SlashDispatch =
@@ -7,14 +7,8 @@ export type SlashDispatch =
   | { action: "expand"; name: string; args: string; sourcePath: string }
   | { action: "blocked"; code: ErrorCode; message: string };
 
-/** 切分斜杠调用：首 token 为命令名（/ 后至首个空白），余文为实参；非斜杠开头或仅 / 返回 null */
-export function parseSlashInvocation(text: string): { name: string; args: string } | null {
-  if (!text.startsWith("/")) return null;
-  const rest = text.slice(1);
-  const m = rest.match(/^\S+/);
-  if (!m) return null;
-  return { name: m[0], args: rest.slice(m[0].length).trim() };
-}
+/** 切分斜杠调用：首 token 为命令名（/ 后至首个空白），余文为实参；非斜杠开头或仅 / 返回 null（#103 起切分规则单源在 ipc-schema，与 Pi 会话的 Skill 首词解析共用） */
+export const parseSlashInvocation = parseCommandInvocation;
 
 export interface SlashDispatchInput {
   /** 完整输入文本（发送期判定，菜单接受只负责置入文本） */

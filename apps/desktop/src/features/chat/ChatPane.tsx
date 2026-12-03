@@ -24,6 +24,8 @@ export interface ChatPaneActions extends ComposerActions {
   onDismissError(sessionId: string): void;
   /** #46：认证失效卡「打开 PTY 终端」——在会话 cwd 新建 PTY 终端（在终端内运行登录指引命令） */
   onOpenPtyTerminal(sessionId: string): void;
+  /** #103：时间线 Skill 回执行的「查看已建需求」——进入看板并选中该需求（缺省不提供入口） */
+  onOpenRequirement?(requirementId: string): void;
 }
 
 export function ChatPane({
@@ -34,9 +36,12 @@ export function ChatPane({
   conflictTitles,
   configPath = null,
   actions,
+  linkedRequirementId = null,
 }: {
   /** 结构化会话视图（arch C6：PTY 活跃会话由 TerminalWorkspace 渲染，本组件不接收） */
   session: StructuredSessionView | null;
+  /** #103：当前会话关联的需求（Skill 回执行「查看已建需求」的目标；看板的会话→需求映射） */
+  linkedRequirementId?: string | null;
   /** 模型目录控制器（issue #77）：composer 挂载预取与 combobox 数据源 */
   models: ModelCatalog;
   /** 斜杠命令源（issue #90）：composer 补全菜单数据 */
@@ -122,7 +127,7 @@ export function ChatPane({
         <HistoryNotice state={session.historyState} onRetry={() => actions.onRetryHistory(session.sessionId)} />
       ) : null}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-        <MessageList items={session.items} cli={session.cli} />
+        <MessageList items={session.items} cli={session.cli} linkedRequirementId={linkedRequirementId} onOpenRequirement={actions.onOpenRequirement} />
         {session.pendingApproval ? (
           <ApprovalCard approval={session.pendingApproval} onDecide={actions.onResolveApproval} />
         ) : null}

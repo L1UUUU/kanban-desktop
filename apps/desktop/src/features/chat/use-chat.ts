@@ -309,7 +309,9 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
   useEffect(() => {
     if (!transport) return;
     const off = transport.onEvent((e) => {
+      // #103：非 ChatEvent 的 AdapterEvent 只有 SkillObservation——Pi 运行时确认的调用落时间线回执（Main 已先落证据、推送看板）
       if (isChatEvent(e)) store.applyEvent(e);
+      else store.applySkillObservation(e);
     });
     if (!bootRef.current && demoCwd !== null) {
       bootRef.current = true;

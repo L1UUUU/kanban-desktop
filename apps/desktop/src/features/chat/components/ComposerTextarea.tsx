@@ -1,8 +1,9 @@
-// 用途：带斜杠补全菜单的 composer 输入框（issue #90 / spec #82 E 块）—— 会话 Composer 与草稿 DraftPane 共用：textarea + 上方补全菜单（触发/键盘/IME 由 use-slash-menu 状态机持有）；占位符文案单源（e2e 定位器依赖，勿散抄）
+// 用途：带斜杠补全菜单的 composer 输入框（issue #90 / spec #82 E 块）—— 会话 Composer 与草稿 DraftPane 共用：textarea + 上方补全菜单（触发/键盘/IME 由 use-slash-menu 状态机持有）+ 下方 Skill 识别提示（#103）；占位符文案单源（e2e 定位器依赖，勿散抄）
 import { useRef } from "react";
 import type { CliKind } from "@kanban/ipc-schema";
 import type { ComposerCommandSource } from "../composer-command-source";
 import type { MenuCommand } from "./slash-trigger";
+import { SkillRecognitionNote } from "./SkillRecognitionNote";
 import { SlashMenu } from "./SlashMenu";
 import { useSlashMenu } from "./use-slash-menu";
 
@@ -45,6 +46,8 @@ export function ComposerTextarea({ value, onChange, commands, cli, cwd, disabled
         style={style}
         className={className ?? "min-h-[46px] w-full resize-none bg-transparent text-[13px] outline-none placeholder:text-fg-faint disabled:text-muted-foreground"}
       />
+      {/* #103（DECISIONS G / 原型 F5、F6）：首词命中 Skill 目录时的识别提示（输入框下方） */}
+      <SkillRecognitionNote name={slash.recognized} />
       {slash.menu.open ? (
         <SlashMenu items={slash.menu.items} highlight={slash.menu.highlight} onHover={slash.menu.onHover} onAccept={slash.menu.onAccept} />
       ) : null}

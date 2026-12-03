@@ -84,6 +84,8 @@ export function ChatWorkspace({
   const active = controller.activeSession;
   // 主仓库并行冲突判据（spec I-4）：当前会话同目录 ≥2 活跃结构化会话 → 聊天区顶部提示条（仅提示不阻止，随快照动态更新）
   const conflictTitles = detectMainRepoConflict(controller.sessions, controller.activeId);
+  // #103：Skill 回执行「查看已建需求」的目标 = 当前会话关联的需求（建卡后看板再水化即出现）
+  const activeRequirementId = active?.kind === "structured" ? (kanban?.sessionToReq[active.sessionId] ?? null) : null;
 
   // #20/#59 卡片建会话：打开草稿（cwd 解析/互斥/提示内聚于 openSessionDraft；需求关联随首条消息落到新会话）
   const createSessionForCard = (cli: SessionDraftCli, card: RequirementCardRow): void => {
@@ -220,6 +222,7 @@ export function ChatWorkspace({
           version={controller.version}
           conflictTitles={conflictTitles}
           configPath={configPath}
+          linkedRequirementId={activeRequirementId}
           actions={{
             onSend: controller.send,
             onInterrupt: controller.interrupt,
@@ -234,6 +237,11 @@ export function ChatWorkspace({
             // 认证失效卡「打开 PTY 终端」：在会话 cwd 打开终端草稿（登录指引命令在终端内运行；#60 首输入才创建）
             onOpenPtyTerminal: (sessionId) => {
               void controller.openSessionDraft({ kind: "pty", projectId: null, fromSessionId: sessionId });
+            },
+            // #103：Skill 回执行「查看已建需求」——进入看板并选中该需求（与侧栏 REQ 徽标同一动作）
+            onOpenRequirement: (requirementId) => {
+              onSetView?.("kanban");
+              kanban?.setActive(requirementId);
             },
           }}
         />

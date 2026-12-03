@@ -117,7 +117,7 @@ describe("S2-重启重放态=退出态（含 create/rename/delete）", () => {
       for (const ev of events) eng.process(ev);
       expected = eng.snapshot();
       expect(expected).toEqual([
-        { id: "REQ-005", title: "手动卡", stage: null, stageBasis: null, uncertain: false, sessions: [], projectId: "p-1" },
+        { id: "REQ-005", title: "手动卡", stage: null, stageBasis: null, uncertain: false, sessions: [], projectId: "p-1", originSessionId: null },
       ]);
       eng.close();
     }

@@ -31,7 +31,7 @@ export function mkSkill({
   projectId = DEFAULT_PROJECT,
 }: {
   sessionId?: string;
-  cli?: "claude-code" | "codex" | "opencode";
+  cli?: "claude-code" | "codex" | "opencode" | "pi";
   skill?: string;
   at?: string;
   evidence?: "verified" | "self_reported" | "simulated";
@@ -82,7 +82,7 @@ export function mkLink(
   sessionId: string,
   reqId: string,
   at: string,
-  cli: "claude-code" | "codex" | "opencode" | "pty" = "codex",
+  cli: "claude-code" | "codex" | "opencode" | "pty" | "pi" = "codex",
   projectId: string | null = DEFAULT_PROJECT,
 ): NormalizedEvent {
   return {
