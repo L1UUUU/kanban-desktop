@@ -1,9 +1,10 @@
 // 用途：git-diff-service 密封测试（issue #43/#47，spec #40 A/E 节）—— 固定 git 输出 fixture 断言统一解析（M/A/D/R/U/hunks 形状 + binary + 无 HEAD 空仓回退）+ 四档错误逐档 + 解析器边界（No newline 尾标/重命名原路径 token/XY 分类）+ #47 三类截断上限（maxBytes 采集字节/maxFiles 文件数/maxUntrackedLines 行数）+ untracked 全文与二进制探测
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseStatusEntries, parseUnifiedDiff, readWorkspaceDiff, type DiffLimits, type GitDiffDeps, type GitRunOutcome } from "./git-diff-service";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 const tempDirs: string[] = [];
 
@@ -15,7 +16,7 @@ function newTempDir(): string {
 }
 
 afterEach(() => {
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of tempDirs.splice(0)) rmTmpDir(dir);
 });
 
 // 充足上限（不触发截断路径的用例统一用；截断用例单独传小值）

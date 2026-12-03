@@ -6,12 +6,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { openDatabase, type SqliteDb } from "./db";
 import { handleMemoryIpc } from "./ipc";
 import { openMemoryService } from "./memory-service";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 let tmpRoot = "";
 
 afterEach(() => {
   if (tmpRoot) {
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot);
     tmpRoot = "";
   }
 });

@@ -1,15 +1,16 @@
 // 用途：目录身份判定测试 —— cwd/.git 目录=主仓库 / 文件=worktree（解析 gitdir 取名）/ 均无=none（工单 #7 验收第 3 条，spec I-3）
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { detectDirIdentity } from "./git-identity";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 let tmpRoot = "";
 
 afterEach(() => {
   if (tmpRoot) {
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot);
     tmpRoot = "";
   }
 });

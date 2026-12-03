@@ -1,15 +1,16 @@
 // 用途：canonical path 归一化测试 —— 大小写/斜杠/尾分隔符/不存在回退（工单 #7 验收：canonical path 注册去重的根基）
-import { mkdtempSync, mkdirSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { canonicalizePath } from "./canonical-path";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 let tmpRoot = "";
 
 afterEach(() => {
   if (tmpRoot) {
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot);
     tmpRoot = "";
   }
 });

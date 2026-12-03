@@ -1,5 +1,5 @@
 // 用途：wire 契约密封 roundtrip 测试（issue #73）—— FakeProc(CliHostClient) ↔ createPortHandler ↔ 真实 CliHost(FakeAdapter 工厂)，按 allKinds 清单逐 kind 验证 {kind,payload} 报文与返回值直传形状；清单完备性由编译期 Equal 断言锁死（CliAdapter 加命令方法未登记即红）——此后新方法只要进接口，本测试自动要求其 wire 形状被登记覆盖
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -16,6 +16,7 @@ vi.mock("electron", () => ({
 
 import { CliHost, createPortHandler, FakeAdapter, FAKE_SUMMARIZED_TITLE, type CliAdapter, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
 import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 /** wire 全 kind 清单（roundtrip 逐 kind 断言的驱动面）；satisfies 拦截非法 kind，Equal 拦截缺漏 */
 const allKinds = [
@@ -98,7 +99,7 @@ beforeAll(() => {
 });
 
 afterAll(() => {
-  rmSync(workDir, { recursive: true, force: true });
+  rmTmpDir(workDir);
   delete process.env.KANBAN_CLAUDE_BIN;
 });
 

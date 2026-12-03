@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { openDatabase, type SqliteDb } from "./db";
 import { ProjectStore, type ProjectRecord } from "./project-store";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 let tmpRoot = "";
 let dbPath = "";
@@ -14,7 +15,7 @@ afterEach(() => {
   db?.close();
   db = null;
   if (tmpRoot) {
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot);
     tmpRoot = "";
   }
 });

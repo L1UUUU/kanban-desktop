@@ -2,12 +2,12 @@
 // 前台直行路径（退出码透传 / 关闭原因行 / 用法错误）；隐藏桌面本身属 C 类集成行为，不在密封测试里起 Electron
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
-import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { buildCommandLine, cmdTail, decideBackgroundMode, quoteWindowsArg } from "../../../scripts/e2e-background.mjs";
+import { rmTmpDir } from "./rm-tmp-dir";
 
 /** 反斜杠与双引号：期望值用它们拼接，避免源码里多重转义难以肉眼核对 */
 const BS = String.fromCharCode(92);
@@ -146,9 +146,9 @@ describe.skipIf(process.platform !== "win32")("经真实 cmd.exe 回读 argv：�
     expect(parseCommandLine(buildCommandLine(args))).toEqual(args);
   });
 
-  it.afterAll(async () => {
-    // 目录里只有一个静态 .cmd 文件、没有并发写入方：直接删即可
-    await rm(echoArgsCmd.dir, { recursive: true, force: true });
+  it.afterAll(() => {
+    // 目录里只有一个静态 .cmd 文件、没有并发写入方；清理仍走统一的重试式 helper，不留裸 rm
+    rmTmpDir(echoArgsCmd.dir);
   });
 });
 

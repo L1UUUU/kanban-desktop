@@ -1,5 +1,4 @@
 // 用途：Adapter 事件流接线单测（#9）—— SkillObservation 经 handler 进 Engine 落库驱动状态机（幂等）、session_status/turn_started 落 sessions 表、事件转发不因 tracker 失败中断、主进程级重启恢复一致；#17 起 tracker 变更经 sendChange 推送（schema 化）
-import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -9,12 +8,13 @@ import { TrackerEngine, type TrackerChange } from "@kanban/tracker";
 import { openDatabase, type SqliteDb } from "./db";
 import { createAdapterEventHandler } from "./adapter-events";
 import { SessionStore } from "./session-store";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 const dbFiles: string[] = [];
 const openDbs: SqliteDb[] = [];
 afterAll(() => {
   for (const db of openDbs) db.close();
-  for (const f of dbFiles) rmSync(f, { force: true });
+  for (const f of dbFiles) rmTmpDir(f);
 });
 
 /** 组装 main 同款接线：FakeAdapter（verified skill 注入脚本）→ handler → sessions 表 + TrackerEngine（#17 起可挂变更推送 spy） */

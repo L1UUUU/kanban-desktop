@@ -1,5 +1,5 @@
 // 用途：session-lifecycle 密封测试（issue #70 C2，A 类）—— 归档/取消归档/删除三编排的顺序与幂等/中止语义、SessionProcesses seam 分派（真 SQLite tmp 直连 store + fake procs + 固定时钟）；#60×#62 墓碑复活语义经 remove+重插钉住；arch C12 起 create 侧编排直测（成功路径/失败回滚走「终止+删行」尾部/标题派生条件）
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import { openDatabase, type SqliteDb } from "./db";
 import { SessionStore, type SessionRecord } from "./session-store";
 import { createSessionLifecycle, type SessionProcesses } from "./session-lifecycle";
 import type { LogFn, LogLevel } from "./logger";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 let tmpRoot = "";
 let db: SqliteDb | null = null;
@@ -16,7 +17,7 @@ afterEach(() => {
   db?.close();
   db = null;
   if (tmpRoot) {
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot);
     tmpRoot = "";
   }
 });

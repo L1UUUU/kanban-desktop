@@ -1,12 +1,13 @@
 // 用途：真实 ConPTY 冒烟（env-gated：KANBAN_E2E=1，spec Testing seam 5 / #12 验收第 4 条）—— claude TUI 进出 + resize；PowerShell 回显/resize 对照。断言口径沿用 t0-03（首数据/回显往返/退出事件），经真实 createPtyHost + node-pty 驱动
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as nodePty from "node-pty";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createPtyHost, type PtyHost, type TerminalEventSink } from "../../electron/main/pty-host";
+import { rmTmpDir } from "../rm-tmp-dir";
 
 // 未配置 env 时整组跳过（CI/常规 pnpm test 不触发真实 ConPTY）
 const E2E = process.env.KANBAN_E2E === "1";
@@ -63,7 +64,7 @@ describe.skipIf(!E2E)("真实 ConPTY 冒烟（KANBAN_E2E=1）", () => {
   afterEach(() => {
     // 停全部（应用 before-quit 等价路径）；kill 后偶发 AttachConsole stderr 噪音无害（t0-03 §4）
     host.killAll();
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot); // tmpRoot 是被杀 shell 的 cwd，进程退出有延迟：带重试删
   });
 
   it(

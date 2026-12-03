@@ -1,5 +1,5 @@
 // 用途：提取管线密封测试（issue #32 验收，spec #27 F/C 节）—— 经 MemoryService 公共 seam（extract/cancel/stop）对注入 fake 双桥（readTranscript / runOnce）覆盖：成功全产物与元信息、校验重试、失败路径四类、取消整批丢弃、缺失会话声明、防覆盖集成、同需求串行/跨需求并行、事件序列、shutdown 停止
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,12 +8,13 @@ import type { MemoryBatchRecord } from "@kanban/memory";
 import { openDatabase, type SqliteDb } from "./db";
 import { openMemoryService, type MemoryService } from "./memory-service";
 import type { RunOnceCall, RunOnceOutcome } from "./memory-pipeline";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 let tmpRoot = "";
 
 afterEach(() => {
   if (tmpRoot) {
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot);
     tmpRoot = "";
   }
 });

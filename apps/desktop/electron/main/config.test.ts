@@ -1,9 +1,10 @@
 // 用途：应用配置模块单元测试 —— 默认值（三 CLI exe 占位 null）、缺失/损坏回退、往返与部分合并、活配置统一写入口（arch C10）
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { defaultConfig, loadConfig, openLiveConfig, resolveEffectiveLevel, saveConfig } from "./config";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 const tempDirs: string[] = [];
 
@@ -15,7 +16,7 @@ function newTempDir(): string {
 }
 
 afterEach(() => {
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of tempDirs.splice(0)) rmTmpDir(dir);
 });
 
 describe("loadConfig", () => {

@@ -1,5 +1,5 @@
 // 用途：memory 测试共享装配 —— 独立「应用实例」（文件库 + 独立 memory dataRoot + 真实 handleIpc/handleMemoryIpc 路由与 index.ts 同款 tracker 查询注入）与预置数据/等待辅助；供 tests/memory-ipc.test.ts（fake 桥，默认跑）与 tests/e2e/memory.e2e.test.ts（真实 claude，KANBAN_E2E 门控）复用
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect } from "vitest";
@@ -16,22 +16,14 @@ import { ProjectStore } from "../electron/main/project-store";
 import { createAdapterSessionProcesses, createSessionLifecycle } from "../electron/main/session-lifecycle";
 import { SessionStore } from "../electron/main/session-store";
 import type { PtyHost } from "../electron/main/pty-host";
+import { rmTmpDir } from "./rm-tmp-dir";
 
 export let tmpRoot = "";
 
-/** Windows 下 SQLite 句柄释放有延迟：清理带短重试（失败可见）；各测试文件以 afterEach 挂接 */
-export async function cleanupTmpRoot(): Promise<void> {
+/** 清理本用例的临时根目录：Windows 下 SQLite 句柄释放有延迟，交给带重试的 rmTmpDir（瞬时占用等它过去，耗尽则告警放行）；各测试文件以 afterEach 挂接 */
+export function cleanupTmpRoot(): void {
   if (!tmpRoot) return;
-  for (let i = 0; i < 5; i++) {
-    try {
-      rmSync(tmpRoot, { recursive: true, force: true });
-      tmpRoot = "";
-      return;
-    } catch {
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
-  rmSync(tmpRoot, { recursive: true, force: true }); // 仍失败则抛出（不静默吞）
+  rmTmpDir(tmpRoot);
   tmpRoot = "";
 }
 

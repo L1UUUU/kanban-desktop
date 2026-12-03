@@ -1,11 +1,12 @@
 // 用途：sessions 表 store 测试 —— 落库/列表过滤/状态与活跃时间更新/重启恢复（工单 #7 验收第 4/5 条）；#58 起归档/取消归档/删除与未归档守卫（spec #57 D 节）；#70 起 applyEvent 落库收口（守卫+写入一体）与 insert 缺省 idle 密封钉住；arch C11 起忙态/进程存活谓词单点直测
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ChatEvent } from "@kanban/ipc-schema";
 import { openDatabase, type SqliteDb } from "./db";
 import { isSessionBusy, isStructuredProcessAlive, SessionStore, type SessionRecord } from "./session-store";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 let tmpRoot = "";
 let dbPath = "";
@@ -15,7 +16,7 @@ afterEach(() => {
   db?.close();
   db = null;
   if (tmpRoot) {
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot);
     tmpRoot = "";
   }
 });

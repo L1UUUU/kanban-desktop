@@ -1,5 +1,4 @@
 // 用途：SQLite 迁移单测 —— v2（#16，spec #15 F 节）：v1 库加 project_id 列 + 按最早关联会话回填 + 补写旧事件 payload projectId + 单事务（中断重入幂等、无关联会话失败回滚）+ 迁移后重放态=迁移前在线态 + TD6 跨项目旧 link 重放兼容性钉子；v3（#30，spec #27 D 节）：memory 三表单事务迁移/幂等重入/新库直建；v4（#58，spec #57）：sessions 加 archived_at 可空列（现存行全部未归档）/单事务/中断回滚/新库直建；v5（#94，ADR 0003）：sessions 加 title_source（存量回填 default）/幂等重入/新库直建
-import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as nodeSqlite from "node:sqlite";
@@ -7,6 +6,7 @@ import { ensureMemoryTables } from "@kanban/memory";
 import { TrackerEngine } from "@kanban/tracker";
 import { afterAll, describe, expect, it } from "vitest";
 import { listTables, openDatabase, type SqliteDb } from "./db";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 // 与 db.ts 相同的 node:sqlite 入口回退（测试需绕过 openDatabase 直造 v1 库）
 const exportsRecord = nodeSqlite as unknown as Record<string, unknown>;
@@ -18,7 +18,7 @@ const dbFiles: string[] = [];
 const openDbs: SqliteDb[] = [];
 afterAll(() => {
   for (const db of openDbs) db.close();
-  for (const f of dbFiles) rmSync(f, { force: true });
+  for (const f of dbFiles) rmTmpDir(f);
 });
 function tmpDbPath(tag: string): string {
   const f = join(tmpdir(), `kb-db-migration-${tag}-${process.pid}-${Date.now()}.db`);

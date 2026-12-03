@@ -1,5 +1,5 @@
 // 用途：残留进程治理密封测试（#49 spec #40 F 节）—— detectResidue 判定（匹配为解析链候选并集 / 活跃集合排除 / 可接管 OpenCode server 排除 / 关联会话记录归属）与 killResidue 逐 pid killed/failed 回报（全程确认式，无自动清理路径）；进程枚举/活跃集合/注册表核对/终止全部注入 fake
-import { rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,10 +8,11 @@ import type { ResidueKillResult, ResidueProcess } from "@kanban/ipc-schema";
 import { handleResidueIpc, type ResidueIpcDeps } from "./ipc";
 import type { SessionRecord } from "./session-store";
 import { detectResidue, killResidue, type CimProcessRecord, type ResidueServiceDeps } from "./residue-service";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 const tmpFiles: string[] = [];
 afterEach(() => {
-  for (const p of tmpFiles.splice(0)) rmSync(p, { force: true });
+  for (const p of tmpFiles.splice(0)) rmTmpDir(p);
 });
 
 /** fake 进程清单条目（CIM 记录形状） */

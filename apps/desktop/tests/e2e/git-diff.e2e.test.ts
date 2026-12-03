@@ -1,11 +1,12 @@
 // 用途：git-diff B 类 e2e（#47，spec #40 E 节/Testing）—— 真实 git 仓库 diff 采集往返留证：worktree 目录 HEAD 对比语义、大 diff 三类截断、missing-cwd、非 git 目录空态、空仓回退。直接调 readWorkspaceDiff + defaultGitDiffDeps（真实 spawn git，不经 CLI 无 token 成本）；选择直接调用而非拉起 Main handleDiffIpc 完整链路的理由：B 类价值在被测的真实 git 行为本身，IPC 路由（zod 校验/project 解析/门闸）已由 ipc.test.ts 密封覆盖，走完整应用需装配 DB/ProjectStore，暴露面不划算。KANBAN_E2E=1 门控（照 conpty/memory 先例）。
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { defaultGitDiffDeps, readWorkspaceDiff, resolveGitExeDefault, type DiffLimits } from "../../electron/main/git-diff-service";
 import { defaultConfig } from "../../electron/main/config";
+import { rmTmpDir } from "../rm-tmp-dir";
 
 const E2E = process.env.KANBAN_E2E === "1";
 let gitExe: string | null = null;
@@ -23,7 +24,7 @@ function newTempDir(): string {
 }
 
 afterEach(() => {
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of tempDirs.splice(0)) rmTmpDir(dir);
 });
 
 // 生产同款默认上限（直接取 config.ts defaultConfig().diff，杜绝两处复制漂移）

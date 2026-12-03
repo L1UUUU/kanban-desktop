@@ -1,5 +1,5 @@
 // 用途：cli:status 探测服务密封测试（#80，spec #75 实现决策 7）—— ①缓存语义只经 createCliStatusService 公共面观察：已装结果进程内缓存后不再探测、未装每次重探、探测翻转（模拟装完）后下次查询恢复可选且缓存从此生效；②真实探测装配（解析链注入 + DISABLE 旁路 + manualOverride 透传）；③e2e 种子探测（每次重读，改写文件即翻转）
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -11,6 +11,7 @@ import {
   type CliStatusProbes,
   type ExeResolverSeam,
 } from "./cli-status-service";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 /** 可翻转计数探测（state 改值即模拟安装/卸载，calls 记录探测次数） */
 function makeProbes(initial: { codex: boolean; claude: boolean; opencode: boolean }) {
@@ -132,7 +133,7 @@ describe("e2e 种子探测 createSeededCliProbes（#80：KANBAN_TEST_CLI_STATUS_
 
   afterEach(() => {
     if (tmpRoot) {
-      rmSync(tmpRoot, { recursive: true, force: true });
+      rmTmpDir(tmpRoot);
       tmpRoot = "";
     }
   });
