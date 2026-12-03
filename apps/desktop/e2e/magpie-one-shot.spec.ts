@@ -266,7 +266,8 @@ test("② 新会话首轮后标题摘要生效：成功 → 摘要标题；摘�
     const okRow = await waitSessionRow(win, ok, (row) => row.titleSource === "summarized", "摘要标题生效");
     expect(okRow.title).toBe("构建脚本提速改造");
     const failedRow = await waitSessionRow(win, failed, (row) => row.status === "idle", "失败用例首轮结束");
-    expect(titleRequests(gw)).toHaveLength(2);
+    // 标题摘要在 session_status idle 之后异步经 Worker 发往网关，须轮询等待第 2 次请求抵达（与下方第 3 次同类等待一致）
+    await expect.poll(() => titleRequests(gw).length, { timeout: 30_000 }).toBe(2);
     expect(failedRow).toMatchObject({ title: "摘要失败用例", titleSource: "derived" });
     // 摘要请求本身：用的也是该会话已选的完整 ID，且不带工具
     expect(titleRequests(gw).map((r) => r.model)).toEqual([DEFAULT_MODEL_ID, DEFAULT_MODEL_ID]);
