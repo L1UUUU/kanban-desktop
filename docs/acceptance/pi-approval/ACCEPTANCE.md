@@ -101,6 +101,8 @@
 
 ## 5. 四门禁（worktree 根目录）
 
+> 本节是本票三个提交（至 `078f9a3`）时的树；合并 `spec-98`（含 #101）之后的复验见 §10。
+
 | 门禁 | 命令 | 结果 |
 |---|---|---|
 | 门禁契约 | `pnpm check:gates` | PASS（C 类 31 spec / 91 用例与 `docs/testing.md` 一致） |
@@ -140,3 +142,11 @@ KANBAN_UPDATE_SCREENSHOTS=1 bash /c/project2/kanban-notes-98/bin/with-lock.sh e2
 | `pi-approval-mode.json` / `pi-approval-mode-persisted.png` | 输入区切档即生效、落库、重启后保留 |
 | `pi-approval-cancel-waiting.json` / `pi-approval-cancel-while-waiting.png` | 等待审批时取消：排队消息未发送、迟到批准被拒、终态顺序 |
 | `pi-approval-cancel-running.json` / `pi-approval-cancel-while-running.png` | 执行工具时取消：命令进程在命名 Job 内的成员与 `LimitFlags`、取消后归零、另一会话与外部进程不受影响 |
+
+## 10. 合并 `spec-98`（含 #101）后的复验
+
+合并提交 `cc09d34`（集成分支 `spec-98` @ `7ffd5e2`，带入 #101 的网关发现 / 模型选择器 / `sessions.model` 与 #109 的取证文档）。
+
+- **冲突 4 个文件，均按语义两侧保留**：`session-store.ts`（`updateModel` 与 `updatePermMode` 两个方法都留）、`docs/adr/0005-kanban-owned-runtime.md`（#101 对 #100 那条「已移除模型」shortcut 的收口 + #101、#102 两段实施记录）、`docs/agents/navigation.md`（Pi 运行时行取 #101 的模块清单并接上权限三档子句；两票各自新增的整机验收行、验收目录索引都保留）、`docs/testing.md`（C 类规模行与命令矩阵改为合并后的实况 32 spec / 95 用例，测试网关 env 行取 #101 的语义并补 `pi-approval.spec.ts`）。另有一处跨票衔接：#101 新增的 `session-lifecycle.model.test.ts` 里手写的 `SessionProcesses` 替身补上本票新增的必选成员 `setPermMode`。
+- **四门禁（合并树）**：`pnpm check:gates` PASS（C 类 32 spec / 95 用例与 `docs/testing.md` 一致；归档 PNG 项因合并带入 #101 已入库的截图，提交时按口径以 `KANBAN_ALLOW_ARCHIVE_PNG=1` 放行）；`pnpm lint:strict` 0 warning / 0 error；`pnpm typecheck` 通过；`pnpm test` 2044 passed / 97 skipped（memory 76、ipc-schema 167、tracker 88、cli-host 582 + 86 skipped、desktop 1131 + 11 skipped）。合并提交经 `git commit` 收尾，pre-commit 在合并树上跑过同一套四门禁；之后在 `cc09d34` 上又完整复跑一遍，结果相同。
+- **整机（合并树，重新构建后）**：`pi-approval` 5 + `pi-session` 3 + `pi-model-picker` 4 + `fake-chat` 3 = **15 过（1.7 分钟）**，无失败、无 flaky；`pi-packaged` 需要打包产物，未跑。
