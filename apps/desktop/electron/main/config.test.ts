@@ -40,21 +40,25 @@ describe("loadConfig", () => {
     expect(loadConfig(join(dir, "config.json"))).toEqual(defaultConfig());
   });
 
-  it("部分字段 → 与默认值合并（手动覆盖保留、未覆盖为 null）", () => {
+  it("旧配置中遗留的 cliExe 节容错剥离，其余有效字段保留（#107）", () => {
     const dir = newTempDir();
-    writeFileSync(join(dir, "config.json"), JSON.stringify({ cliExe: { codex: "C:/codex.exe" } }), "utf8");
+    writeFileSync(
+      join(dir, "config.json"),
+      JSON.stringify({ cliExe: { codex: "C:/codex.exe", claude: 123 }, gitExe: "C:/git.exe", currentProjectId: "p-old" }),
+      "utf8",
+    );
     const cfg = loadConfig(join(dir, "config.json"));
-    expect(cfg.cliExe.codex).toBe("C:/codex.exe");
-    expect(cfg.cliExe.claude).toBeNull();
-    expect(cfg.cliExe.opencode).toBeNull();
+    expect("cliExe" in cfg).toBe(false);
+    expect(cfg.gitExe).toBe("C:/git.exe");
+    expect(cfg.currentProjectId).toBe("p-old");
   });
 
   it("非法类型字段 → 该字段回退默认（不信任文件里的数字/对象）", () => {
     const dir = newTempDir();
-    writeFileSync(join(dir, "config.json"), JSON.stringify({ cliExe: { codex: 123, claude: {} } }), "utf8");
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ gitExe: 123, terminal: { shell: {} } }), "utf8");
     const cfg = loadConfig(join(dir, "config.json"));
-    expect(cfg.cliExe.codex).toBeNull();
-    expect(cfg.cliExe.claude).toBeNull();
+    expect(cfg.gitExe).toBeNull();
+    expect(cfg.terminal.shell).toBeNull();
   });
 });
 
@@ -62,9 +66,9 @@ describe("saveConfig / loadConfig 往返", () => {
   it("save 后 load 得到等值配置（含父目录自动创建）", () => {
     const dir = newTempDir();
     const path = join(dir, "nested", "config.json");
-    saveConfig(path, { cliExe: { codex: "C:/codex.exe", claude: null, opencode: "C:/oc.exe" }, currentProjectId: "p-9", gitExe: null, diff: { maxBytes: 4096, maxFiles: 5, maxUntrackedLines: 10 }, terminal: { shell: null }, shutdown: { graceMs: 3000 }, logging: { level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 }, autoArchive: { enabled: true, days: 60 }, magpie: { defaultAddr: "127.0.0.1:3425" } });
+    saveConfig(path, { currentProjectId: "p-9", gitExe: "C:/git.exe", diff: { maxBytes: 4096, maxFiles: 5, maxUntrackedLines: 10 }, terminal: { shell: null }, shutdown: { graceMs: 3000 }, logging: { level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 }, autoArchive: { enabled: true, days: 60 }, magpie: { defaultAddr: "127.0.0.1:3425" } });
     const loaded = loadConfig(path);
-    expect(loaded.cliExe).toEqual({ codex: "C:/codex.exe", claude: null, opencode: "C:/oc.exe" });
+    expect(loaded.gitExe).toBe("C:/git.exe");
     expect(loaded.currentProjectId).toBe("p-9");
     expect(loaded.diff).toEqual({ maxBytes: 4096, maxFiles: 5, maxUntrackedLines: 10 });
     expect(loaded.logging).toEqual({ level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 });

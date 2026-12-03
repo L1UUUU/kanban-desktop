@@ -46,16 +46,8 @@ export type ConfigResult = z.infer<typeof configResultSchema>;
 
 // ── config.json 文件格式契约（issue #68）：宽松合并语义 —— 非法字段静默回退默认（与 wire 契约的严格拒绝互补）──
 
-/** 非空字符串：空串视同未设置（cliExe 各键 / gitExe / currentProjectId / terminal.shell 共用） */
+/** 非空字符串：空串视同未设置（gitExe / currentProjectId / terminal.shell 共用） */
 const nonEmptyString = z.string().min(1);
-
-/** 三 CLI exe 节（null = 未探测/未手动覆盖）；字段级 catch = 缺失/类型错/空串均回退 null */
-export const cliExeConfigSchema = z.object({
-  codex: nonEmptyString.nullable().catch(null),
-  claude: nonEmptyString.nullable().catch(null),
-  opencode: nonEmptyString.nullable().catch(null),
-});
-export type CliExeConfig = z.infer<typeof cliExeConfigSchema>;
 
 /** diff 上限各字段的防御上限（防配置写 absurd 值导致主进程超大缓冲；#47 spec #40 E 节） */
 export const DIFF_LIMIT_BOUNDS = { maxBytes: 100_000_000, maxFiles: 100_000, maxUntrackedLines: 1_000_000 } as const;
@@ -118,9 +110,8 @@ export const magpieConfigSchema = z.object({
 });
 export type MagpieConfig = z.infer<typeof magpieConfigSchema>;
 
-/** config.json 文件格式全契约：顶层字段非法回退默认；autoArchive 节用宽松版（字段级回退），wire 的 autoArchiveConfigSchema 保持严格拒绝 */
+/** config.json 文件格式全契约：顶层字段非法回退默认；旧用户配置中遗留的 cliExe 等多余键由 z.object 默认剥离容错；autoArchive 节用宽松版（字段级回退），wire 的 autoArchiveConfigSchema 保持严格拒绝 */
 export const appConfigFileSchema = z.object({
-  cliExe: sectioned(cliExeConfigSchema),
   /** 当前项目 id（项目注册/切换时持久化，重启恢复；null=尚无项目） */
   currentProjectId: nonEmptyString.nullable().catch(null),
   /** git 可执行手动覆盖路径（最高优先；null=未覆盖走 where 探测） */

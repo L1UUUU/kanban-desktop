@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { LOG_LEVELS, appConfigFileSchema, type AppConfig, type LogLevel } from "@kanban/ipc-schema";
 
 // 配置形状 re-export 单源（issue #68：main 内既有 "./config" import 路径不变；LoggingConfig 沿用 logger.ts 的 re-export 先例）
-export type { AppConfig, AutoArchiveConfig, CliExeConfig, DiffConfig, LoggingConfig, ShutdownConfig, TerminalConfig } from "@kanban/ipc-schema";
+export type { AppConfig, AutoArchiveConfig, DiffConfig, LoggingConfig, ShutdownConfig, TerminalConfig } from "@kanban/ipc-schema";
 
 /** 默认配置 = appConfigFileSchema.parse({})（各字段 .catch 默认值汇集，单源不再手抄） */
 export function defaultConfig(): AppConfig {

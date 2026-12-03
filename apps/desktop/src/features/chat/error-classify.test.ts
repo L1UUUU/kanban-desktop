@@ -59,14 +59,14 @@ describe("认证指引命令（按 CLI）", () => {
 });
 
 describe("spawn_not_found 指引文案单源（arch D10）", () => {
-  it("带 configPath：路径括注嵌入；cli 键原样插值", () => {
+  it("带 configPath：路径括注嵌入", () => {
     expect(spawnNotFoundGuidance("codex", "C:\\conf.json")).toBe(
-      "确认已安装并在 PATH 中，或在配置文件（C:\\conf.json）手动指定 cliExe.codex 路径。",
+      "确认已安装并在 PATH 中，或检查配置文件（C:\\conf.json）设置。",
     );
   });
 
   it("configPath 空/缺省：省略路径括注（两卡共用同一输出）", () => {
-    expect(spawnNotFoundGuidance("claude", null)).toBe("确认已安装并在 PATH 中，或在配置文件手动指定 cliExe.claude 路径。");
+    expect(spawnNotFoundGuidance("claude", null)).toBe("确认已安装并在 PATH 中，或检查配置文件设置。");
     expect(spawnNotFoundGuidance("claude")).toBe(spawnNotFoundGuidance("claude", null));
   });
 });

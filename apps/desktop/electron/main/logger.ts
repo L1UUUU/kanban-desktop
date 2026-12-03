@@ -37,15 +37,13 @@ export interface LoggerConsole {
   error(message: string): void;
 }
 
-/** 启动横幅数据（spec #52 D 节：版本/平台/pid/三 CLI exe 覆盖布尔；生效级别与文件路径由 Logger 自身补齐） */
+/** 启动横幅数据（spec #52 D 节；#107 随原生 CLI 适配退役移除三 CLI exe 覆盖布尔字段；生效级别与 pid 由 Logger 自身补齐） */
 export interface BannerInfo {
   app: string;
   electron: string;
   node: string;
   chrome: string;
   platform: string;
-  /** 三 CLI exe 是否被 config 手动覆盖（不记路径值以外的内容） */
-  cliExeOverridden: { codex: boolean; claude: boolean; opencode: boolean };
 }
 
 export interface LoggerOptions {
@@ -195,7 +193,7 @@ export function createLogger(options: LoggerOptions): Logger {
   };
 
   const writeEntry = (entry: LogEntry): void => {
-    // 控制台纯文本双写：error/warn 走 console.error（stderr，packaged-smoke 断言文本保留），info/debug 走 console.log
+    // 控制台纯文本双写：error/warn 走 console.error（stderr，便于无日志文件或终端排障定位），info/debug 走 console.log
     const ctxSuffix = entry.ctx ? ` ${JSON.stringify(entry.ctx)}` : "";
     const line = `[${entry.ts}] [${entry.level}] (${entry.scope}) ${entry.message}${ctxSuffix}`;
     if (entry.level === "error" || entry.level === "warn") con.error(line);
@@ -244,9 +242,6 @@ export function createLogger(options: LoggerOptions): Logger {
         platform: banner.platform,
         pid,
         level: logging.level,
-        cliCodex: banner.cliExeOverridden.codex,
-        cliClaude: banner.cliExeOverridden.claude,
-        cliOpencode: banner.cliExeOverridden.opencode,
       };
       logger.log("info", "main", "启动横幅", ctx);
     },

@@ -1,6 +1,6 @@
-// 用途：CLI 展示目录密封测试 —— 显示名/色点/默认新建运行时由单一目录表派生（#67 / #105）
+// 用途：CLI 展示目录密封测试 —— 显示名/色点/默认新建运行时由单一目录表派生（#67 / #105 / #107）
 import { describe, expect, it } from "vitest";
-import { CLI_DOT_CLS, CLI_LABELS, DEFAULT_NEW_SESSION_CLI, NEW_MENU_CLIS, sessionCliLabel } from "./cli-catalog";
+import { CLI_DOT_CLS, CLI_LABELS, DEFAULT_NEW_SESSION_CLI, sessionCliLabel } from "./cli-catalog";
 
 describe("CLI 显示名（卡面标题用）", () => {
   it("五种 CLI 均有显示名", () => {
@@ -23,13 +23,9 @@ describe("会话 cli 显示名（sessionCliLabel）", () => {
   });
 });
 
-describe("新建会话默认运行时与旧菜单清单（#105）", () => {
+describe("新建会话默认运行时与色点表（#105 / #107）", () => {
   it("默认新建会话运行时为 pi（项目行与需求卡「＋」直接打开 Pi 草稿）", () => {
     expect(DEFAULT_NEW_SESSION_CLI).toBe("pi");
-  });
-
-  it("旧菜单常量仍保留至 #106 清理（三原生 CLI，不含 fake/pi）", () => {
-    expect(NEW_MENU_CLIS.map((e) => e.cli)).toEqual(["codex", "claude", "opencode"]);
   });
 
   it("色点表覆盖全部 CliKind 并含 pty", () => {

@@ -192,6 +192,17 @@ describe("已退出原生 CLI 适配与一次性进程载体清理（#107）", (
     const sessionsCode = stripComments(readFileSync(resolve(import.meta.dirname, "ipc/sessions.ts"), "utf8"));
     expect(sessionsCode).not.toContain("detectSkillConflicts");
     expect(sessionsCode).not.toContain("skillConflicts");
+
+    // #107 配置节 / 横幅 / 旧菜单常量 / #110 packaged-smoke.cjs 退役护栏
+    expect(existsSync(resolve(REPO_ROOT, "apps/desktop/scripts/packaged-smoke.cjs"))).toBe(false);
+    expect(stripComments(readFileSync(resolve(REPO_ROOT, "packages/ipc-schema/src/config.ts"), "utf8"))).not.toContain("cliExe");
+    const loggerCode = stripComments(readFileSync(resolve(import.meta.dirname, "logger.ts"), "utf8"));
+    for (const token of ["cliExeOverridden", "cliCodex", "cliClaude", "cliOpencode"]) {
+      expect(loggerCode, `logger.ts 不得再含 ${token}`).not.toContain(token);
+    }
+    const cliCatalogCode = stripComments(readFileSync(resolve(REPO_ROOT, "apps/desktop/src/lib/cli-catalog.ts"), "utf8"));
+    expect(cliCatalogCode).not.toContain("inNewMenu");
+    expect(cliCatalogCode).not.toContain("NEW_MENU_CLIS");
   });
 
   it("反面护栏：Pi 共用底层模块与 Job Object 保护保持不变", () => {

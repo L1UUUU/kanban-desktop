@@ -82,7 +82,7 @@ function createHostedAdapter(appConfig: AppConfig): CliAdapter {
         onWorkerStart: () => readoptSessions(),
       });
     } catch (e) {
-      // 告警文本为 packaged-smoke.cjs 的 stderr 断言锚点，字面不可变；warn 级经 Logger 双写仍走 console.error/stderr
+      // utilityProcess 不可用时记 warn（经 Logger 双写 stderr，便于排查回退原因）并回退进程内 AdapterRouter
       logger.log("warn", "cli-host", `utilityProcess 托管不可用，回退进程内：${e instanceof Error ? e.message : String(e)}`);
     }
   }
@@ -189,11 +189,6 @@ app.whenReady().then(async () => {
     node: process.versions.node,
     chrome: process.versions.chrome,
     platform: process.platform,
-    cliExeOverridden: {
-      codex: appConfig.cliExe.codex != null,
-      claude: appConfig.cliExe.claude != null,
-      opencode: appConfig.cliExe.opencode != null,
-    },
   });
 
   // SQLite：打开应用数据目录下的数据库并按 C3 建五表（D2 冒烟已验证 node:sqlite 在 Electron 44 主进程可用）
@@ -276,7 +271,8 @@ app.whenReady().then(async () => {
       platform: process.platform,
       cwd: () => process.cwd(),
       shellOverride: () => appConfig.terminal.shell,
-      cliExeOverride: (name) => (appConfig.cliExe as unknown as Record<string, string | null>)[name] ?? null,
+      // #107：cliExe 配置节随原生 CLI 适配退役；terminal:create.command 契约保留，直接按路径形态或 PATH 探测解析
+      cliExeOverride: () => null,
     },
     {
       started: (terminalId, payload) => {

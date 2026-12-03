@@ -177,7 +177,7 @@ describe("单条截断（验收 5，spec Q8/US11）", () => {
     const { fs, logger } = bench();
     logger.start({ level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 4 }, {
       app: "Kanban Desktop", electron: "44.10.2", node: "22.0.0", chrome: "130.0.0",
-      platform: "win32", cliExeOverridden: { codex: false, claude: false, opencode: false },
+      platform: "win32",
     });
     logger.log("info", "s", "abcdefgh");
     const entries = readEntries(fs, MAIN);
@@ -237,11 +237,11 @@ describe("child 派生与启动横幅（验收 4，spec D 节）", () => {
     expect(entry).toMatchObject({ level: "error", scope: "session", message: "检查失败" });
   });
 
-  it("正常路径横幅严格首条：info + 全字段（版本/平台/pid/生效级别/三 CLI exe 覆盖布尔）", () => {
+  it("正常路径横幅严格首条：info + 全字段（版本/平台/pid/生效级别；#107 已移除三 CLI exe 覆盖字段）", () => {
     const { fs, logger } = bench();
     logger.start({ level: "debug", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 }, {
       app: "Kanban Desktop", electron: "44.10.2", node: "22.1.0", chrome: "130.2.0",
-      platform: "win32", cliExeOverridden: { codex: true, claude: false, opencode: false },
+      platform: "win32",
     });
     logger.log("info", "s", "横幅之后");
     const entries = readEntries(fs, MAIN);
@@ -249,7 +249,7 @@ describe("child 派生与启动横幅（验收 4，spec D 节）", () => {
     expect(entries[0]).toMatchObject({ level: "info", source: "main", scope: "main", message: "启动横幅" });
     expect(entries[0].ctx).toEqual({
       app: "Kanban Desktop", electron: "44.10.2", node: "22.1.0", chrome: "130.2.0",
-      platform: "win32", pid: PID, level: "debug", cliCodex: true, cliClaude: false, cliOpencode: false,
+      platform: "win32", pid: PID, level: "debug",
     });
   });
 
@@ -258,7 +258,6 @@ describe("child 派生与启动横幅（验收 4，spec D 节）", () => {
     logger.log("error", "crash", "启动早期失败");
     logger.start({ level: "info", maxFileBytes: 5_000_000, retainRuns: 10, maxMessageChars: 2000 }, {
       app: "a", electron: "e", node: "n", chrome: "c", platform: "p",
-      cliExeOverridden: { codex: false, claude: false, opencode: false },
     });
     const entries = readEntries(fs, MAIN);
     expect(entries[0]).toMatchObject({ level: "error", message: "启动早期失败" });
@@ -339,7 +338,6 @@ describe("保留清理（验收 6，spec Q6/US24）", () => {
     expect(fs.files.has(join(DIR, "20250101-000000-111.jsonl"))).toBe(true); // 创建时按默认 10 未清
     logger.start({ level: "info", maxFileBytes: 5_000_000, retainRuns: 2, maxMessageChars: 2000 }, {
       app: "a", electron: "e", node: "n", chrome: "c", platform: "p",
-      cliExeOverridden: { codex: false, claude: false, opencode: false },
     });
     expect(fs.files.has(join(DIR, "20250101-000000-111.jsonl"))).toBe(false);
     expect(fs.files.has(join(DIR, "20250102-000000-222.jsonl"))).toBe(true);

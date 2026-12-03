@@ -74,9 +74,8 @@ describe("configResultSchema（结果只携带 autoArchive 子集 + 扫描摘要
 });
 
 describe("appConfigFileSchema（config.json 文件格式契约，issue #68）", () => {
-  it("parse({}) = 全默认（各字段 .catch 默认值汇集，与 main defaultConfig 等值）", () => {
+  it("parse({}) = 全默认（各字段 .catch 默认值汇集，与 main defaultConfig 等值；已移除退役的 cliExe 节）", () => {
     expect(appConfigFileSchema.parse({})).toEqual({
-      cliExe: { codex: null, claude: null, opencode: null },
       currentProjectId: null,
       gitExe: null,
       diff: { maxBytes: 2_000_000, maxFiles: 200, maxUntrackedLines: 2000 },
@@ -89,8 +88,7 @@ describe("appConfigFileSchema（config.json 文件格式契约，issue #68）", 
   });
 
   it("字段级回退：节内坏字段只回退该字段，不牵连整节（sectioned 内字段 .catch）", () => {
-    const cfg = appConfigFileSchema.parse({ cliExe: { codex: 123 }, diff: { maxBytes: 1.5, maxFiles: 3 } });
-    expect(cfg.cliExe.codex).toBeNull();
+    const cfg = appConfigFileSchema.parse({ diff: { maxBytes: 1.5, maxFiles: 3 } });
     expect(cfg.diff.maxBytes).toBe(2_000_000); // 非整数 → 回退默认
     expect(cfg.diff.maxFiles).toBe(3); // 同节合法字段不受牵连
   });
@@ -116,9 +114,15 @@ describe("appConfigFileSchema（config.json 文件格式契约，issue #68）", 
     expect(appConfigFileSchema.parse({ shutdown: { graceMs: 2500.7 } }).shutdown.graceMs).toBe(3000);
   });
 
-  it("空串视同未设置（cliExe/gitExe/currentProjectId/terminal.shell → null）；未知顶层字段剥离", () => {
-    const cfg = appConfigFileSchema.parse({ cliExe: { codex: "" }, gitExe: "", currentProjectId: "", terminal: { shell: "" }, unknownTop: 1 });
-    expect(cfg.cliExe.codex).toBeNull();
+  it("空串视同未设置（gitExe/currentProjectId/terminal.shell → null）；旧配置里多余的 cliExe 与未知顶层字段容错剥离", () => {
+    const cfg = appConfigFileSchema.parse({
+      cliExe: { codex: "C:/codex.exe", claude: 123 },
+      gitExe: "",
+      currentProjectId: "",
+      terminal: { shell: "" },
+      unknownTop: 1,
+    });
+    expect("cliExe" in cfg).toBe(false);
     expect(cfg.gitExe).toBeNull();
     expect(cfg.currentProjectId).toBeNull();
     expect(cfg.terminal.shell).toBeNull();
