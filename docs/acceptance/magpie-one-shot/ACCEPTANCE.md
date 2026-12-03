@@ -85,3 +85,11 @@
 - `apps/desktop/e2e/pi-packaged.spec.ts`（gated，需 `pack:dir` 产物）只做了脚本适配（标题请求分流 + 计数排除），本票未打包、未运行。
 - `apps/desktop/e2e/memory-real.spec.ts`（gated，`KANBAN_REAL_E2E=1`）以真实 Claude / Codex 会话 + Claude headless 提取为前提，#104 后提取改走 Magpie，该用例不再代表现行路径；属旧原生 CLI 验收材料，留给 #107 随原生适配一并处置。
 - 一次性调用的模型输出达到最大输出长度被截断时按失败处理（原因可定位），不做续写。
+
+## 7. 合并 spec-98 后的复验（合并提交 `5a943d8`，合入 `spec-98` @ `c1c84a3`，含 #102 / #103）
+
+- **冲突 6 个文件，按语义解决并保留双方意图**：`router-adapter.ts`（import 同时含 `OneShotCall` 与 `SetPermModeInput`）、`pi-adapter.ts`（Skill / 权限相关 import 与能力面注释合并，`skillSignal` / `summarizeTitle` 能力位均为 true）、`cli-host-wire.test.ts`（`allKinds` 与 roundtrip 用例同时含 `completeOnce` / `cancelCompleteOnce` 与 `setPermMode`）、`docs/testing.md`（C 类 34 spec / 100 用例、`KANBAN_TEST_GATEWAY_URL` 的 spec 清单）、`docs/agents/navigation.md`（模块入口 / 整机验收 / 文档索引；两条「wire 命令」同步点合一）、ADR 0005 实施记录按 #102 → #103 → #104 排序。
+- **合并带来的必要适配**：#104 起 Pi 会话首轮后多发一次标题摘要请求，#102 / #103 的整机 spec 受影响——`pi-approval`（工具计划脚本按请求推进，标题请求会占用计划）与 `pi-skill`（断言对话请求数 1 / 3）改为标题请求一律回 500 且计数时排除；两份 spec 原有断言不变。
+- **四门禁（合并树）**：`pnpm check:gates` PASS（C 类 34 spec / 100 用例；B 类 12 个）；`pnpm lint:strict` 0 warning / 0 error（481 文件）；`pnpm typecheck` 5 包通过；`pnpm test` 2150 passed / 96 skipped（memory 76、ipc-schema 168、tracker 92、cli-host 630 + 86 skipped、desktop 1184 + 10 skipped）。
+- **相关整机**：`pnpm test:e2e:no-build magpie-one-shot pi- logging memory session-title` → 30 过 / 7 跳过（gated：`memory-real` 2、`pi-packaged` 5），2.5 分钟；其中 `magpie-one-shot` 3 过、`pi-approval` 5 过、`pi-skill` 2 过、`pi-session` 3 过、`pi-model-picker` 4 过、`logging` 7 过、`memory` 2 过、`session-title` 4 过。
+- 合并提交带入了 #102 / #103 已提交的 12 张验收截图，`check:gates` 的「归档 PNG」项在合并提交里按既有逃生口 `KANBAN_ALLOW_ARCHIVE_PNG=1` 放行（本票目录下无新增截图）。
