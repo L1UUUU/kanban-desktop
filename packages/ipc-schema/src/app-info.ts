@@ -1,5 +1,6 @@
 // 用途：应用运行信息的 wire 契约（主进程提供、renderer 展示；本工单的 zod 冒烟面，spec E）+ app:event 应用级事件推送（#49）
 import { z } from "zod";
+import { cliKindSchema } from "./cli-kind";
 import { residueProcessSchema } from "./residue";
 
 export const appInfoSchema = z.object({
@@ -13,6 +14,8 @@ export const appInfoSchema = z.object({
   fakeDemoCwd: z.string(),
   /** 配置文件绝对路径（#46：Main 注入 <userData>/config.json；spawn 失败卡「复制配置路径」动作数据源） */
   configPath: z.string(),
+  /** 测试专用（#101 整机走查）：启动演示草稿改用该运行时（env KANBAN_TEST_BOOT_DRAFT_CLI；生产不设 = Fake 演示草稿）——分阶段启用期让隔离入口 Pi 的草稿在整机用例里可达 */
+  bootDraftCli: cliKindSchema.optional(),
 });
 
 export type AppInfo = z.infer<typeof appInfoSchema>;

@@ -147,6 +147,9 @@ describe("六种来源状态：各自可区分，且不产生任何多余请求"
 
     await adapter.sendTurn({ sessionId, text: "继续" });
     const failed = await waitStatus(events, sessionId, "idle");
+    // 明确失败：session_error 带网关原文（404 unknown model），不宣称 turn_completed
+    const error = failed.find((e) => e.type === "session_error");
+    expect(error).toMatchObject({ code: "INTERNAL", message: expect.stringContaining("unknown model") });
     expect(failed.at(-2)?.type).toBe("session_error");
     expect(failed.some((e) => e.type === "turn_completed")).toBe(false); // 不宣称完成
     expect(chatRequests(gw).map((r) => r.model)).toEqual([DEFAULT_MODEL_ID]); // 请求仍用原完整 ID：没有被换成目录里剩下的模型
@@ -157,6 +160,27 @@ describe("六种来源状态：各自可区分，且不产生任何多余请求"
     await adapter.sendTurn({ sessionId, text: "再来" });
     await waitStatus(events, sessionId, "idle");
     expect(chatRequests(gw).at(-1)?.model).toBe(MODEL_B);
+  }, 60_000);
+
+  it("会话运行中网关不可用：回合以 PROTOCOL_DISCONNECT 明确失败结束（不重试、不换模型）；网关在同一地址恢复后可继续，仍是原模型", async () => {
+    const gw = await gateway({ chat: textStream(["好"]) });
+    const port = gw.port;
+    const { adapter, chat } = makeAdapter(fixedConfig(gw));
+    const sessionId = (await adapter.createSession({ cwd: tmpDir("cwd"), model: DEFAULT_MODEL_ID })).sessionId;
+    await gw.close(); // 会话还在，网关没了
+
+    await adapter.sendTurn({ sessionId, text: "网关关了" });
+    const failed = await waitStatus(chat, sessionId, "idle");
+    expect(failed.find((e) => e.type === "session_error")).toMatchObject({ code: "PROTOCOL_DISCONNECT" });
+    expect(failed.some((e) => e.type === "turn_completed")).toBe(false);
+    expect(failed.at(-1)).toMatchObject({ type: "session_status", status: "idle" });
+
+    // 网关在同一地址恢复 → 不重发上一条；用户再发才产生请求，用的仍是原完整 ID
+    const revived = await startTestGateway({ port, catalog: [usableModelEntry()], chat: textStream(["恢复了"]) });
+    opened.push(revived);
+    await adapter.sendTurn({ sessionId, text: "继续" });
+    await waitStatus(chat, sessionId, "idle");
+    expect(chatRequests(revived).map((r) => r.model)).toEqual([DEFAULT_MODEL_ID]);
   }, 60_000);
 });
 

@@ -6,18 +6,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ModelEntry } from "@kanban/ipc-schema";
 import type { ModelCatalog } from "../model-catalog";
-import { derivePiModelView, type PiModelIssue, type PiModelView } from "../pi-model-status";
+import { PI_CHOOSE_MODEL_LABEL, derivePiModelView, type PiModelIssue, type PiModelView } from "../pi-model-status";
 import { useModelsState } from "./ModelCombobox";
 import { useClosableOverlay } from "./use-closable-overlay";
 
-/** 非 Pi 会话 / 尚无 cwd 时的中性视图：不订阅目录、不禁发、无状态行 */
-const NEUTRAL_VIEW: PiModelView = { issue: null, blocked: false, chipLabel: "", canOpen: false };
+/** 非 Pi 会话 / 尚无 cwd 时的中性视图：不订阅目录、不禁发、无状态行（chip 仍给出文案） */
+function neutralView(selectedId: string | undefined): PiModelView {
+  return { issue: null, blocked: false, chipLabel: selectedId ?? PI_CHOOSE_MODEL_LABEL, canOpen: false };
+}
 
 /** 订阅 Pi 模型目录并派生来源状态；cwd 为 null（非 Pi 会话 / 事件先至占位）时不订阅 */
 export function usePiModelView(catalog: ModelCatalog, cwd: string | null, selectedId: string | undefined): PiModelView {
   const state = useModelsState(catalog, "pi", cwd);
   const knownName = useCallback((id: string) => (cwd ? catalog.knownModel("pi", cwd, id)?.displayName : undefined), [catalog, cwd]);
-  return useMemo(() => (cwd ? derivePiModelView(state, selectedId, knownName) : NEUTRAL_VIEW), [cwd, state, selectedId, knownName]);
+  return useMemo(() => (cwd ? derivePiModelView(state, selectedId, knownName) : neutralView(selectedId)), [cwd, state, selectedId, knownName]);
 }
 
 export interface PiModelChipProps {

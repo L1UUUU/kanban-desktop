@@ -59,11 +59,19 @@ function makeTransport(replies: Partial<Record<string, IpcResult>> = {}, modelRe
 }
 
 /** 挂载工作区；get() 取最新一帧的控制器（每帧都是新对象，动作闭包引用当帧的项目列表） */
-function mount(t: ReturnType<typeof makeTransport>): { get(): ChatController } {
+function mount(t: ReturnType<typeof makeTransport>, opts: { bootDraftCli?: "pi" } = {}): { get(): ChatController } {
   let latest: ChatController | null = null;
   function Host() {
     const projects = useProjects(t.transport);
-    return <ChatWorkspace transport={t.transport} projects={projects} demoCwd="C:\\demo" onController={(c) => void (latest = c)} />;
+    return (
+      <ChatWorkspace
+        transport={t.transport}
+        projects={projects}
+        demoCwd="C:\\demo"
+        bootDraftCli={opts.bootDraftCli}
+        onController={(c) => void (latest = c)}
+      />
+    );
   }
   render(<Host />);
   return {
@@ -175,6 +183,34 @@ describe("所选模型被移除（原型 F11 / F12，裁决 E）", () => {
     expect(chip().textContent).toContain("Model A"); // 模型未变
     expect(t.channels()).not.toContain("session:create"); // 草稿没有被代发
     expect(textarea().value).toBe("写给 A 的话");
+  });
+});
+
+describe("测试开关：启动演示草稿改用 Pi（整机走查的入口，KANBAN_TEST_BOOT_DRAFT_CLI）", () => {
+  const empty: Partial<Record<string, IpcResult>> = {
+    "project:list": { ok: true, projects: [], currentProjectId: null },
+    "session:list": { ok: true, sessions: [] },
+  };
+
+  it("无项目无会话 + bootDraftCli=pi → 打开 Pi 草稿（不自动选模型，chip「选择模型」，不建会话）", async () => {
+    const pi = makeTransport(empty, [READY_AB]);
+    mount(pi, { bootDraftCli: "pi" });
+    await pi.flush();
+    await pi.flush();
+    await waitFor(() => expect(screen.getByTestId("draft-pane")).toBeTruthy());
+    await waitFor(() => expect(chip().textContent).toContain("选择模型"));
+    expect(sendButton().disabled).toBe(true);
+    expect(pi.requests.some((r) => r.channel === "session:create")).toBe(false);
+  });
+
+  it("不传开关时仍是 Fake 演示草稿（combobox，不是 Pi 选择器）", async () => {
+    const fake = makeTransport(empty, [READY_AB]);
+    mount(fake);
+    await fake.flush();
+    await fake.flush();
+    await waitFor(() => expect(screen.getByTestId("draft-pane")).toBeTruthy());
+    expect(screen.queryByTestId("pi-model-chip")).toBeNull();
+    expect(screen.getByRole("combobox", { name: "模型选择" })).toBeTruthy();
   });
 });
 

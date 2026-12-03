@@ -22,7 +22,7 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
 - **沿用隔离 Worker（ADR 0001）**：Pi 运行时作为 `CliKind` 新成员 `pi` 接入现有 cli-host utilityProcess Worker（同一 `CliHost` / `AdapterRouter` / wire 协议与 Job Object 保护），不另起进程；分阶段启用期间 `inNewMenu: false`，「＋」新建菜单不出现 Pi，普通新建入口仍走现有 CLI。工具子进程沿用 Worker 的 Windows 生命周期保护（都在 `kanban-clihost-<main pid>` 命名 Job 内，`KILL_ON_JOB_CLOSE`）；#99 补一条：Worker **单独**意外退出时由 Main 按名终止该 Job 的残留成员——Job 句柄原本由 guard 持到宿主死亡才关，否则命令进程会活到应用退出。Worker 失联后的会话状态、登记守卫与恢复入口仍归 #100。
 - **加载形态（D-03，打包实证选定）**：SDK 是纯 ESM 包，Worker（CJS bundle）内只能 `await import()`（静态 import 会被编译成 `require()`，启动即抛 `ERR_PACKAGE_PATH_NOT_EXPORTED`）。SDK 以外置形态随生产依赖进入 `app.asar` 的 `node_modules`——electron-vite 按「workspace 包声明的、只具备 import 条件的依赖」自动外置，electron-builder 沿生产依赖树收集；原生 / WASM 资产解包到 `app.asar.unpacked`：`@earendil-works/pi-tui/native/**`（含 win32-x64 `.node`）、`quickjs-wasi/quickjs.wasm`、`@silvia-odwyer/photon-node/photon_rs_bg.wasm`。不采用打进 bundle 的路线：Pi 依赖树（约 120 个包）里的 wasm / 原生 / 运行时加载器依赖 `__dirname` 相对路径，打平会静默失效。
 - **Pi 会话历史目录（D-04）**：`<userData>/pi-sessions/`（JSONL，Pi 是唯一写者，ID01）；Pi 专属目录 `<userData>/pi/agent/` 作为传给 SDK 的 `agentDir`，不读不写用户主目录下的 `~/.pi`（ID03）。`nativeSessionId` = Pi 会话 id：应用会话 id 满足 Pi 的规则时两者相同；不满足时确定性派生合规 id 并经 `nativeSessionId` 对应，不改既有会话行主键。
-- **模型来源（ID03 / D-05）**：Pi 的 provider 以编程方式注入内存 `ModelRuntime`（provider 名 `magpie`、应用 key `magpie-kanban-desktop`、`api: openai-completions`），不写 `~/.pi` 的 models.json；会话总是显式指定模型（目录完整 ID），不自动选默认模型、不回退到其它 provider；目录条目缺上下文窗口 / 最大输出 / 工具调用支持或为路由组时即「不可用」，不沿用 Pi 的默认能力值。#99 的目录来源是测试专用本机网关（`KANBAN_TEST_GATEWAY_URL`），真实 Magpie 的发现流程归 #101（与测试网关共用同一个 provider / 网关配置对象）。
+- **模型来源（ID03 / D-05）**：Pi 的 provider 以编程方式注入内存 `ModelRuntime`（provider 名 `magpie`、应用 key `magpie-kanban-desktop`、`api: openai-completions`），不写 `~/.pi` 的 models.json；会话总是显式指定模型（目录完整 ID），不自动选默认模型、不回退到其它 provider；目录条目缺上下文窗口 / 最大输出 / 工具调用支持或为路由组时即「不可用」，不沿用 Pi 的默认能力值。#99 的目录来源是测试专用本机网关（`KANBAN_TEST_GATEWAY_URL`）；真实 Magpie 的发现流程见下方 #101 记录（与测试网关共用同一个 provider / 网关配置对象）。
 - **SDK 隐式行为全部关闭（P2）**：内存设置关闭会话级自动重试、自动压缩、缓存预热；以「真实 SDK + 假网关」的接线测试证明一次 prompt 恰一次模型请求，网关 500 与流中断均不重试、不换 provider，SDK 发出的全部请求只到指定网关。
 - **工具与审批（ID05）**：Pi 没有内置 permission 模式，工具是否执行完全由宿主决定——工具执行前的单一拦截点是 `packages/cli-host/src/pi/tool-gate.ts`（挂 SDK 的 `tool_call` 扩展事件；档位判定策略与审批桥是两个注入点，#102 在此挂三档权限）。#99 只有「请求」档语义（每个工具调用都询问）；「总是允许」的有效范围 = 本会话的同一实际操作；取消时拦截点立即 settle，迟到批准无效。启用工具 `read` / `edit` / `write` / `bash`（Windows 另加 `powershell`），不启用会联网下载二进制的 `grep` / `find`。
 - **已接受的实现限制**
@@ -46,4 +46,18 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
 - **已接受的实现限制**
   - shortcut: 只读历史不显示用户消息——历史投影沿用 ChatEvent 13 成员冻结契约（ADR 0003，无 user 成员），读回的时间线只有助手 / 工具条目，用户提问只在 `TranscriptEvent`（经验提取）里可见；在线期间本地回显的用户气泡不受影响；复查触发条件：用户反馈重启后的历史视图缺少自己的提问，或 ADR 0003 的 ChatEvent 契约重开
   - shortcut: 删除会话不清理其专用历史文件（沿用「删除会话不删原生历史文件」的既有语义）；复查触发条件：专用目录体积成为问题
-  - shortcut: 所选模型已不在目录时，断开的 Pi 会话无法恢复也无法重选模型（`session:setModel` 对断开会话拒绝）——会话级模型持久化与断开态重选归 #101；复查触发条件：#101 交付
+  - #100 记下的「所选模型已不在目录时，断开的 Pi 会话无法恢复也无法重选模型」已由 #101 收口（会话级模型持久化 + 断开态重选，见下节）
+
+## 实施记录（#101，2026-12-03）
+
+> 依据 spec #98 的 US04 / US05、ID03、TD02 / TD05 与「UI 原型验收」，调度员裁决（D-05 第 6–9 条、§2 的 B / C / D / E / M / O / S）；证据见 `docs/acceptance/pi-model/ACCEPTANCE.md`。
+
+- **网关发现与身份校验**（D-05 第 6 条）：`packages/cli-host/src/pi/gateway-discovery.ts`。候选 = `<配置目录>/gateway.json` 的 `addr`（配置目录 = `$XDG_CONFIG_HOME/magpie`，否则 `~/.config/magpie`）→ 回退 `config.magpie.defaultAddr`（缺省为 Magpie 文档默认 `127.0.0.1:3425`，不硬编码在代码里）；每个候选 `GET /api/hello` 且 `name === "magpie"` 才采用，每次拉目录前重新发现（Magpie 重启换端口后照常连上，不缓存地址）。只连本机回环地址（通配绑定地址归一到 `127.0.0.1`，非本机 `addr` 不采用）；不读 `settings.json`，日志只记地址。来源状态可区分：候选全部连不上 = 未运行（新增错误码 `E_GATEWAY_UNREACHABLE`），有服务应答但不是 Magpie = 连错了服务（新增错误码 `E_GATEWAY_MISMATCH`）。测试 env `KANBAN_TEST_GATEWAY_URL` 设了即唯一候选（不读 gateway.json、不试默认地址，测试永不触碰真实 Magpie），同样做身份校验——#99 记录的「目录来源是测试网关、真实发现归 #101」至此取代。
+- **目录与模型可用性**（D-05 第 7–9 条）：`ModelEntry` 增加 `availability` / `unavailableReason`。目录条目缺上下文窗口 / 最大输出 / 工具调用支持 = 资料不足，`group/` 开头 = 路由组；二者在选择器里列为不可选并给出原因（不隐藏、不用于任何请求）。Pi 运行时只注册可用条目，不沿用 Pi 默认的 128K / 16384；成本按目录每 token × 1,000,000。所选完整 ID 的判定是 ipc-schema 的纯函数 `judgeModelSelection`（不在最新目录 = 已移除），创建 / 恢复 / 切换前统一校验（`model-selection.ts`）：已移除 / 资料不足 / 路由组各自明确拒绝，不换模型、不回退到其它 provider。
+- **会话级选择与持久化**（US04）：`sessions` 表 v6 加可空 `model` 列（存量行为 NULL = 未登记，恢复时沿用会话历史记录的模型）；创建随行落库，`session:setModel` 成功后落库（失败不落库）；启动收养与取消归档把登记的模型传给 `adopt`，`resume` 以它为准。断开的 Pi 会话允许重选模型（Main 对 Pi 的断开态放行；adapter 只校验目录并登记选择、不发请求），恢复时用新的选择；其它 CLI 的断开会话仍拒绝（#107 前不改）。
+- **输入区**（裁决 B / C / D / E / M / O / S）：Pi 会话 / 草稿用 `PiModelChip`（button chip、无手输；ArrowDown 打开并聚焦首个可用项、面板内 Esc 关闭回焦、选项两行 = 名称 + 完整 ID）+ `PiModelStatusBar`（输入框下方警示色原因 + 可定位的原始信息 +「重试」）。「重试」、打开面板与 Pi 会话重连都只刷新目录（`ModelCatalog.refresh`），不改变已选模型、不代发草稿。新草稿不自动选默认模型、也不继承当前会话的选择（chip「选择模型」，手选后才能发）。来源状态由纯函数 `derivePiModelView` 派生：目录取不到（未启动 / 错误服务 / 读取失败）、目录为空、全部不可用、所选已移除、所选不可用——各有文案与禁发门控。旧 CLI 的 `ModelCombobox` 行为不动（#107 清理）。
+- **TD05 解析器**：`codex-model-resolve.ts` 的 `resolveCodexWhitelistModel` 把 `KANBAN_CODEX_MODEL` 白名单短名按序映射为「明确来源 provider/短名」的目录完整 ID（排除路由组与资料不足条目；全不匹配报错，调用方据此零请求）。A 类用合成目录验证；真实模型运行门禁的用法见 `docs/testing.md`「真实模型运行门禁（TD05，Pi + Magpie）」。本票未跑真实模型。
+- **已接受的实现限制**
+  - shortcut: 重启后若所选模型已不在目录，chip 用完整 ID 而不是显示名标「（已移除）」（显示名只取目录与本进程记忆，不持久化）；复查触发条件：用户反馈可读性问题，或 `sessions` 表需要持久化显示名
+  - shortcut: 目录不做自动轮询——所选模型在会话运行中被移除且用户未刷新目录时，发送仍按原完整 ID 发出并由网关回 404（回合以明确失败结束、错误卡显示网关原文）；刷新入口是「重试」、打开面板与重连；复查触发条件：用户反馈需要自动探测目录变化
+- **原型入库**：`docs/prototypes/pi-magpie-runtime.prototype.html`，SHA-256 `c520496590ef7575aa96b79775bc17b23905d0fc4cac8f40631f81dc6ea15ad9`（与 spec #98「UI 原型验收」一致）；根 `.gitattributes` 对该文件关闭行尾转换，各平台检出字节一致。
