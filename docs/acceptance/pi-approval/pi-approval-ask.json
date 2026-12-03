@@ -1,0 +1,34 @@
+{
+  "approved": {
+    "file": "a.txt",
+    "existsBeforeDecision": false,
+    "contentAfterAllowOnce": "第一次"
+  },
+  "alwaysAllow": {
+    "sameTargetThirdWriteAskedAgain": false,
+    "approvalsForA": 2
+  },
+  "denied": {
+    "file": "b.txt",
+    "existsAfterDeny": false
+  },
+  "toolCompleted": [
+    {
+      "itemId": "call_3",
+      "status": "completed"
+    },
+    {
+      "itemId": "call_5",
+      "status": "completed"
+    },
+    {
+      "itemId": "call_6",
+      "status": "completed"
+    },
+    {
+      "itemId": "call_8",
+      "status": "denied"
+    }
+  ],
+  "chatRequests": 7
+}

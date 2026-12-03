@@ -39,7 +39,16 @@ export interface ToolItem {
   durationMs: number | null;
 }
 
-export type ChatItem = UserItem | AssistantItem | ToolItem;
+/** Skill 回执条目（#103：运行时确认已加载并接受的 Skill 调用；由 Pi 的 verified SkillObservation 驱动，不是 ChatEvent 成员） */
+export interface SkillReceiptItem {
+  kind: "skill-receipt";
+  itemId: string;
+  skill: string;
+  /** 调用发生时刻（运行时落盘的那条 user 消息的时间戳） */
+  at: string;
+}
+
+export type ChatItem = UserItem | AssistantItem | ToolItem | SkillReceiptItem;
 
 export interface PendingApproval {
   requestId: string;

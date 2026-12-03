@@ -1,0 +1,14 @@
+{
+  "switchedInComposer": {
+    "chip": "🔓 权限：完全访问 ▾",
+    "nextToolAsked": false,
+    "fileD": "切档后",
+    "listedPermMode": "full"
+  },
+  "afterRestart": {
+    "chip": "🔓 权限：完全访问 ▾",
+    "toolAfterResumeAsked": false,
+    "fileE": "重启后"
+  },
+  "chatRequests": 4
+}

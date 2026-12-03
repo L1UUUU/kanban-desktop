@@ -40,6 +40,8 @@ export const requirementCardRowSchema = z.object({
   uncertain: z.boolean(),
   projectId: z.string().nullable(),
   sessions: z.array(z.string().min(1)),
+  /** 发起会话（#103 / DECISIONS H）：自动建卡时 = 触发该 Skill 观察的会话；手动建卡 / 旧行数据不带。看板与详情据此回到「实际发起会话」 */
+  originSessionId: z.string().nullable().optional(),
 });
 export type RequirementCardRow = z.infer<typeof requirementCardRowSchema>;
 

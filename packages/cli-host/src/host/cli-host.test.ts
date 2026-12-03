@@ -169,6 +169,7 @@ class BaseStubAdapter implements CliAdapter, CliDirectory {
   async setModel(input: { sessionId: string; model: string }): Promise<{ model: string }> {
     return { model: input.model };
   }
+  async setPermMode(): Promise<void> {}
   async summarizeTitle(): Promise<string | null> {
     return null; // #95：桩实现——摘要命令面在本测试不驱动
   }

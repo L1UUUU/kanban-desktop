@@ -10,6 +10,7 @@ import { selectStartupSessionId } from "./startup-select";
 import { ModelCatalog } from "./model-catalog";
 import { ComposerCommandSource } from "./composer-command-source";
 import { loadHistoryChain, resumePiChain } from "./history-chain";
+import { setPermChain } from "./perm-chain";
 import { sendSessionText, submitDraftFirstMessage } from "./send-chain";
 import { exitSessionError, settleSessionInvoke, toActionError, transportUnavailable } from "./chat-error";
 import { TerminalManager } from "../terminal/TerminalManager";
@@ -320,7 +321,9 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
   useEffect(() => {
     if (!transport) return;
     const off = transport.onEvent((e) => {
+      // #103：非 ChatEvent 的 AdapterEvent 只有 SkillObservation——Pi 运行时确认的调用落时间线回执（Main 已先落证据、推送看板）
       if (isChatEvent(e)) store.applyEvent(e);
+      else store.applySkillObservation(e);
     });
     if (!bootRef.current && demoCwd !== null) {
       bootRef.current = true;
@@ -422,8 +425,9 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       clearError: (sessionId) => store.clearError(sessionId),
       dismissSkillConflict: (sessionId) => store.dismissSkillConflict(sessionId),
       setPerm: (mode) => {
+        // #102：已建会话切换走 session:setPermMode（落库 + 下发运行时；乐观更新 / 失败回滚见 setPermChain）
         const id = activeId();
-        if (id) store.updateSession(id, { permMode: mode });
+        if (id && transport) void setPermChain(store, transport, id, mode);
       },
       setModel: (model) => {
         // #79：已建会话切换走 session:setModel（乐观更新/成功回写/失败回滚见 setModelChain）

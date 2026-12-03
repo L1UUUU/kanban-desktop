@@ -1,9 +1,9 @@
-// 用途：斜杠补全菜单纯展示组件（issue #90 / spec #82 E 块；ADR 0004 零内置）—— 单组列表（CLI 命令源）；焦点始终留在输入框：行以 mousedown+preventDefault 接受，光标不离开草稿（role=option/aria-selected/scrollIntoView nearest 对齐 PI ComposerAutocomplete）
+// 用途：斜杠补全菜单纯展示组件（issue #90 / spec #82 E 块；ADR 0004 零内置）—— 单组列表（CLI 命令源，或 Pi 会话的 Skill 目录 #103：副行显示 SKILL.md 相对路径）；焦点始终留在输入框：行以 mousedown+preventDefault 接受，光标不离开草稿（role=option/aria-selected/scrollIntoView nearest 对齐 PI ComposerAutocomplete）
 import { Fragment, useEffect, useRef } from "react";
 import type { MenuCommand } from "./slash-trigger";
 
-/** 分组标题（ADR 0004 后单组：CLI 命令） */
-const GROUP_LABELS: Record<MenuCommand["group"], string> = { cli: "CLI 命令" };
+/** 分组标题：CLI 命令源 / Pi 会话的 Skill 目录（#103；同一会话只有其中一组） */
+const GROUP_LABELS: Record<MenuCommand["group"], string> = { cli: "CLI 命令", skill: "Skill" };
 
 export interface SlashMenuProps {
   items: MenuCommand[];
@@ -61,6 +61,12 @@ export function SlashMenu({ items, highlight, onHover, onAccept }: SlashMenuProp
                 <span className="ml-1.5 rounded-full border border-border px-1.5 text-[10px] text-muted-foreground">仅用户</span>
               ) : null}
               <span className="ml-2 text-[11.5px] text-muted-foreground">{item.description}</span>
+              {/* #103 / 原型 F4：Skill 的 SKILL.md 相对路径副行 */}
+              {item.sourceRelPath ? (
+                <span data-testid="slash-menu-item-path" className="block truncate font-mono text-[10.5px] text-fg-faint">
+                  {item.sourceRelPath}
+                </span>
+              ) : null}
             </button>
           </Fragment>
         ))

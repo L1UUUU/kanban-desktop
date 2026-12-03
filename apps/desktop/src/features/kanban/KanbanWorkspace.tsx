@@ -85,6 +85,9 @@ export function KanbanWorkspace({
                   onRename={kanban ? (id, title) => kanban.rename(id, title) : undefined}
                   onStartEdit={() => setEditingId(card.id)}
                   onEndEdit={() => setEditingId((cur) => (cur === card.id ? null : cur))}
+                  // #103：回到实际发起会话（跳转动作与详情面板共用）
+                  onJumpToSession={related?.actions?.onJumpToSession}
+                  originTitle={related?.sessions?.find((s) => s.sessionId === card.originSessionId)?.title ?? null}
                 />
               ))}
             </div>

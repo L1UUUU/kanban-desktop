@@ -1,0 +1,20 @@
+{
+  "readOnlyInProject": {
+    "asked": false,
+    "toolStatus": "completed",
+    "outputContainsFileContent": true
+  },
+  "write": {
+    "asked": true,
+    "existsAfterAllow": true
+  },
+  "readOutsideProject": {
+    "asked": true,
+    "denied": true
+  },
+  "approvals": [
+    "write C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-piappr-repo-EncHY7\\kb-pi-approval\\out.txt",
+    "read C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-piappr-outside-L0wUfD\\secret.txt"
+  ],
+  "chatRequests": 6
+}

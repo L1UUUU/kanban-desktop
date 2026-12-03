@@ -28,7 +28,7 @@ export function detectSlashTrigger(value: string, cursor: number): SlashTrigger 
   return { query: value.slice(1, cursor), tokenStart: 0, tokenEnd: end };
 }
 
-/** 菜单条目视图：内容源仅 CLI 命令目录（ADR 0004：第一方内置命令冻结为零，group 单值） */
+/** 菜单条目视图：内容源 = CLI 命令目录 / Pi 会话的 Skill 目录（ADR 0004：第一方内置命令冻结为零；#103：Pi 会话归 Skill 组） */
 export interface MenuCommand {
   /** 命令名（不带 / 前缀；菜单展示与补全匹配键） */
   name: string;
@@ -37,18 +37,29 @@ export interface MenuCommand {
   argsHint: string | null;
   /** 仅用户调用标记（菜单可示；行为语义在派发层 #92 消费） */
   userOnly: boolean;
-  group: "cli";
+  group: "cli" | "skill";
   /** CLI 命令的来源 CLI */
   cli?: CliKind;
+  /** Skill 的 SKILL.md 相对其 Skill 根的路径（#103：Pi 会话的菜单副行，原型 F4）；CLI 命令不带 */
+  sourceRelPath?: string;
 }
 
-/** 通道列举条目 → 菜单条目（cli 组标记 + 透传展示字段） */
+/** 通道列举条目 → 菜单条目（Pi 会话 = Skill 组并带路径副行；其余 = cli 组；透传展示字段） */
 export function toMenuCommand(entry: CommandEntry): MenuCommand {
-  return { name: entry.name, description: entry.description, argsHint: entry.argsHint, userOnly: entry.userOnly, group: "cli", cli: entry.cli };
+  const skill = entry.cli === "pi";
+  return {
+    name: entry.name,
+    description: entry.description,
+    argsHint: entry.argsHint,
+    userOnly: entry.userOnly,
+    group: skill ? "skill" : "cli",
+    cli: entry.cli,
+    ...(skill && entry.sourceRelPath ? { sourceRelPath: entry.sourceRelPath } : {}),
+  };
 }
 
-/** 分组顺序常量（ADR 0004 后单组；保留键控 Record 使 group 再扩张时编译期同步） */
-export const MENU_GROUP_ORDER: Record<MenuCommand["group"], number> = { cli: 0 };
+/** 分组顺序常量（ADR 0004 后单组；保留键控 Record 使 group 再扩张时编译期同步——同一会话只会落在其中一组） */
+export const MENU_GROUP_ORDER: Record<MenuCommand["group"], number> = { cli: 0, skill: 0 };
 
 /** 匹配得分（小者优）：0=名称前缀 < 1=名称子串 < 2=名称子序列（模糊） < 3=描述包含；不命中返回 null */
 function scoreCommand(cmd: MenuCommand, q: string): number | null {

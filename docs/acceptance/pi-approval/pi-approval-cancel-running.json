@@ -1,0 +1,28 @@
+{
+  "command": {
+    "pids": [
+      47188,
+      43200,
+      26916,
+      20508
+    ],
+    "inNamedJobWhileRunning": true,
+    "jobFlagsWhileRunning": "0x2000",
+    "goneAfterCancel": true,
+    "pidsLeftInJobAfterCancel": 0
+  },
+  "namedJobAfterCancel": "present（Worker 与另一会话仍在）",
+  "externalProcess": {
+    "pid": 31140,
+    "inNamedJob": false,
+    "aliveAfterCancel": true
+  },
+  "sessionA": [
+    "turn_interrupted",
+    "session_status:interrupted"
+  ],
+  "sessionB": {
+    "statusWhileACancelled": "running",
+    "completedAfterRelease": true
+  }
+}

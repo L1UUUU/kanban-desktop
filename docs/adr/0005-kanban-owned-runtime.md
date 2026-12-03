@@ -62,6 +62,37 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
   - shortcut: 目录不做自动轮询——所选模型在会话运行中被移除且用户未刷新目录时，发送仍按原完整 ID 发出并由网关回 404（回合以明确失败结束、错误卡显示网关原文）；刷新入口是「重试」、打开面板与重连；复查触发条件：用户反馈需要自动探测目录变化
 - **原型入库**：`docs/prototypes/pi-magpie-runtime.prototype.html`，SHA-256 `c520496590ef7575aa96b79775bc17b23905d0fc4cac8f40631f81dc6ea15ad9`（与 spec #98「UI 原型验收」一致）；根 `.gitattributes` 对该文件关闭行尾转换，各平台检出字节一致。
 
+## 实施记录（#102，2026-12-03）
+
+> 依据 spec #98 的 US06–08、ID01 / ID02 / ID05，调度员裁决（§2 的 A、§3 的三行、P6 / P9）；证据见 `docs/acceptance/pi-approval/ACCEPTANCE.md`。
+
+- **三档权限落在工具执行前的单一拦截点（ID05）**：`packages/cli-host/src/pi/tool-policy.ts` 是纯判定——每个工具调用到来时，拦截点读取该会话*当下*的档位再判定。「请求」每个工具动作逐次确认；「自动」（缺省）只放行「项目目录或本会话已加载 Skill 目录内、可确认的只读操作」（`read`），写文件（`write` / `edit`）、执行命令（`bash` / `powershell`）、越出范围、无法确认一律进入审批；「完全访问」显式选择后直接执行。没有任何动作被直接「拒绝」——拿不准就问。
+- **路径「可确认」的含义**：按 SDK 内置工具的同款规则把参数里的路径解析成绝对路径（剥离 `@` 前缀、Unicode 空白归一、Git Bash 盘符路径、`~` 展开、`file://` URL、相对路径按会话工作目录拼接并消解 `..`），再跟进符号链接 / junction 取真实路径，最后与同样取了真实路径的范围目录比较（分隔符归一、Windows 大小写不敏感、按目录边界比较）。目标不存在、路径不是字符串、范围目录解析不了都按「无法确认」进入审批——放行的只会是工具实际会读到的那个文件。
+- **「总是允许」= 当前会话内的同一实际操作**：操作键 = 工具名 + 规范化后的目标（路径工具用真实绝对路径——写同一文件的不同内容仍是同一操作；命令用规范化空白后的命令行；其余工具退回「工具名 + 规范化参数」）。记忆挂在每会话的 `ToolGate` 实例上，不跨会话；「允许一次」不留记忆。
+- **多个工具请求以请求标识绑定**：请求标识 = SDK 的 `toolCallId`；决策只按标识查表，不存在 / 已决 / 已取消一律 `E_APPROVAL_EXPIRED`，同一标识回复两次只执行一次，用一个请求的标识回复另一个会被拒且后者仍待决。SDK 对同一条助手消息里的工具调用是「逐个准备（含审批钩子）、全部就绪后一起执行」，所以任一时刻每个会话至多一个待决审批——沿用单卡界面不丢请求（被拒的调用在准备阶段即终结，其 `tool_completed{denied}` 可能先于获准调用的结果到达，界面按 `itemId` 归并不受影响）。
+- **会话级权限档位的下发与持久化（US07）**：新增 `session:setPermMode` 通道——Main 先把档位交给运行时（`CliAdapter.setPermMode`，各适配器必选；Pi 的拦截点在下一次工具调用即读到，原生 CLI 只记录会话档位、当前进程不变），成功后写回 `sessions.perm_mode`；运行时拒绝时不落库、错误直达调用方，界面回滚。重启收养 / 取消归档 / 断开后恢复都按库里的档位把会话交给运行时。断开的会话也可以切档。
+- **取消的两种时机（US08，P9）**：等待审批时取消——输入区在 `waiting` 状态同时给出「停止输出」与「发送」（等待期间仍可发消息进队列）；取消后终态顺序固定为 `turn_interrupted → session_status interrupted`，队列清空（排队消息不自动发送），迟到的批准 `E_APPROVAL_EXPIRED`，工具未执行。执行工具时取消——SDK 在 abort 时结束命令进程树，工具卡「已中断」；命令进程始终在我方命名 Job 内（ADR 0001 的 Windows 保护不变）。Worker 断开后：未决审批随进程消失，迟到的批准在会话以断开态重新收养后被拒，旧代次 Worker 迟到的消息由代次守卫丢弃——都不能触发工具执行。
+- **已接受的实现限制**
+  - shortcut: 「总是允许」的记忆只存在于在线会话——断开 / 重启后失效，同一操作需重新确认；复查触发条件：用户反馈重启后重复确认同一操作成为困扰
+  - shortcut: 自动档下「读一个不存在的文件」也进入审批（目标无法确认）；复查触发条件：实际使用中此类审批明显扰人
+  - shortcut: 会话已加载的 Skill 目录尚未进入自动档的放行范围（`attachPiSession` 构造策略作用域处 `skillDirs` 恒空，#103 接入 Skill 目录时在该处给出即可，策略侧已按「任一已加载 Skill 目录内」实现并有表驱动测试）；复查触发条件：#103 交付
+
+## 实施记录（#103，2026-12-03）
+
+> 依据 spec #98 的 US10 / US11、ID04、TD03 / TD04 与「UI 原型验收」的 Skill 查找、菜单与手输等价、需求回跳状态，调度员裁决（F / G / H / Q）；证据见 `docs/acceptance/pi-skill/ACCEPTANCE.md`。
+
+- **Skill 目录（US10 / ID04）**：以会话实际工作目录发现项目各级 `.agents/skills`——从 cwd 向上到 git 仓库根（`.git` 所在目录，含）为止，没有仓库根则到文件系统根（与 Pi 的祖先遍历同规则；SDK 的 `collectAncestorAgentsSkillDirs` 未导出，`packages/cli-host/src/pi/skill-dirs.ts` 按同一规则实现并用 A 类测试固定）——以及用户级 `~/.agents/skills`（定位根经 `skillHomeFromEnv`：测试专用 `KANBAN_TEST_SKILLS_HOME` 优先，缺省当前用户主目录；测试运行器配置经 `scripts/test-skills-env.ts` 把它缺省指向一个不存在的目录，整机与 rig 测试默认不读测试机真实的用户级目录）。加载顺序即同名优先级（Pi 先到先得）：最近的项目目录 > 更远的项目目录 > 用户级；用户级目录落在祖先链上（会话目录在家目录之下且无仓库根）时只按用户级计。会话资源加载器 `noSkills: true` + `additionalSkillPaths`（项目目录在前），保持项目不受信（`projectTrusted: false`），不加载磁盘扩展 / 包 / 上下文文件 / `~/.pi`——A 类「扩展了的本机环境」夹具证明别处的 Skill、扩展、带安装脚本的包不会被自动加载或安装。Skill 引用文件按 Skill 目录解析（展开块带 `location` 与 `References are relative to <baseDir>`，由 SDK 负责）。
+- **菜单与手输同一目录、同一入口（裁决 F / G / Q）**：`composer:listCommands` 对 Pi 会话返回经 SDK 公开读取能力（`loadSkills`，与会话加载器同一条读取路径）读出的目录表，只认声明式（`SKILL.md`）且名称合规的条目；`CommandEntry` 新增 `sourceRelPath` 作菜单副行（原型 F4）。菜单接受只把 `/name ` 置入输入框；发送链不改写文本，宿主在 Worker 的发送入口（`PiAdapter.sendTurn` → `skill-command.ts`）做首词解析：命中 → 以 `/skill:<name> [args]` 调 `session.prompt()`（展开只在 `prompt()` 内部发生），未命中 → 原样文本（ADR 0004 未知输入降级）。名称匹配区分大小写（与运行时一致）；`disable-model-invocation` 的 Skill 仍可显式调用、不向模型广告。识别提示行「已识别 <name>，发送后等待运行时确认。」只看首词与同一份目录，与运行时解析共用切分单源（`parseCommandInvocation`）。
+- **可信观察（US11）**：应用自己持有三项依据，全部成立才发一条 verified `SkillObservation`（`cli: "pi"`、`source: "pi-skill"`）——① 匹配：首词命中会话运行时目录（资源加载器已加载的同一份）；② 加载成功：运行时接受的 user 消息整篇是 Pi 展开的 skill 块，且 `name` / `location` 与 ① 命中的目录条目一致（公开函数 `parseSkillBlock`）；③ 回合接受：`agent_settled` 且未取消、助手消息未出错。`eventId = pi-skill:<应用会话 id>:<turnId>:<skill>:<加载时刻>`（加载时刻 = 运行时落盘的 user 消息时间戳，`occurredAt` 同值），重复投递靠 Tracker 的幂等集与 `INSERT OR IGNORE` 去重。正文里伪造的 skill 块（没有 ①）、模型自述、模型自己 `read` SKILL.md、取消 / 失败的回合都不发。命中的 Skill 文件在发送时读不到 → 回合以明确失败收口（`E_INTERNAL` 指明 Skill 与文件），不把未展开的命令文本发给模型、不计证据。来源词表：`skillObservationSchema.cli` 增 `pi`（只增不删；tracker 与看板的词表自 #100 已含）。
+- **三档权限的作用范围（US07，接上 #102 留下的挂点）**：`attachPiSession` 把同一组 Skill 根目录（项目各级从近到远 + 用户级，只含实际存在的）同时交给资源加载器与 #102 的 `ToolScope.skillDirs`——自动档放行这些目录内可确认的只读操作（Skill 的引用文件不必逐次审批）；会话目录与 Skill 目录之外的读、任何写与命令仍进审批。注意项目级 Skill 目录若就在会话目录之下，本就被「项目目录」规则放行；这条接线起作用的是落在会话目录之外的两类——子包会话的祖先目录 Skill 与用户级 Skill。
+- **发起会话（裁决 H）**：需求投影增加 `originSessionId`（自动建卡时 = 触发该 Skill 观察的会话；手动建卡为 null），不新增数据库列——Tracker 是事件溯源，重放即重建；已存的旧证据值不迁移（旧需求重放后同样得到发起会话）。看板卡片与详情关联区提供「返回发起会话」；发起会话已解除关联或没有标识时按现有「关联会话」列表处理。时间线对 Pi 的 verified 观察显示回执行，关联需求后提供「查看已建需求」。
+- **取代 / 更新关系（ADR 0004）**：ADR 0004 的三条判据、「第一方内置命令冻结为零」与「未匹配的 `/foo` 作为普通文本原样发送」原样保留；被本记录更新的只是**内容源**——斜杠菜单的内容源由各 CLI 命令源（claude skills / codex prompts / opencode 原生命令）换成 Pi SDK 从用户及项目 `.agents/skills` 读出的 Skill 目录（Pi 会话归「Skill」分组，`/name` 由宿主解析为 `/skill:<name>`）；旧 CLI 的菜单与派发在 #107 删除原生适配前保持不变。
+- **已接受的实现限制**
+  - shortcut: 只读历史读回不显示 Skill 回执（回执由实时的 SkillObservation 驱动，不是 ChatEvent 成员；ADR 0003 的 13 成员冻结）；复查触发条件：用户反馈重启后看不到已确认的 Skill 调用
+  - shortcut: `requirements` 投影表不带发起会话列（看板读回走 `engine.snapshot()` 内存态，由事件重放重建）；复查触发条件：出现需要直接查投影表取发起会话的消费方
+  - shortcut: Pi 原生命令形态 `/skill:<name>` 不在菜单里、不计证据（用户直接手输时 Pi 会展开，但应用没有「匹配」依据，不建卡）；复查触发条件：用户反馈需要支持该形态
+  - shortcut: 项目上下文文件（`AGENTS.md` / `CLAUDE.md`，裁决 P1「只加载会话工作目录内的」）本票未启用，资源加载器仍不读上下文文件；启用时须用 `agentsFilesOverride` 把 SDK 的祖先遍历限制在会话工作目录内（SDK 默认走到文件系统根，会把家目录的上下文文件也带进来）；复查触发条件：用户需要项目上下文文件注入系统提示
+
 ## 实施记录（#104，2026-12-03）
 
 > 依据 spec #98 的 US12 / US13、ID06、TD03–TD05 与调度员裁决 §6；证据见 `docs/acceptance/magpie-one-shot/ACCEPTANCE.md`。本票未跑真实模型（真实 Magpie 验证单独授权）。

@@ -4,6 +4,7 @@ import type { RequirementCardRow } from "@kanban/ipc-schema";
 import { NewSessionCliMenu } from "../../components/NewSessionCliMenu";
 import { CLI_DOT_CLS } from "../../lib/cli-catalog";
 import type { CliStatusChannel } from "../../lib/use-cli-status";
+import { originSessionOf } from "./origin-session";
 import type { SessionView } from "../chat/chat-store";
 import type { SessionDraftCli } from "../chat/use-chat";
 import { StatusBadge } from "../chat/components/StatusBadge";
@@ -43,6 +44,9 @@ export function RelatedSessionsArea({ card, sessions = [], sessionToReq = {}, ac
   const [menuOpen, setMenuOpen] = useState(false);
   // link 拒绝原因（null=无待展示；成功关联即清除）
   const [rejectReason, setRejectReason] = useState<string | null>(null);
+
+  // #103（DECISIONS H / 原型 F8b）：发起会话 = 触发该 Skill 观察的会话；已不在关联列表里（被解除关联）时按现有「关联会话」列表处理
+  const originSessionId = originSessionOf(card);
 
   if (!actions) {
     // 无动作上下文（#19 占位形态保持）
@@ -86,6 +90,12 @@ export function RelatedSessionsArea({ card, sessions = [], sessionToReq = {}, ac
               <span className="min-w-0 flex-1 truncate" title={sessionId}>
                 {s?.title ?? sessionId}
               </span>
+              {sessionId === originSessionId ? (
+                // #103：发起会话标识（与后来手动关联的会话区分）
+                <span data-testid="related-origin-badge" title="触发该需求 Skill 调用的会话" className="flex-none rounded-full border border-ok/50 px-1.5 text-[10px] text-ok">
+                  发起会话
+                </span>
+              ) : null}
               {s ? <StatusBadge status={s.status} /> : null}
               {s ? (
                 <button
@@ -111,6 +121,17 @@ export function RelatedSessionsArea({ card, sessions = [], sessionToReq = {}, ac
           );
         })
       )}
+      {originSessionId ? (
+        // #103（原型 F8b）：一键回到实际发起会话
+        <button
+          type="button"
+          data-testid="detail-jump-origin"
+          className="self-start rounded-md border border-border bg-muted px-2.5 py-1 text-xs text-muted-foreground hover:border-primary hover:text-primary"
+          onClick={() => actions.onJumpToSession(originSessionId)}
+        >
+          ↩ 返回发起会话
+        </button>
+      ) : null}
       {/* ＋新建会话：四 CLI 菜单（创建即自动关联本需求，S2-11） */}
       <div className="relative flex flex-col">
         <button

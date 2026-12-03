@@ -83,6 +83,12 @@ export interface SetModelInput {
   model: string;
 }
 
+/** setPermMode 输入（#102 / spec #98 US07）：会话级权限档位变更——运行中切档，Pi 会话的下一个工具动作即按新档位判定 */
+export interface SetPermModeInput {
+  sessionId: string;
+  permMode: PermMode;
+}
+
 /** 会话收养输入（#13 恢复编排）：按 DB 持久化的 native id 重建会话状态（登记 disconnected，无进程；readHistory/resume 按需拉起）；cli 维度经 forCli 句柄承载（arch D2） */
 export interface AdoptSessionInput {
   /** 应用侧 sessionId（DB sessions 表 PK） */
@@ -203,6 +209,11 @@ export interface CliAdapter {
    * opencode 仅更新会话态（prompt 请求已带 model）；fake 存储 no-op。返回下一轮实际生效的模型名；失败抛 AdapterError。
    */
   setModel(input: SetModelInput): Promise<{ model: string }>;
+  /**
+   * 会话级权限档位变更（#102 / spec #98 US07）：运行中切档。Pi 运行时在下一次工具调用即按新档位判定（请求 / 自动 / 完全访问）；
+   * 原生 CLI 的权限档位在进程启动参数里已定——这些实现只记录会话档位（恢复 / 重启后按记录的档位拉起），当前进程不变。
+   */
+  setPermMode(input: SetPermModeInput): Promise<void>;
   /**
    * 一次性标题摘要（#95 / ADR 0003 决策 3）：spawn 独立一次性进程（喂截断的最近对话文本、会话当前模型、
    * 超时独立设定），不进会话事件流、不污染会话上下文；返回单行标题文本，有能力的 CLI null = 无素材

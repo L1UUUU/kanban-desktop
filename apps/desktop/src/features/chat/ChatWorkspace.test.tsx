@@ -467,7 +467,7 @@ describe("聊天区（原型一致项 5/6/7）", () => {
     expect(screen.getByText("🔒 请求")).toBeTruthy();
     expect(screen.getByText("所有工具调用前弹出审批卡片")).toBeTruthy();
     expect(screen.getByText("⚡ 自动（推荐）")).toBeTruthy();
-    expect(screen.getByText("安全操作放行，风险操作（写文件/命令）弹审批")).toBeTruthy();
+    expect(screen.getByText("项目与已加载 Skill 目录内的只读操作自动放行；写文件、执行命令、越界或无法确认的操作弹审批")).toBeTruthy(); // #102：自动档口径 = US07
     expect(screen.getByText("🔓 完全访问")).toBeTruthy();
     expect(screen.getByText("全部自动放行，不弹任何审批")).toBeTruthy();
     fireEvent.click(screen.getByText("🔒 请求"));

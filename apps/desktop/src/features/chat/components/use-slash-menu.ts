@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { CliKind } from "@kanban/ipc-schema";
 import { COMMANDS_IDLE, type ComposerCommandSource } from "../composer-command-source";
+import { recognizeSkillCommand } from "../skill-recognition";
 import {
   applySlashCompletion,
   detectSlashTrigger,
@@ -47,6 +48,8 @@ export interface SlashMenuController {
   onCompositionEnd(): void;
   onSelect(e: React.SyntheticEvent<HTMLTextAreaElement>): void;
   menu: SlashMenuView;
+  /** #103（DECISIONS G）：Pi 会话里首词命中 Skill 目录的名称（识别提示数据源）；未命中 / 目录未就绪 / 非 Pi 会话为 null */
+  recognized: string | null;
 }
 
 /** 斜杠补全菜单状态机：检测/过滤为纯函数，本 hook 只管 DOM 事件接线与快照冻结 */
@@ -83,6 +86,11 @@ export function useSlashMenu(args: UseSlashMenuArgs): SlashMenuController {
 
   const entries = useMemo(() => (state.status === "ready" ? state.commands.map(toMenuCommand) : []), [state]);
   const items = useMemo(() => (trigger ? filterSlashCommands(entries, trigger.query) : []), [trigger, entries]);
+  // #103：识别提示只看首词与同一份目录（与菜单同源；与运行时首词解析同一切分规则），不依赖菜单是否打开
+  const recognized = useMemo(
+    () => (cli === "pi" && state.status === "ready" ? (recognizeSkillCommand(value, state.commands)?.name ?? null) : null),
+    [cli, state, value],
+  );
 
   const dismissKey = trigger ? slashDismissKey(value, trigger) : null;
   const open = !disabled && trigger !== null && dismissed !== dismissKey && state.status === "ready";
@@ -191,5 +199,6 @@ export function useSlashMenu(args: UseSlashMenuArgs): SlashMenuController {
       onHover: setHighlight,
       onAccept: accept,
     },
+    recognized,
   };
 }

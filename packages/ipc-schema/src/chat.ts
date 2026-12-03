@@ -93,12 +93,13 @@ export type ChatEvent = z.infer<typeof chatEventSchema>;
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 export type ChatEventSeed = DistributiveOmit<ChatEvent, "sessionId" | "seq" | "at">;
 
-// SkillObservation：沿用 poc-4 冻结形状（spec C2），#6 仅形状不消费
+// SkillObservation：沿用 poc-4 冻结形状（spec C2），#6 仅形状不消费；cli 词表只增不删（engine.restore() 对旧事件重跑校验）：
+// pi = Kanban 内嵌的 Pi 运行时确认的 Skill 调用（#103，source=pi-skill，verified）
 export const skillObservationSchema = z.object({
   eventId: z.string().min(1),
   kind: z.literal("skill"),
   sessionId: sessionIdSchema,
-  cli: z.enum(["claude-code", "codex", "opencode"]),
+  cli: z.enum(["claude-code", "codex", "opencode", "pi"]),
   skill: z.string().min(1),
   stage: z.string().nullable(),
   requirementId: z.string().nullable(),

@@ -1,7 +1,8 @@
-// 用途：需求卡片（#18）—— 标题/关联会话数/阶段依据行/uncertain「待确认」黄徽标/verified 绿徽标（原型一致项 3）；点击开详情面板（#19），选中卡高亮；#84 起悬浮编辑按钮 + 行内重命名（arch D11：交互经 useInlineRename 单源——Enter/blur 提交、Esc 还原、失败回滚 + 行内提示）
+// 用途：需求卡片（#18）—— 标题/关联会话数/阶段依据行/uncertain「待确认」黄徽标/verified 绿徽标（原型一致项 3）；点击开详情面板（#19），选中卡高亮；#84 起悬浮编辑按钮 + 行内重命名（arch D11：交互经 useInlineRename 单源——Enter/blur 提交、Esc 还原、失败回滚 + 行内提示）；#103 起「返回发起会话」
 import type { RequirementCardRow } from "@kanban/ipc-schema";
 import { useInlineRename } from "../../lib/use-inline-rename";
 import { formatStageBasis } from "./columns";
+import { originSessionOf } from "./origin-session";
 
 export function RequirementCard({
   card,
@@ -11,9 +12,15 @@ export function RequirementCard({
   onEndEdit,
   editing = false,
   active = false,
+  onJumpToSession,
+  originTitle = null,
 }: {
   card: RequirementCardRow;
   onOpen?: (card: RequirementCardRow) => void;
+  /** #103（原型 F8 / F8b）：「返回发起会话」→ 切回聊天视图并选中发起会话；缺省不提供入口 */
+  onJumpToSession?: (sessionId: string) => void;
+  /** #103：发起会话标题（按钮提示用） */
+  originTitle?: string | null;
   /** 行内重命名提交（#84：与详情面板同一控制器动作 → kanban:rename 事件流）；返回 null=成功、错误文案=失败（标题回滚 + 行内提示） */
   onRename?: (requirementId: string, title: string) => Promise<string | null>;
   /** 进入行内编辑（悬浮编辑按钮点击；建卡即命名由父层 editing 驱动） */
@@ -26,6 +33,8 @@ export function RequirementCard({
   active?: boolean;
 }) {
   const basis = formatStageBasis(card.stageBasis);
+  // #103（DECISIONS H）：发起会话 = 触发该 Skill 观察的会话（自动建卡时记下）；它已不在关联列表里 / 手动建的卡没有标识 → 不提供回跳
+  const originSessionId = originSessionOf(card);
   // verified 徽标判据：当前阶段依据为 skill 信号且证据等级 verified（uncertain 由 tracker 独立维护）
   const verified = card.stageBasis?.kind === "skill" && card.stageBasis.evidenceLevel === "verified";
 
@@ -95,6 +104,18 @@ export function RequirementCard({
           onClick={() => onStartEdit()}
         >
           ✎
+        </button>
+      ) : null}
+      {originSessionId && onJumpToSession ? (
+        // #103：回到实际发起会话（与标题按钮平级，避免按钮嵌套；点击不触发打开详情）
+        <button
+          type="button"
+          data-testid="card-jump-origin"
+          title={`返回发起会话：${originTitle ?? originSessionId}`}
+          className="mt-1 rounded-md border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:border-primary hover:text-primary"
+          onClick={() => onJumpToSession(originSessionId)}
+        >
+          ↩ 返回发起会话
         </button>
       ) : null}
       {rename.error && !editing ? (

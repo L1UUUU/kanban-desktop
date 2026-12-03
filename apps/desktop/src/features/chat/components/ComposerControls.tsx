@@ -2,7 +2,7 @@
 import type { PermMode } from "@kanban/ipc-schema";
 import { useClosableOverlay } from "./use-closable-overlay";
 
-// 权限三档元数据（原型 §3.3 文案硬约束；fake 非 OpenCode，full 用通用说明）
+// 权限三档元数据（#102 / US07：自动档的说明与三档的实际规则一致——Pi 运行时在每次工具动作前按档位判定；请求 / 完全访问沿用原文案）
 const PERM_META: Record<PermMode, { icon: string; label: string; menuTitle: string; desc: string }> = {
   ask: {
     icon: "🔒",
@@ -14,7 +14,7 @@ const PERM_META: Record<PermMode, { icon: string; label: string; menuTitle: stri
     icon: "⚡",
     label: "自动",
     menuTitle: "⚡ 自动（推荐）",
-    desc: "安全操作放行，风险操作（写文件/命令）弹审批",
+    desc: "项目与已加载 Skill 目录内的只读操作自动放行；写文件、执行命令、越界或无法确认的操作弹审批",
   },
   full: {
     icon: "🔓",

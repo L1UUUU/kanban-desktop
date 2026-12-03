@@ -1,5 +1,5 @@
 // 用途：Pi 会话的资源与设置装配（#99；隔离依据 ID03 / P1 / P2 / P3）—— 内存设置关闭 SDK 的隐式自动行为，资源加载器关闭一切隐式加载
-// （磁盘扩展、包、提示模板、主题、上下文文件、Skill 发现）；Skill 目录与项目上下文文件只由宿主显式给定（#103 的扩展入口），
+// （磁盘扩展、包、提示模板、主题、上下文文件、默认位置的 Skill 发现）；Skill 目录与项目上下文文件只由宿主显式给定（#103 的扩展入口），
 // 不从 ~/.pi 或用户主目录发现。必须显式传入内存 SettingsManager，否则加载器会自建文件版（读写 ~/.pi 与项目 .pi/settings.json）。
 import type { DefaultResourceLoader, InlineExtension, SettingsManager } from "@earendil-works/pi-coding-agent";
 import type { PiSdk } from "./load-sdk";
@@ -26,7 +26,7 @@ export interface PiResourceOptions {
   settingsManager: SettingsManager;
   /** 内联扩展工厂（工具拦截点等）；不受 noExtensions 影响，不从磁盘加载任何扩展 */
   extensionFactories: readonly InlineExtension[];
-  /** Skill 目录（#103 打开）：只从这些目录加载，顺序即同名优先级（项目目录在前 = 项目优先） */
+  /** Skill 目录（#103 / US10）：只从这些目录加载，顺序即同名优先级（项目近 → 远，用户级最后；见 skill-dirs.orderedSkillRoots） */
   skillDirs?: readonly string[];
   /** 是否加载会话工作目录（项目树）内的上下文文件（AGENTS.md / CLAUDE.md 等，P1）；<agentDir> 下的不读 */
   projectContextFiles?: boolean;

@@ -23,6 +23,7 @@ function makeStubAdapter(): CliAdapter {
       listCommands: async () => [],
     }),
     setModel: async () => ({ model: "" }),
+    setPermMode: async () => {},
     summarizeTitle: async () => null,
     sendTurn: async () => {},
     interruptTurn: async () => {},

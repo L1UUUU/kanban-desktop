@@ -1,4 +1,4 @@
-// 用途：session 子通道路由表 —— session:list/archivedList/archive/unarchive/delete/create/send/interrupt/setModel/resolveApproval/readHistory/resume/rename 十三个 handler（#72 C1 Step2 自 ipc.ts route switch 原样迁入；归档/取消归档/删除编排主体在 session-lifecycle，#70 C2 唯一写者；#94 起标题派生挂 create/send 两 IPC + rename 手动主权，ADR 0003；arch C12 起 create 编排主体亦在 session-lifecycle，handler 只做解请求→调编排→组响应）
+// 用途：session 子通道路由表 —— session:list/archivedList/archive/unarchive/delete/create/send/interrupt/setModel/resolveApproval/setPermMode/readHistory/resume/rename 十四个 handler（#72 C1 Step2 自 ipc.ts route switch 原样迁入；归档/取消归档/删除编排主体在 session-lifecycle，#70 C2 唯一写者；#94 起标题派生挂 create/send 两 IPC + rename 手动主权，ADR 0003；arch C12 起 create 编排主体亦在 session-lifecycle，handler 只做解请求→调编排→组响应；#102 起 setPermMode 的下发与落库编排同在 session-lifecycle）
 import { homedir } from "node:os";
 import type { IpcRequest, IpcResult, SessionRow } from "@kanban/ipc-schema";
 import { detectSkillConflicts, resolveUserClaudeDir } from "@kanban/cli-host";
@@ -166,6 +166,17 @@ export const sessionHandlers: SubChannelHandlers<SessionRequest, IpcResult, IpcD
       requestId: req.requestId,
       decision: req.decision,
     });
+    return { ok: true };
+  },
+  "session:setPermMode": async (req, deps) => {
+    // #102 / US07：已建会话的权限档位变更——编排主体在 session-lifecycle（下发运行时 + 落库）；运行中也可切（下一个工具动作按新档位判定）。
+    // PTY 行没有权限档位（与 rename 同款守卫）；未知会话由 store 查证
+    const rec = deps.sessions.get(req.sessionId);
+    if (!rec) return sessionNotFound(req.sessionId);
+    if (rec.kind !== "structured") {
+      return { ok: false, error: { code: "E_INTERNAL", message: "PTY 会话不支持权限档位" } };
+    }
+    await deps.lifecycle.setPermMode(req.sessionId, req.permMode);
     return { ok: true };
   },
   "session:readHistory": async (req, deps) => {

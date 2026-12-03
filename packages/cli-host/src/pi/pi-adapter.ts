@@ -7,7 +7,7 @@
 //（model-selection）——已移除 / 资料不足 / 路由组各自明确拒绝，不换模型、不回退；断开的会话可以重选模型，恢复时用新的选择。
 // 一次性无工具模型调用（#104，ID06）：标题摘要与需求经验提取共用 OneShotCompleter——与聊天同一网关配置对象与模型运行时，
 // 所选模型不可用即以明确原因失败、不换模型；不启动任何 CLI 进程（需求经验提取经目录级命令 completeOnce / cancelCompleteOnce 供 Main 调用）。
-// 本票范围外的能力是显式的「未实现」语义：listCommands 恒空（#103）。
+// Skill 目录与运行时确认的 Skill 调用见 #103（skill-* 模块）；工具三档判定见 #102（tool-policy）。
 import { mkdirSync } from "node:fs";
 import type { AgentSession, AgentSessionEvent, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AdapterEvent, ChatEvent, ChatEventSeed, CommandEntry, LogKind, ModelEntry, PermMode, TranscriptEvent } from "@kanban/ipc-schema";
@@ -25,6 +25,7 @@ import {
   type ResolveApprovalInput,
   type SendTurnInput,
   type SetModelInput,
+  type SetPermModeInput,
 } from "../adapter";
 import {
   fetchGatewayCatalog,
@@ -43,17 +44,22 @@ import { resolvePiPaths, toPiSessionId, type PiPaths } from "./session-store";
 import { loadPiHistory } from "./session-history";
 import { OneShotCompleter, settleOneShot, type OneShotCall, type OneShotOutcome } from "./one-shot-completion";
 import { openPiSession, type PiModel } from "./session-runtime";
-import { ToolGate, operationKey, type ApprovalBridge, type ToolCallRequest, type ToolPolicy } from "./tool-gate";
+import { catalogFromSkills, listSkillEntries, toSkillCommandEntries, type SkillEntry } from "./skill-catalog";
+import { orderedSkillRoots, resolveSkillDirs, type SkillDirs } from "./skill-dirs";
+import { resolveSkillCommand, unreadableSkillFile } from "./skill-command";
+import { emptySkillEvidence, noteLoadedSkill, settleSkillObservation, skillBlockText, type SkillTurnEvidence, type SkillTurnStatus } from "./skill-observation";
+import { ToolGate, type ApprovalBridge, type ToolCallRequest } from "./tool-gate";
+import { permissionKey, threeModePolicy, type ToolPolicyFactory, type ToolScope } from "./tool-policy";
 import { DEFAULT_SUMMARIZE_TIMEOUT_MS, buildSummaryPrompt, buildSummaryTranscript, toTitleLine } from "../title-summarize";
 import { KernelApproval, TurnKernel, type TurnState } from "../turn-kernel";
 
-/** 能力面：Skill 信号未接（#103）、无法枚举工具子进程 pid；resume / readHistory 自 #100 起接通，summarizeTitle 自 #104 起接通（一次性无工具模型调用） */
+/** 能力面：Skill 信号自 #103 起接通（运行时确认的 Skill 调用 → 可信观察）、一次性摘要自 #104 起接通（一次性无工具模型调用）；无法枚举工具子进程 pid；resume / readHistory 自 #100 起接通 */
 const PI_CAPABILITIES: AdapterCapabilities = {
   approval: true,
   interrupt: true,
   resume: true,
   readHistory: true,
-  skillSignal: false,
+  skillSignal: true,
   adoptSession: true,
   runOnce: false,
   listChildPids: false,
@@ -85,6 +91,12 @@ interface SessionState extends TurnState<PiApproval> {
   failure: string | null;
   /** 被拦截点拦下的工具调用 id（tool_execution_end 映射为 denied） */
   blocked: Set<string>;
+  /** 会话的 Skill 根（项目各级 + 用户级；#103） */
+  skillDirs: SkillDirs;
+  /** 本会话运行时实际加载的 Skill（与资源加载器同一份；首词解析与可信观察的「匹配」依据） */
+  skills: SkillEntry[];
+  /** 本回合的 Skill 证据（匹配 / 加载成功 / 回合接受；每回合开启时复位） */
+  skill: SkillTurnEvidence;
 }
 
 export interface PiAdapterOptions {
@@ -95,10 +107,12 @@ export interface PiAdapterOptions {
    * 缺省（null）时拒绝创建 Pi 会话（不自动选默认模型、不回退到其它 provider）
    */
   gateway: PiGatewaySource | PiGatewayConfig | null;
+  /** 用户级 Skill 目录的定位 home（<home>/.agents/skills，#103 / US10）；缺省不加载用户级（测试隔离），生产装配经 skillHomeFromEnv 给定 */
+  homeDir?: string;
   /** 诊断日志（worker 形态经 {log} 上报 Main） */
   log?: (kind: LogKind, detail: string) => void;
-  /** 档位判定策略（#102 的扩展入口）；缺省「每个工具调用都询问」 */
-  policy?: ToolPolicy;
+  /** 三档策略工厂（#102）：按会话范围（工作目录 + 已加载 Skill 目录）构造判定策略；缺省三档策略，测试可注入固定判定 */
+  policy?: ToolPolicyFactory;
 }
 
 /** SDK 加载失败的日志 kind */
@@ -156,9 +170,11 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     return toModelEntries(await fetchGatewayCatalog(gateway));
   }
 
-  /** 斜杠命令目录（#103 Skill 接入前的占位：Pi 会话暂无命令源，恒空集） */
-  async listCommands(_input: ListCommandsInput): Promise<CommandEntry[]> {
-    return [];
+  /** 斜杠命令目录（#103）：会话实际工作目录的项目各级 .agents/skills + 用户级目录（同一组目录也是会话运行时解析 Skill 命令的来源）；没有 Skill 目录时为空集 */
+  async listCommands(input: ListCommandsInput): Promise<CommandEntry[]> {
+    const dirs = resolveSkillDirs(input.cwd, this.options.homeDir ?? null);
+    if (orderedSkillRoots(dirs).length === 0) return [];
+    return toSkillCommandEntries(listSkillEntries(await this.loadSdk(), dirs));
   }
 
   async createSession(init: CreateSessionInput): Promise<CreateSessionResult> {
@@ -183,6 +199,9 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       stream: null,
       failure: null,
       blocked: new Set(),
+      skillDirs: { project: [], user: null },
+      skills: [],
+      skill: emptySkillEvidence(),
       seq: 0,
       log: [],
       queue: [],
@@ -216,6 +235,11 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     this.settle(s, "interrupted");
   }
 
+  /** 会话级权限档位变更（#102 / US07）：只改本会话的档位，工具拦截点在下一次调用时读到——断开（收养）的会话同样可切，恢复后按新档位判定 */
+  async setPermMode(input: SetPermModeInput): Promise<void> {
+    this.requireSession(input.sessionId).permMode = input.permMode;
+  }
+
   async resolveApproval(input: ResolveApprovalInput): Promise<void> {
     const s = this.requireSession(input.sessionId);
     // 非法时序：无待决审批或 requestId 不匹配（已决 / 已取消 / 已过期）→ 明确错误码，不放行
@@ -223,7 +247,7 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     if (!entry || entry.decided) throw new AdapterError("E_APPROVAL_EXPIRED", `审批请求不存在或已终结：${input.requestId}`);
     s.pendingApprovals.delete(input.requestId);
     if (input.decision === "deny") s.blocked.add(entry.itemId);
-    else if (input.decision === "allow-always") s.gate?.alwaysAllowed.add(operationKey(entry.call)); // 有效范围 = 本会话的同一实际操作
+    else if (input.decision === "allow-always") s.gate?.remember(entry.call); // 有效范围 = 本会话的同一实际操作（工具名 + 规范化后的目标）
     this.emit(s, { type: "session_status", status: "running" });
     entry.resolve(input.decision !== "deny");
   }
@@ -297,6 +321,9 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       stream: null,
       failure: null,
       blocked: new Set(),
+      skillDirs: { project: [], user: null },
+      skills: [],
+      skill: emptySkillEvidence(),
       seq: 0,
       log: [],
       queue: [],
@@ -419,9 +446,16 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     return entries;
   }
 
-  /** 把装配好的 Pi 会话接到本会话状态上（新建与续接共用；装配细节见 session-runtime），并订阅事件流 */
+  /** 把装配好的 Pi 会话接到本会话状态上（新建与续接共用；装配细节见 session-runtime），并订阅事件流；
+   *  Skill 只从会话工作目录的项目各级 .agents/skills 与用户级目录加载（#103），运行时目录表取自资源加载器的同一份 */
   private async attachPiSession(s: SessionState, sdk: PiSdk, piModel: PiModel, sessionManager: SessionManager): Promise<void> {
     const bridge: ApprovalBridge = { request: (call, signal) => this.requestApproval(s, call, signal) };
+    const skillDirs = resolveSkillDirs(s.cwd, this.options.homeDir ?? null);
+    // Skill 根目录（项目各级从近到远 + 用户级，只含实际存在的）：既是资源加载器可加载 Skill 的目录，也是三档权限的作用范围——同一组目录同源
+    const skillRootDirs = orderedSkillRoots(skillDirs).map((r) => r.dir);
+    // 三档权限的作用范围 = 本会话的工作目录 + 已加载的 Skill 目录（#103 / US07：自动档放行这些目录内可确认的只读操作，
+    // Skill 的引用文件不必逐次审批；目录外的读、任何写与命令仍进审批）
+    const scope: ToolScope = { cwd: s.cwd, skillDirs: skillRootDirs };
     const handle = await openPiSession(sdk, {
       cwd: s.cwd,
       agentDir: this.paths.agentDir,
@@ -429,12 +463,17 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       modelRuntime: this.runtime!,
       sessionManager,
       getMode: () => s.permMode,
-      ...(this.options.policy ? { policy: this.options.policy } : {}),
+      policy: (this.options.policy ?? threeModePolicy)(scope),
+      // 「总是允许」的操作键 = 工具名 + 规范化后的目标（见 tool-policy.permissionKey），与会话范围同源解析
+      keyOf: (call) => permissionKey(call, scope),
       bridge,
+      skillDirs: skillRootDirs,
       ...(this.options.log ? { log: this.options.log } : {}),
     });
     s.gate = handle.gate;
     s.pi = handle.session;
+    s.skillDirs = skillDirs;
+    s.skills = catalogFromSkills(handle.resourceLoader.getSkills().skills, skillDirs);
     s.unsubscribe = handle.session.subscribe((ev) => this.onPiEvent(s, ev));
   }
 
@@ -462,14 +501,28 @@ export class PiAdapter implements CliAdapter, CliDirectory {
 
   /**
    * 开启回合：发 running / turn_started，等运行时接受本条消息并把用户消息落盘后返回（「已接受 / 已落盘」判定点，ID01）。
-   * 接受前被拒（SDK 校验失败 / 被当内部命令处理 / 未落盘即结束）：回合以明确失败收口并 reject——首条消息据此回滚登记，不留空壳会话；不重放。
+   * 接受前被拒（SDK 校验失败 / 被当内部命令处理 / 未落盘即结束 / 命中的 Skill 文件读不到）：回合以明确失败收口并 reject——
+   * 首条消息据此回滚登记，不留空壳会话；不重放。
+   * 斜杠命令（#103 / US10）：首个 token 命中本会话运行时目录里的 Skill → 应用自己改写成 /skill:<name> [args] 再交给运行时展开，
+   * 菜单置入与手输入口在这里合流；未命中 → 原样文本（ADR 0004 未知输入降级）。
    */
   private async startTurn(s: SessionState, text: string): Promise<void> {
     this.kernel.beginTurn(s);
     s.failure = null;
+    // ① 匹配：本回合的 Skill 证据从这里开始记
+    const invocation = resolveSkillCommand(text, s.skills);
+    s.skill = { ...emptySkillEvidence(), match: invocation?.skill ?? null };
     this.emit(s, { type: "session_status", status: "running" });
-    this.emit(s, { type: "turn_started", turnId: `t-${globalThis.crypto.randomUUID().slice(0, 8)}` });
-    const outcome = await submitPrompt(s.pi!, text);
+    s.skill.turnId = `t-${globalThis.crypto.randomUUID().slice(0, 8)}`;
+    this.emit(s, { type: "turn_started", turnId: s.skill.turnId });
+    // 命中的 Skill 文件须在发送时读得到：目录表是会话创建时的快照，文件在选择后消失则明确失败（不把未展开的命令文本发给模型，不计证据）
+    const unreadable = invocation ? unreadableSkillFile(invocation.skill) : null;
+    if (unreadable) {
+      s.failure = unreadable;
+      this.settle(s, "failed");
+      throw new AdapterError("E_INTERNAL", unreadable);
+    }
+    const outcome = await submitPrompt(s.pi!, invocation?.command ?? text);
     if (outcome.accepted) return;
     s.failure = outcome.reason;
     this.settle(s, "failed");
@@ -489,6 +542,11 @@ export class PiAdapter implements CliAdapter, CliDirectory {
         this.emit(s, { type: "message_delta", itemId: s.stream.itemId, partId: "text", delta: ev.assistantMessageEvent.delta });
         return;
       case "message_end":
+        if (ev.message.role === "user") {
+          // ② 加载成功：运行时接受的 user 消息 = Pi 展开的 skill 块，且与本回合命中的目录条目一致
+          noteLoadedSkill(s.skill, skillBlockText(ev.message.content), new Date(ev.message.timestamp).toISOString(), this.sdk!.parseSkillBlock);
+          return;
+        }
         if (ev.message.role !== "assistant" || !s.stream) return;
         if (s.stream.started) this.emit(s, { type: "message_completed", itemId: s.stream.itemId, partId: "text" });
         if (ev.message.stopReason === "error") s.failure = ev.message.errorMessage ?? "模型请求失败";
@@ -504,12 +562,23 @@ export class PiAdapter implements CliAdapter, CliDirectory {
         this.emit(s, { type: "tool_completed", itemId: ev.toolCallId, status, durationMs: Math.max(0, Math.round(ev.durationMs ?? 0)), output: text });
         return;
       }
-      case "agent_settled":
+      case "agent_settled": {
         // 宿主判定「本轮彻底结束」的事件：取消 → interrupted；助手消息出错 → failed（不宣称 turn_completed）；否则 completed
-        this.settle(s, ev.aborted ? "interrupted" : s.failure ? "failed" : "completed");
+        const status: SkillTurnStatus = ev.aborted ? "interrupted" : s.failure ? "failed" : "completed";
+        // ③ 回合接受：完成态且 ① ② 已成立 → 发可信观察（先于 turn_completed：Main 先落证据、看板先建卡）
+        this.emitSkillObservation(s, status);
+        this.settle(s, status);
         return;
+      }
       default:
     }
+  }
+
+  /** 回合收口前的可信 Skill 观察（#103）：完成态且本回合证据齐全才直发一条 verified（不经内核：SkillObservation 不进 ChatEvent 日志、无 seq）；每回合至多一条 */
+  private emitSkillObservation(s: SessionState, status: SkillTurnStatus): void {
+    if (!s.turnActive) return;
+    const observation = settleSkillObservation(s.skill, { sessionId: s.sessionId, status, receivedAt: new Date().toISOString() });
+    if (observation) for (const h of this.handlers) h(observation);
   }
 
   /** 回合终态收口（幂等）：失败先发 session_error 再回空闲；流式中的助手消息补 message_completed；挂起审批由内核清空（迟到回复 → E_APPROVAL_EXPIRED） */

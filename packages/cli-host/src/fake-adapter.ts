@@ -1,7 +1,7 @@
 // 用途：FakeAdapter —— C1 契约的脚本化 mock 实现：事件溯源日志（readHistory=重放，天然满足不变量 4）、可注入时钟、演示脚本驱动（原型行为规格）+ readTranscript 双视角剧本（#28，独立于 ChatEvent 日志维护）+ listModels 假模型目录（#76：演示 UI 形态与真实 CLI 一致）+ listCommands（arch D2 起 fake 身份恒空集——ADR 0004：fake 会话无命令源，斜杠菜单空态引导；forCli("codex") 句柄模拟真实 codex 目录扫描，#92）；arch C1 起回合状态机（排队/终态/幂等中断/emit）为 turn-kernel 消费方，脚本机器作为「发文本回调」的实现
 import { homedir } from "node:os";
 import type { AdapterEvent, ChatEvent, ChatEventSeed, CommandEntry, ModelEntry, PermMode, SessionStatus, SkillObservation, TranscriptEvent } from "@kanban/ipc-schema";
-import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type CreateSessionInput, type CreateSessionResult, type DisposeInput, type ListCommandsInput, type ListModelsInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput } from "./adapter";
+import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type CreateSessionInput, type CreateSessionResult, type DisposeInput, type ListCommandsInput, type ListModelsInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput, type SetPermModeInput } from "./adapter";
 import { SystemClock, type FakeClock } from "./clock";
 import { listCodexPromptCommands } from "./codex/prompt-commands";
 import { pickScript, type ScriptStep } from "./fake-scripts";
@@ -202,6 +202,11 @@ export class FakeAdapter implements CliAdapter, CliDirectory {
     }
     s.model = input.model;
     return { model: input.model };
+  }
+
+  /** 运行中切档（#102）：Fake 的审批脚本不看档位，只记录会话档位 */
+  async setPermMode(input: SetPermModeInput): Promise<void> {
+    this.requireSession(input.sessionId).permMode = input.permMode;
   }
 
   /** 一次性标题摘要（#95 / ADR 0003 决策 3）：固定值（整机 e2e 断言侧栏翻转）；#95 注入：前置延迟（驱动「摘要进行中重命名不被覆盖」竞态） */

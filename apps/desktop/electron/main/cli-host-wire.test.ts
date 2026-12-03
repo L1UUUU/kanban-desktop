@@ -38,6 +38,7 @@ const allKinds = [
   "summarizeTitle",
   "completeOnce",
   "cancelCompleteOnce",
+  "setPermMode",
 ] as const satisfies readonly HostCommand["kind"][];
 
 /** 编译期双向相等断言（Equal 惯用法）：清单缺 kind → false 不可赋给 true 字面量 → 编译红 */
@@ -247,5 +248,13 @@ describe("wire 契约 roundtrip（issue #73）", () => {
     const { proc, client } = makeWire();
     await expect(client.forCli("fake").cancelCompleteOnce!("os-none")).resolves.toBeUndefined();
     expect(cmdOf(proc.posted.at(-1))).toEqual({ kind: "cancelCompleteOnce", cli: "fake", payload: "os-none" });
+  });
+
+  it("setPermMode：payload 即 SetPermModeInput，到达 worker 内所属 adapter（#102 运行中切档）；未知会话错误码经 wire 原样回传", async () => {
+    const { proc, client } = makeWire();
+    const s = await client.forCli("fake").createSession({ cwd: "C:\\wire" });
+    await expect(client.setPermMode({ sessionId: s.sessionId, permMode: "full" })).resolves.toBeUndefined();
+    expect(cmdOf(proc.posted.at(-1))).toEqual({ kind: "setPermMode", payload: { sessionId: s.sessionId, permMode: "full" } });
+    await expect(client.setPermMode({ sessionId: "s-nope", permMode: "auto" })).rejects.toMatchObject({ code: "E_SESSION_NOT_FOUND" });
   });
 });

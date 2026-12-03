@@ -122,6 +122,11 @@ export class SessionStore {
     this.db.prepare("UPDATE sessions SET model = ? WHERE id = ?").run(model, id);
   }
 
+  /** 权限档位落库（#102 / US07）：用户在已建会话上切换的档位写回 sessions.perm_mode——重启收养 / 取消归档 / 断开后恢复都按它读回 */
+  updatePermMode(id: string, permMode: PermMode): void {
+    this.db.prepare("UPDATE sessions SET perm_mode = ? WHERE id = ?").run(permMode, id);
+  }
+
   /** 归档（#58）：写归档时间标记；幂等——重复归档保留首次时间（COALESCE） */
   archive(id: string, at: string): void {
     this.db.prepare("UPDATE sessions SET archived_at = COALESCE(archived_at, ?) WHERE id = ?").run(at, id);

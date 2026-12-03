@@ -11,6 +11,7 @@ import { createDefaultModelResolver } from "../codex/model-probe";
 import { CLI_REGISTRY } from "../exe-registry";
 import { PiAdapter } from "../pi/pi-adapter";
 import { createGatewaySource, resolveMagpieConfigDir } from "../pi/gateway-discovery";
+import { skillHomeFromEnv } from "../pi/skill-dirs";
 
 export interface DesktopAdapterFactoryOptions {
   /** config cliExe.codex 手动覆盖（缺省探测链） */
@@ -84,6 +85,7 @@ export function createDesktopAdapterFactory(options: DesktopAdapterFactoryOption
       if (!options.cacheDir) throw new AdapterError("E_INTERNAL", "Pi 运行时缺少应用数据目录，无法启动");
       // 模型网关（#101）：测试 env 设了即唯一候选（KANBAN_TEST_GATEWAY_URL）；否则走真实 Magpie 发现流程——
       // <配置目录>/gateway.json 的 addr → 回退 config.magpie.defaultAddr，/api/hello 校验身份；同一个配置对象
+      // #103 / US10：用户级 Skill 目录的定位 home = 当前用户主目录（测试专用 KANBAN_TEST_SKILLS_HOME 可指向临时目录）
       return new PiAdapter({
         dataDir: options.cacheDir,
         gateway: createGatewaySource({
@@ -91,6 +93,7 @@ export function createDesktopAdapterFactory(options: DesktopAdapterFactoryOption
           defaultAddr: options.magpieDefaultAddr ?? MAGPIE_DEFAULT_ADDR,
           configDir: resolveMagpieConfigDir(process.env, homedir()),
         }),
+        homeDir: skillHomeFromEnv(process.env),
         log: options.log,
       });
     }

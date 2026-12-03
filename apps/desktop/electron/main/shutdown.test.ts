@@ -26,6 +26,7 @@ function makeFakeAdapter(hooks: { onInterrupt?: (id: string) => void; failInterr
       },
     }),
     setModel: async () => ({ model: "" }),
+    setPermMode: async () => {},
     summarizeTitle: async () => null,
     sendTurn: async () => {},
     interruptTurn: async (id) => {
@@ -234,6 +235,7 @@ describe("重开恢复编排（#13；#70 起经 session-lifecycle.adoptRestored�
         listCommands: async () => [],
       }),
       setModel: async () => ({ model: "" }),
+      setPermMode: async () => {},
     summarizeTitle: async () => null,
       sendTurn: async () => {},
       interruptTurn: async () => {},
