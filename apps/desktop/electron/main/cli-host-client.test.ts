@@ -405,6 +405,31 @@ describe("CliHostClient Worker 失联与代次（#100 / ID02）", () => {
     db.close();
   });
 
+  it("失效 Worker 迟到的 ChatEvent 与未登记会话的 ChatEvent 均被拦截（代次守卫 + 登记守卫）", () => {
+    const b = multiBench();
+    const db = openDatabase(":memory:");
+    const sessions = new SessionStore(db);
+    sessions.insert({ id: "s-reg", kind: "structured", cli: "pi", nativeSessionId: "s-reg", projectId: null, title: "t", cwd: "C:\\repo", permMode: "auto", lastActiveAt: null, archivedAt: null });
+    const engine = new TrackerEngine(db);
+    engine.restore();
+    const forwarded: AdapterEvent[] = [];
+    b.client.subscribe(createAdapterEventHandler({ sessions, engine, send: (e) => forwarded.push(e) }));
+    // 在线时：未登记会话的 ChatEvent 被登记守卫丢弃
+    b.proc().emitWorkerMessage({ event: { type: "message_delta", sessionId: "s-ghost", seq: 1, at: "2026-12-02T10:00:00.000Z", itemId: "m0", partId: "text", delta: "ghost" } });
+    expect(forwarded).toEqual([]);
+    // 在线时：已登记会话的 ChatEvent 正常转发并落库
+    b.proc().emitWorkerMessage({ event: { type: "session_status", sessionId: "s-reg", seq: 1, at: "2026-12-02T10:00:01.000Z", status: "running" } });
+    expect(forwarded).toHaveLength(1);
+    expect(sessions.get("s-reg")?.status).toBe("running");
+    // 失联后：已登记会话迟到的 ChatEvent 被代次守卫丢弃（不转发、不改状态）
+    b.proc().emitExit(1);
+    b.proc().emitWorkerMessage({ event: { type: "message_delta", sessionId: "s-reg", seq: 2, at: "2026-12-02T10:00:02.000Z", itemId: "m1", partId: "text", delta: "late" } });
+    b.proc().emitWorkerMessage({ event: { type: "session_status", sessionId: "s-reg", seq: 3, at: "2026-12-02T10:00:03.000Z", status: "idle" } });
+    expect(forwarded).toHaveLength(1);
+    expect(sessions.get("s-reg")?.status).toBe("running");
+    db.close();
+  });
+
   it("失联后下一条命令按需重建 Worker（新代次）：先等 onWorkerStart（Main 借此重新收养会话）再投递命令；命令发到新进程，旧进程不再被写入", async () => {
     const b = multiBench();
     const old = b.proc();

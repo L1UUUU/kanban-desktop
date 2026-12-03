@@ -31,9 +31,14 @@ export function createAdapterEventHandler(deps: AdapterEventDeps): (event: Adapt
       deps.log?.("error", "adapter", `事件不符合契约，已丢弃：${err instanceof Error ? err.message : String(err)}`);
       return;
     }
-    // ChatEvent 面：#58/#62 迟到守卫 + 状态/活跃时间落库一次收口（store.applyEvent，#70 C2）——
+    // ChatEvent 面：登记守卫（ID01）——未登记的应用会话身份，其运行时事件不转发（renderer 不因未知 id 建占位行）、不落库；
+    // #58/#62 迟到守卫 + 状态/活跃时间落库一次收口（store.applyEvent，#70 C2）——
     // dropped（已归档/已删除）不写库、不转发 renderer（杜绝幽灵行）；session_error 等其余 ChatEvent（#41）守卫放行但零写入
     if ("type" in event) {
+      if (!deps.sessions.hasRegistered(event.sessionId)) {
+        deps.log?.("debug", "adapter", `未登记会话的运行时事件已丢弃：${event.type}（sessionId=${event.sessionId}）`);
+        return;
+      }
       if (deps.sessions.applyEvent(event, new Date().toISOString()) === "dropped") return;
       maybeSummarize(event);
     } else {

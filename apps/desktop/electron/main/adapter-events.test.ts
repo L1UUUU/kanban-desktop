@@ -437,9 +437,9 @@ describe("SkillObservation → Engine 落库（#9 接线）", () => {
   });
 });
 
-// ========== #100 登记守卫（ID01 / ID02：应用会话身份登记后才转发业务事件） ==========
-describe("登记守卫：未登记会话的 SkillObservation 不进证据链（#100）", () => {
-  it("sessions 表里没有这个会话：不进 tracker（stage_events 零记录、不建卡）、不转发 renderer", () => {
+// ========== #100 / F3 登记守卫（ID01 / ID02：应用会话身份登记后才转发运行时与业务事件） ==========
+describe("登记守卫：未登记会话的 SkillObservation 与 ChatEvent 均不转发、不落库（ID01）", () => {
+  it("sessions 表里没有这个会话：SkillObservation 不进 tracker（stage_events 零记录、不建卡）、不转发 renderer", () => {
     const w = makeWiring(":memory:");
     w.handler(verifiedDesignFeature("s-never-registered", "2026-12-02T10:00:00.000Z", "sk-unregistered") as unknown as AdapterEvent);
     expect(w.forwarded).toEqual([]);
@@ -455,9 +455,36 @@ describe("登记守卫：未登记会话的 SkillObservation 不进证据链（#
     expect(w.engine.store.snapshotTables().stageEventCount).toBe(1);
   });
 
-  it("运行时事件（ChatEvent）不受登记守卫影响：创建窗口期先到的 session_status 照常转发（新会话登记前的既有语义）", () => {
-    const w = makeWiring(":memory:");
-    w.handler({ sessionId: "s-creating", seq: 1, at: "2026-12-02T10:00:00.000Z", type: "session_status", status: "idle" });
-    expect(w.forwarded).toHaveLength(1);
+  it("未登记会话的 ChatEvent（message_delta / session_status）：丢弃并记 debug 日志，不转发 renderer、不落库；登记后的同一事件正常转发", () => {
+    const logs: Array<{ level: string; scope: string; message: string }> = [];
+    const w = makeWiring(":memory:", undefined, (level, scope, message) => logs.push({ level, scope, message }));
+    const delta: ChatEvent = {
+      sessionId: "s-unregistered",
+      seq: 1,
+      at: "2026-12-02T10:00:00.000Z",
+      type: "message_delta",
+      itemId: "m-1",
+      partId: "text",
+      delta: "幽灵文本",
+    };
+    const status: ChatEvent = {
+      sessionId: "s-unregistered",
+      seq: 2,
+      at: "2026-12-02T10:00:01.000Z",
+      type: "session_status",
+      status: "running",
+    };
+    w.handler(delta);
+    w.handler(status);
+    expect(w.forwarded).toEqual([]);
+    expect(w.db.prepare("SELECT count(*) AS n FROM sessions WHERE id = 's-unregistered'").get()).toEqual({ n: 0 });
+    expect(logs.filter((l) => l.level === "debug" && l.message.includes("s-unregistered"))).toHaveLength(2);
+
+    // 登记后同一会话的事件照常转发并落库
+    insertSession(w.db, "s-unregistered", "p-1");
+    w.handler(delta);
+    w.handler(status);
+    expect(w.forwarded).toEqual([delta, status]);
+    expect(w.sessions.get("s-unregistered")?.status).toBe("running");
   });
 });
