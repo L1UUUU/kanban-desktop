@@ -26,14 +26,16 @@ export interface PiResourceOptions {
   settingsManager: SettingsManager;
   /** 内联扩展工厂（工具拦截点等）；不受 noExtensions 影响，不从磁盘加载任何扩展 */
   extensionFactories: readonly InlineExtension[];
-  /** Skill 目录（#103 / US10）：只从这些目录加载，顺序即同名优先级（项目近 → 远，用户级最后；见 skill-dirs.orderedSkillRoots） */
-  skillDirs?: readonly string[];
+  /** Skill 目录（静态列表或每次 reload 时重算的函数；#103 / US10 / ID04）：只从这些目录加载，顺序即同名优先级（项目近 → 远，用户级最后） */
+  skillDirs?: readonly string[] | (() => readonly string[]);
   /** 是否加载会话工作目录（项目树）内的上下文文件（AGENTS.md / CLAUDE.md 等，P1）；<agentDir> 下的不读 */
   projectContextFiles?: boolean;
 }
 
 /** 建资源加载器（调用方随后 reload()） */
 export function createPiResourceLoader(sdk: PiSdk, options: PiResourceOptions): DefaultResourceLoader {
+  const dynamicDirs = typeof options.skillDirs === "function" ? options.skillDirs : null;
+  const staticDirs = typeof options.skillDirs === "function" ? [] : [...(options.skillDirs ?? [])];
   return new sdk.DefaultResourceLoader({
     cwd: options.cwd,
     agentDir: options.agentDir,
@@ -41,7 +43,18 @@ export function createPiResourceLoader(sdk: PiSdk, options: PiResourceOptions): 
     extensionFactories: [...options.extensionFactories],
     noExtensions: true,
     noSkills: true,
-    additionalSkillPaths: [...(options.skillDirs ?? [])],
+    additionalSkillPaths: staticDirs,
+    ...(dynamicDirs
+      ? {
+          // 每次 reload 重新发现当前存在的 Skill 根（含会话中途新建的 .agents/skills），经 SDK 同款 loadSkills 加载
+          skillsOverride: () => {
+            const skillPaths = [...dynamicDirs()];
+            return skillPaths.length === 0
+              ? { skills: [], diagnostics: [] }
+              : sdk.loadSkills({ cwd: options.cwd, agentDir: options.agentDir, skillPaths, includeDefaults: false });
+          },
+        }
+      : {}),
     noPromptTemplates: true,
     noThemes: true,
     noContextFiles: !options.projectContextFiles,

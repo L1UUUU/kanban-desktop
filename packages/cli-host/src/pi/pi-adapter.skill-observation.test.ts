@@ -156,6 +156,45 @@ describe("首词解析：/<name> [args] → 运行时命令 /skill:<name> [args]
     expect(chatRequests(gw).map((r) => lastUserText(r))).toEqual(["/foo 随便", "/Design-Feature 大写", "请帮我做登录页"]);
     expect(rig.observations).toEqual([]);
   }, 40_000);
+
+  it("会话中途新增的 Skill：菜单列出它，发送时同样按 /skill:<name> 展开并向模型广告（菜单与运行时同一份目录，ID04）", async () => {
+    const gw = await gateway(textStream(["好"]));
+    const f = fixture();
+    const rig = makeAdapter(gw, f.cwd);
+    const sessionId = await createSession(rig, f.cwd);
+    expect((await rig.adapter.listCommands({ cwd: f.cwd })).map((c) => c.name)).not.toContain("new-skill");
+    // 会话建立后往项目 .agents/skills 新增一个 Skill
+    const newFile = skill(join(f.cwd, ".agents", "skills", "new-skill"), "new-skill");
+    expect((await rig.adapter.listCommands({ cwd: f.cwd })).map((c) => c.name)).toContain("new-skill");
+    await rig.adapter.sendTurn({ sessionId, text: "/new-skill 做点新东西" });
+    await waitStatus(rig, sessionId, "idle");
+    expect(chatRequests(gw)).toHaveLength(1);
+    // 发送给模型的文本是展开后的 skill 块 + 实参，而不是原样的 /new-skill
+    const text = lastUserText(chatRequests(gw)[0]);
+    expect(text.startsWith(`<skill name="new-skill" location="${newFile}">\n`)).toBe(true);
+    expect(text.endsWith("</skill>\n\n做点新东西")).toBe(true);
+    expect(text).not.toContain("/new-skill");
+    // 模型被告知的可自动加载清单与运行时同源
+    const system = JSON.stringify((chatRequests(gw)[0].body as { messages: unknown[] }).messages[0]);
+    expect(system).toContain("<name>new-skill</name>");
+  }, 40_000);
+
+  it("建会话时项目尚无 .agents/skills，中途首次创建后菜单与发送同样识别并展开", async () => {
+    const gw = await gateway(textStream(["好"]));
+    const base = tmp("mid-dir");
+    const cwd = join(base, "repo");
+    mkdirSync(join(cwd, ".git"), { recursive: true });
+    const rig = makeAdapter(gw, cwd);
+    const sessionId = await createSession(rig, cwd);
+    expect(await rig.adapter.listCommands({ cwd })).toEqual([]);
+    const newFile = skill(join(cwd, ".agents", "skills", "brand-new"), "brand-new");
+    expect((await rig.adapter.listCommands({ cwd })).map((c) => c.name)).toEqual(["brand-new"]);
+    await rig.adapter.sendTurn({ sessionId, text: "/brand-new 启动" });
+    await waitStatus(rig, sessionId, "idle");
+    const text = lastUserText(chatRequests(gw)[0]);
+    expect(text.startsWith(`<skill name="brand-new" location="${newFile}">\n`)).toBe(true);
+    expect(text.endsWith("</skill>\n\n启动")).toBe(true);
+  }, 40_000);
 });
 
 describe("可信观察：匹配、加载成功、回合接受三项依据全部成立才发一条 verified", () => {
@@ -199,24 +238,26 @@ describe("可信观察：匹配、加载成功、回合接受三项依据全部�
     expect(observationOrder).toBeGreaterThan(0);
   }, 40_000);
 
-  it("文件在选择后消失：发送被明确拒绝（E_INTERNAL 指明 Skill），网关收不到未展开的命令文本，无观察；文件恢复后同一句可重试", async () => {
+  it("文件在选择后消失：发送时刻目录已不含它 → 按未匹配降级原样送达（ADR 0004），不展开、无观察；文件恢复后同一句重新命中并产生观察", async () => {
     const gw = await gateway(textStream(["好"]));
     const f = fixture();
     const rig = makeAdapter(gw, f.cwd);
     const sessionId = await createSession(rig, f.cwd);
-    unlinkSync(f.files.design); // 目录表里仍有它（会话创建时已加载），文件没了
+    unlinkSync(f.files.design); // 会话建立后文件没了：发送时刻的目录以磁盘为准，不再含它
     expect(existsSync(f.files.design)).toBe(false);
-    await expect(rig.adapter.sendTurn({ sessionId, text: "/design-feature 做登录页" })).rejects.toMatchObject({ code: "E_INTERNAL", message: expect.stringContaining("design-feature") });
-    await new Promise((r) => setTimeout(r, 300));
-    expect(chatRequests(gw)).toEqual([]);
+    await rig.adapter.sendTurn({ sessionId, text: "/design-feature 做登录页" });
+    await waitStatus(rig, sessionId, "idle");
+    // 与未匹配的 /foo 同一条规则：原样送达，不做 skill 展开，不计证据
+    expect(chatRequests(gw)).toHaveLength(1);
+    expect(lastUserText(chatRequests(gw)[0])).toBe("/design-feature 做登录页");
     expect(rig.observations).toEqual([]);
-    const events = await waitStatus(rig, sessionId, "idle");
-    expect(events.at(-2)?.type).toBe("session_error"); // 界面：这次调用标记为失败
-    expect(events.some((e) => e.type === "turn_completed")).toBe(false);
-    // 文件恢复后同一句可以重试成功并产生观察
+    // 文件恢复后同一句重新命中（展开 + 实参），并产生观察
     writeFileSync(f.files.design, readFileSync(f.files.pr, "utf8").replace(/pr/g, "design-feature"), "utf8");
     await rig.adapter.sendTurn({ sessionId, text: "/design-feature 做登录页" });
     await waitStatus(rig, sessionId, "idle");
+    const text = lastUserText(chatRequests(gw)[1]);
+    expect(text.startsWith(`<skill name="design-feature" location="${f.files.design}">`)).toBe(true);
+    expect(text.endsWith("</skill>\n\n做登录页")).toBe(true);
     expect(rig.observations).toHaveLength(1);
   }, 40_000);
 

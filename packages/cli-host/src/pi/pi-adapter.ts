@@ -9,7 +9,7 @@
 // 所选模型不可用即以明确原因失败、不换模型；不启动任何 CLI 进程（需求经验提取经目录级命令 completeOnce / cancelCompleteOnce 供 Main 调用）。
 // Skill 目录与运行时确认的 Skill 调用见 #103（skill-* 模块）；工具三档判定见 #102（tool-policy）。
 import { mkdirSync } from "node:fs";
-import type { AgentSession, AgentSessionEvent, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
+import type { AgentSession, AgentSessionEvent, DefaultResourceLoader, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AdapterEvent, ChatEvent, ChatEventSeed, CommandEntry, LogKind, ModelEntry, PermMode, TranscriptEvent } from "@kanban/ipc-schema";
 import {
   AdapterError,
@@ -80,6 +80,8 @@ interface SessionState extends TurnState<PiApproval> {
   nativeSessionId: string | null;
   /** Pi 会话句柄（adoptSession 登记的断开会话为 null） */
   pi: AgentSession | null;
+  /** 本会话的资源加载器（其 getSkills() 是运行时展开 /skill:<name> 与系统提示可加载清单的同一份目录；断开会话为 null） */
+  resourceLoader: DefaultResourceLoader | null;
   unsubscribe: () => void;
   /** 本会话的工具拦截点（记忆「总是允许」操作） */
   gate: ToolGate | null;
@@ -192,6 +194,7 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       permMode: init.permMode ?? "auto",
       nativeSessionId: toPiSessionId(sessionId),
       pi: null,
+      resourceLoader: null,
       unsubscribe: () => {},
       gate: null,
       stream: null,
@@ -314,6 +317,7 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       permMode: input.permMode ?? "auto",
       nativeSessionId: input.nativeSessionId || null,
       pi: null,
+      resourceLoader: null,
       unsubscribe: () => {},
       gate: null,
       stream: null,
@@ -448,9 +452,10 @@ export class PiAdapter implements CliAdapter, CliDirectory {
    *  Skill 只从会话工作目录的项目各级 .agents/skills 与用户级目录加载（#103），运行时目录表取自资源加载器的同一份 */
   private async attachPiSession(s: SessionState, sdk: PiSdk, piModel: PiModel, sessionManager: SessionManager): Promise<void> {
     const bridge: ApprovalBridge = { request: (call, signal) => this.requestApproval(s, call, signal) };
-    const skillDirs = resolveSkillDirs(s.cwd, this.options.homeDir ?? null);
-    // Skill 根目录（项目各级从近到远 + 用户级，只含实际存在的）：交给资源加载器发现
-    const skillRootDirs = orderedSkillRoots(skillDirs).map((r) => r.dir);
+    const resolveRoots = (): readonly string[] => {
+      s.skillDirs = resolveSkillDirs(s.cwd, this.options.homeDir ?? null);
+      return orderedSkillRoots(s.skillDirs).map((r) => r.dir);
+    };
     // 三档权限的作用范围 = 本会话的工作目录 + 本会话已加载 Skill 的目录（延迟读当前 s.skills，US07：
     // 自动档只放行项目目录和已加载 Skill 目录内可确认的只读操作，Skill 根目录内未加载的文件仍进审批）
     const policyFactory = this.options.policy ?? threeModePolicy;
@@ -466,14 +471,30 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       // 「总是允许」的操作键 = 工具名 + 规范化后的目标（见 tool-policy.permissionKey），与会话范围同源解析
       keyOf: (call) => permissionKey(call, currentScope()),
       bridge,
-      skillDirs: skillRootDirs,
+      skillDirs: resolveRoots,
       ...(this.options.log ? { log: this.options.log } : {}),
     });
     s.gate = handle.gate;
     s.pi = handle.session;
-    s.skillDirs = skillDirs;
-    s.skills = catalogFromSkills(handle.resourceLoader.getSkills().skills, skillDirs);
+    s.resourceLoader = handle.resourceLoader;
+    s.skills = this.skillCatalogOf(s);
     s.unsubscribe = handle.session.subscribe((ev) => this.onPiEvent(s, ev));
+  }
+
+  /**
+   * 刷新本会话的 Skill 目录到发送时刻的磁盘（ID04：菜单、手输命令与运行时解析同一目录）。
+   * 运行时展开 /skill:<name> 与系统提示的可加载清单读的都是资源加载器的缓存，所以经会话公开的 reload() 触发
+   * skillsOverride 重新发现当前全部 Skill 根并经 SDK loadSkills 加载，宿主目录表再取自同一份结果——三处始终同源。
+   * 拦截点是同一个 ToolGate 实例，reload 后仍生效、「总是允许」的记忆保留。
+   */
+  private async refreshSkills(s: SessionState): Promise<void> {
+    await s.pi!.reload();
+    s.skills = this.skillCatalogOf(s);
+  }
+
+  /** 宿主可信目录表：取自本会话资源加载器当前加载的 Skill（与运行时展开同一份），不属于自有根的条目丢弃 */
+  private skillCatalogOf(s: SessionState): SkillEntry[] {
+    return s.resourceLoader ? catalogFromSkills(s.resourceLoader.getSkills().skills, s.skillDirs) : [];
   }
 
   /** 审批桥：发 approval_requested + waiting，挂起直到 resolveApproval 或本轮取消 */
@@ -508,13 +529,15 @@ export class PiAdapter implements CliAdapter, CliDirectory {
   private async startTurn(s: SessionState, text: string): Promise<void> {
     this.kernel.beginTurn(s);
     s.failure = null;
+    // 目录刷新到发送时刻的磁盘（会话建立后新增的 Skill 与菜单一致地可被手输命中，ID04）
+    await this.refreshSkills(s);
     // ① 匹配：本回合的 Skill 证据从这里开始记
     const invocation = resolveSkillCommand(text, s.skills);
     s.skill = { ...emptySkillEvidence(), match: invocation?.skill ?? null };
     this.emit(s, { type: "session_status", status: "running" });
     s.skill.turnId = `t-${globalThis.crypto.randomUUID().slice(0, 8)}`;
     this.emit(s, { type: "turn_started", turnId: s.skill.turnId });
-    // 命中的 Skill 文件须在发送时读得到：目录表是会话创建时的快照，文件在选择后消失则明确失败（不把未展开的命令文本发给模型，不计证据）
+    // 目录已在发送时刻刷新：命中的 Skill 此刻在磁盘上；读不到（目录扫描到运行时读取之间文件被移走）则明确失败，不把未展开的命令文本发给模型、不计证据
     const unreadable = invocation ? unreadableSkillFile(invocation.skill) : null;
     if (unreadable) {
       s.failure = unreadable;

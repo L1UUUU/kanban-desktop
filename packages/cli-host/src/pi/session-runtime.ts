@@ -32,8 +32,8 @@ export interface PiSessionOptions {
   keyOf?: (call: ToolCallRequest) => string;
   /** 宿主审批桥 */
   bridge: ApprovalBridge;
-  /** Skill 目录（#103 / US10）：只从这些目录加载 Skill，顺序即同名优先级（项目近 → 远，用户级最后）；缺省不加载任何 Skill */
-  skillDirs?: readonly string[];
+  /** Skill 目录（静态列表或每次 reload 时重算的函数；#103 / US10）：只从这些目录加载 Skill，顺序即同名优先级（项目近 → 远，用户级最后）；缺省不加载任何 Skill */
+  skillDirs?: readonly string[] | (() => readonly string[]);
   /** 诊断日志 */
   log?: (kind: LogKind, detail: string) => void;
 }

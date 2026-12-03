@@ -24,8 +24,8 @@ export function resolveSkillCommand(text: string, catalog: readonly SkillEntry[]
 }
 
 /**
- * 命中的 Skill 文件在发送时读不到的原因（读得到返回 null）：运行时目录表是会话创建时的快照，文件在选择后可能消失；
- * 此时让回合以明确失败收口，而不是把未展开的命令文本发给模型。
+ * 命中的 Skill 文件在发送时读不到的原因（读得到返回 null）：目录在每次发送前刷新到磁盘，命中即此刻存在；
+ * 读不到只可能是目录扫描到运行时读取之间文件被移走，此时让回合以明确失败收口，而不是把未展开的命令文本发给模型。
  */
 export function unreadableSkillFile(skill: SkillEntry): string | null {
   try {
