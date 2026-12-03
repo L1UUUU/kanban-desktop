@@ -13,8 +13,7 @@ if (!port) {
   process.exit(1);
 }
 
-// #99 / #107（DECISIONS §5 P4）：Worker 进程级环境清理——覆写 PI_CODING_AGENT_DIR / PI_OFFLINE=1，
-// 并剥离代理与各家模型 provider 凭据变量（原生 CLI 适配已退役，Worker 内只运行 Pi，只连同机 Magpie 网关）
+// #99 / DECISIONS §5 P4：只覆写 PI_CODING_AGENT_DIR / PI_OFFLINE=1 兜底，不剥离代理与凭据（获批工具子进程继承完整宿主环境；模型去向由构造级隔离保证）
 if (process.env.KANBAN_DATA_DIR) applyPiProcessEnv(process.env, resolvePiPaths(process.env.KANBAN_DATA_DIR));
 
 // #54（spec #52 B 节）：诊断上报目标 —— (kind, detail) 2 参回调签名不变，改为向父端口发 {log} 消息（与事件/命令响应/停机消息并列，不进 HostCommand；级别映射与落盘归 Main，本文件保持纯 Node，ADR-0001）
