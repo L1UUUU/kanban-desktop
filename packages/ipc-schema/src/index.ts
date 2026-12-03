@@ -3,7 +3,6 @@ export * from "./app-info";
 export * from "./channels";
 export * from "./chat";
 export * from "./cli-kind";
-export * from "./cli-status";
 export * from "./commands";
 export * from "./config";
 export * from "./diff";

@@ -93,15 +93,20 @@ test("打包产物（--user-data-dir、无 KANBAN_USER_DATA）：生产装配未
     expect(normalize(rendererInfo.configPath).toLowerCase().startsWith(normalize(userDataDir).toLowerCase())).toBe(true);
     expect(rendererInfo.bootDraftCli).toBeUndefined();
 
-    // 核对 2：preload 桥已彻底移除 invokeResidue / onAppEvent，且无顶部残留警告
-    const bridgeResidueSurface = await win.evaluate(() => {
+    // 核对 2：preload 桥已彻底移除 invokeResidue / onAppEvent / invokeCliStatus，且无顶部残留警告
+    const bridgeRemovedSurface = await win.evaluate(() => {
       const api = (window as unknown as { api?: Record<string, unknown> }).api ?? {};
       return {
         hasInvokeResidue: "invokeResidue" in api,
         hasOnAppEvent: "onAppEvent" in api,
+        hasInvokeCliStatus: "invokeCliStatus" in api,
       };
     });
-    expect(bridgeResidueSurface).toEqual({ hasInvokeResidue: false, hasOnAppEvent: false });
+    expect(bridgeRemovedSurface).toEqual({
+      hasInvokeResidue: false,
+      hasOnAppEvent: false,
+      hasInvokeCliStatus: false,
+    });
     await expect(win.getByTestId("residue-banner")).toHaveCount(0);
 
     // 注册项目 → 启动前已有外部 CLI，核对无会话、无需求、无警告
@@ -172,7 +177,7 @@ test("打包产物（--user-data-dir、无 KANBAN_USER_DATA）：生产装配未
             configPath: rendererInfo.configPath,
           },
           residueRemoved: {
-            bridgeResidueSurface,
+            bridgeRemovedSurface,
             residueBannerCount: 0,
             residueLogCount: residueLogs.length,
           },

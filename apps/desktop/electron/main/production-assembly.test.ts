@@ -9,6 +9,7 @@ const MAIN_INDEX = resolve(import.meta.dirname, "index.ts");
 const MAIN_IPC = resolve(import.meta.dirname, "ipc.ts");
 const PRELOAD_INDEX = resolve(import.meta.dirname, "../../preload/index.ts");
 const RENDERER_APP = resolve(import.meta.dirname, "../../src/App.tsx");
+const RENDERER_API = resolve(import.meta.dirname, "../../src/lib/kanban-api.ts");
 const SCHEMA_INDEX = resolve(REPO_ROOT, "packages/ipc-schema/src/index.ts");
 const SCHEMA_APP_INFO = resolve(REPO_ROOT, "packages/ipc-schema/src/app-info.ts");
 const CLI_HOST_INDEX = resolve(REPO_ROOT, "packages/cli-host/src/index.ts");
@@ -91,5 +92,41 @@ describe("生产装配与旧残留治理清理（#105 / #106 / DECISIONS §8）"
     const code = stripComments(readFileSync(TURN_KERNEL, "utf8"));
     expect(code).toContain("onResidue");
     expect(code).toContain("onApprovalResidue");
+  });
+});
+
+describe("旧原生 CLI 安装探测入口清理（#106）", () => {
+  it("已停用的安装探测服务、UI 状态与旧菜单组件文件均已删除", () => {
+    const removed = [
+      "apps/desktop/electron/main/cli-status-service.ts",
+      "apps/desktop/electron/main/cli-status-service.test.ts",
+      "apps/desktop/src/lib/use-cli-status.ts",
+      "apps/desktop/src/lib/use-cli-status.test.ts",
+      "apps/desktop/src/components/NewSessionCliMenu.tsx",
+      "apps/desktop/src/components/NewSessionCliMenu.test.tsx",
+      "packages/ipc-schema/src/cli-status.ts",
+      "packages/ipc-schema/src/cli-status.test.ts",
+      "apps/desktop/e2e/cli-status.spec.ts",
+    ];
+    for (const rel of removed) {
+      expect(existsSync(resolve(REPO_ROOT, rel)), `已停用文件应已删除：${rel}`).toBe(false);
+    }
+  });
+
+  it("IPC 通道表、Main、preload 与 renderer transport 不再登记 cli:status 探测面", () => {
+    expect("cliStatus" in IPC_CHANNELS).toBe(false);
+    expect(stripComments(readFileSync(SCHEMA_INDEX, "utf8"))).not.toContain("./cli-status");
+
+    const mainIndexCode = stripComments(readFileSync(MAIN_INDEX, "utf8"));
+    for (const token of ["createCliStatusService", "createRealCliProbes", "createSeededCliProbes", "handleCliStatusIpc", "IPC_CHANNELS.cliStatus", "KANBAN_TEST_CLI_STATUS_JSON"]) {
+      expect(mainIndexCode, `main/index.ts 不得再接线 ${token}`).not.toContain(token);
+    }
+
+    const mainIpcCode = stripComments(readFileSync(MAIN_IPC, "utf8"));
+    expect(mainIpcCode).not.toContain("handleCliStatusIpc");
+    expect(mainIpcCode).not.toContain("CliStatusIpcDeps");
+
+    expect(stripComments(readFileSync(PRELOAD_INDEX, "utf8"))).not.toContain("invokeCliStatus");
+    expect(stripComments(readFileSync(RENDERER_API, "utf8"))).not.toContain("invokeCliStatus");
   });
 });

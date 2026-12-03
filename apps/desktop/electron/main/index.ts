@@ -1,4 +1,4 @@
-// 用途：Electron 主进程入口 —— 创建主窗口、注册 IPC 处理器（app:getInfo + kanban:ipc/memory:ipc/diff:ipc/config:ipc/models:ipc/cli:status 路由）、CliHost 托管（utilityProcess 优先，进程内回退）与事件转发/状态落库、TrackerEngine（SkillObservation 落库 + 重启恢复）、PTY 终端宿主（node-pty，main 进程直接使用，t0-03 实证）、有序退出（#105 起生产装配已停止整机 CLI 残留扫描与通知）、#51 单实例锁（二次启动转发聚焦 + 持锁失败立即退出）、#53 日志地基（Logger 二实例守卫后创建 + 启动横幅 + 崩溃兜底 + 9 处 console 迁移 + log:getPath/log:openDir）、#54 worker {log} 消息与 CLI stderr 汇聚（onWorkerLog→worker source；进程内回退同目标）；#64 自动归档引擎接线（启动后一次 + config:set 成功后经 onAutoArchiveSaved 触发，摘要缓存供设置区反馈）；arch C10 起回归纯装配：配置写经 LiveConfig 统一入口，listLinkedSessions/自动归档触发器出舱为密封测试模块，chat:event 发送器收编 event-sender 工厂；初始化应用配置与 SQLite（依赖方向：main → cli-host, tracker, ipc-schema，spec A）
+// 用途：Electron 主进程入口 —— 创建主窗口、注册 IPC 处理器（app:getInfo + kanban:ipc/memory:ipc/diff:ipc/config:ipc/models:ipc 路由）、CliHost 托管（utilityProcess 优先，进程内回退）与事件转发/状态落库、TrackerEngine（SkillObservation 落库 + 重启恢复）、PTY 终端宿主（node-pty，main 进程直接使用，t0-03 实证）、有序退出、#51 单实例锁（二次启动转发聚焦 + 持锁失败立即退出）、#53 日志地基（Logger 二实例守卫后创建 + 启动横幅 + 崩溃兜底 + 9 处 console 迁移 + log:getPath/log:openDir）、#54 worker {log} 消息与 CLI stderr 汇聚（onWorkerLog→worker source；进程内回退同目标）；#64 自动归档引擎接线（启动后一次 + config:set 成功后经 onAutoArchiveSaved 触发，摘要缓存供设置区反馈）；arch C10 起回归纯装配：配置写经 LiveConfig 统一入口，listLinkedSessions/自动归档触发器出舱为密封测试模块，chat:event 发送器收编 event-sender 工厂；初始化应用配置与 SQLite（依赖方向：main → cli-host, tracker, ipc-schema，spec A）
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -25,10 +25,9 @@ import { defaultConfig, openLiveConfig, resolveEffectiveLevel, type AppConfig } 
 import { createAutoArchiveTrigger } from "./auto-archive";
 import { createAdapterEventHandler } from "./adapter-events";
 import { CliHostClient } from "./cli-host-client";
-import { createCliStatusService, createRealCliProbes, createSeededCliProbes } from "./cli-status-service";
 import { SQLITE_ENTRY, openDatabase } from "./db";
 import { createPassthroughSender, createValidatedSender } from "./event-sender";
-import { handleIpc, handleCliStatusIpc, handleConfigIpc, handleDiffIpc, handleMemoryIpc, handleModelsIpc, type IpcDeps } from "./ipc";
+import { handleIpc, handleConfigIpc, handleDiffIpc, handleMemoryIpc, handleModelsIpc, type IpcDeps } from "./ipc";
 import { defaultGitDiffDeps, readWorkspaceDiff } from "./git-diff-service";
 import { handleLogWrite } from "./log-write";
 import { createLogger, registerCrashHandlers, resolveKindLog, type Logger } from "./logger";
@@ -421,17 +420,6 @@ app.whenReady().then(async () => {
       },
       raw,
     ),
-  );
-
-  // #80（spec #75 实现决策 7）：cli:status 单通道 —— 三真实 CLI exe 探测聚合（已装进程内缓存、未装每次重探：装完重开菜单即恢复）；
-  // e2e 经 KANBAN_TEST_CLI_STATUS_JSON 种子驱动（每次重读支持探测翻转），无种子走真实解析链（config 手动覆盖透传；DISABLE_* 回落 Fake 时点击有效不灰置）
-  const cliStatus = createCliStatusService(
-    process.env.KANBAN_TEST_CLI_STATUS_JSON
-      ? createSeededCliProbes(process.env.KANBAN_TEST_CLI_STATUS_JSON, (m) => logger.child("cli-status").log("warn", m))
-      : createRealCliProbes({ cliExe: appConfig.cliExe }),
-  );
-  ipcMain.handle(IPC_CHANNELS.cliStatus.name, (_event, raw: unknown) =>
-    handleCliStatusIpc({ cliStatus, isShuttingDown: () => shutdown.isShuttingDown(), log: logger.log }, raw),
   );
 
   // #53（spec #52 H 节）：日志最小入口 Main 侧 —— getLogPath 返回当前启动主文件路径（currentFilePath=含横幅主文件，分片不对外）；
