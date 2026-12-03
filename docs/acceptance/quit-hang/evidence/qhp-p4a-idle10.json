@@ -1,0 +1,1967 @@
+{
+  "timestamp": "2026-12-03T11:29:50.959Z",
+  "testWorkerPid": 44300,
+  "rounds": 10,
+  "slowMs": 3000,
+  "modes": [
+    "kill"
+  ],
+  "hooks": true,
+  "idleRounds": 10,
+  "loadWorkers": 0,
+  "loadTtlMs": 900000,
+  "btArm": true,
+  "results": [
+    {
+      "round": 1,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-default",
+      "pids": {
+        "main": 44572,
+        "launcher": 40816,
+        "guard": 33824,
+        "gpu": 46868,
+        "network": 40400,
+        "worker": 47500,
+        "tab": 46924
+      },
+      "qosBeforeClose": [
+        "CPUSET|id=256|group=0|logical=0|core=0|efficiencyClass=1",
+        "CPUSET|id=257|group=0|logical=1|core=0|efficiencyClass=1",
+        "CPUSET|id=258|group=0|logical=2|core=2|efficiencyClass=1",
+        "CPUSET|id=259|group=0|logical=3|core=2|efficiencyClass=1",
+        "CPUSET|id=260|group=0|logical=4|core=4|efficiencyClass=1",
+        "CPUSET|id=261|group=0|logical=5|core=4|efficiencyClass=1",
+        "CPUSET|id=262|group=0|logical=6|core=6|efficiencyClass=1",
+        "CPUSET|id=263|group=0|logical=7|core=6|efficiencyClass=1",
+        "CPUSET|id=264|group=0|logical=8|core=8|efficiencyClass=1",
+        "CPUSET|id=265|group=0|logical=9|core=8|efficiencyClass=1",
+        "CPUSET|id=266|group=0|logical=10|core=10|efficiencyClass=1",
+        "CPUSET|id=267|group=0|logical=11|core=10|efficiencyClass=1",
+        "CPUSET|id=268|group=0|logical=12|core=12|efficiencyClass=1",
+        "CPUSET|id=269|group=0|logical=13|core=12|efficiencyClass=1",
+        "CPUSET|id=270|group=0|logical=14|core=14|efficiencyClass=1",
+        "CPUSET|id=271|group=0|logical=15|core=14|efficiencyClass=1",
+        "CPUSET|id=272|group=0|logical=16|core=16|efficiencyClass=0",
+        "CPUSET|id=273|group=0|logical=17|core=17|efficiencyClass=0",
+        "CPUSET|id=274|group=0|logical=18|core=18|efficiencyClass=0",
+        "CPUSET|id=275|group=0|logical=19|core=19|efficiencyClass=0",
+        "BUSY|elapsedMs=1016|perLogicalBusyPct=88,80,86,72,66,71,69,57,78,45,80,48,66,66,75,65,72,86,75,68",
+        "PROC|main|pid=44572|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|main|pid=44572|count=57",
+        "threadQosState=0x0 x53",
+        "threadQosState=0x1 x4",
+        "threadSelectedCpuSets=- x57",
+        "threadPriority=1 x2",
+        "threadPriority=0 x51",
+        "threadPriority=-4 x4",
+        "threadAffinityMask=FFFFF x57",
+        "PROC|launcher|pid=40816|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|launcher|pid=40816|count=7",
+        "threadQosState=0x0 x7",
+        "threadSelectedCpuSets=- x7",
+        "threadPriority=0 x7",
+        "threadAffinityMask=FFFFF x7",
+        "PROC|guard|pid=33824|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|guard|pid=33824|count=29",
+        "threadQosState=0x0 x29",
+        "threadSelectedCpuSets=- x29",
+        "threadPriority=0 x28",
+        "threadPriority=2 x1",
+        "threadAffinityMask=FFFFF x29",
+        "PROC|gpu|pid=46868|qosOk=True|control=0x4|state=0x0|prioClass=0x8000|defaultCpuSets=-",
+        "THREADS|gpu|pid=46868|count=60",
+        "threadQosState=0x0 x59",
+        "threadQosState=0x1 x1",
+        "threadSelectedCpuSets=- x60",
+        "threadPriority=1 x6",
+        "threadPriority=0 x23",
+        "threadPriority=-15 x30",
+        "threadPriority=-6 x1",
+        "threadAffinityMask=FFFFF x59",
+        "threadAffinityMask=FFBFF x1",
+        "PROC|network|pid=40400|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|network|pid=40400|count=29",
+        "threadQosState=0x0 x26",
+        "threadQosState=0x1 x3",
+        "threadSelectedCpuSets=- x29",
+        "threadPriority=0 x25",
+        "threadPriority=-4 x3",
+        "threadPriority=1 x1",
+        "threadAffinityMask=FFFFF x29",
+        "PROC|worker|pid=47500|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|worker|pid=47500|count=30",
+        "threadQosState=0x0 x28",
+        "threadQosState=0x1 x2",
+        "threadSelectedCpuSets=- x30",
+        "threadPriority=0 x28",
+        "threadPriority=-4 x2",
+        "threadAffinityMask=FFFFF x30",
+        "PROC|tab|pid=46924|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|tab|pid=46924|count=27",
+        "threadQosState=0x0 x26",
+        "threadQosState=0x1 x1",
+        "threadSelectedCpuSets=- x27",
+        "threadPriority=1 x3",
+        "threadPriority=0 x23",
+        "threadPriority=-4 x1",
+        "threadAffinityMask=FFFFF x27"
+      ],
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 2347
+      },
+      "settled": true,
+      "elapsedMs": 2347,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 2346,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 2346,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +493ms exit=0x00000000",
+        "dead tab +520ms exit=0x00000000",
+        "dead network +529ms exit=0x00000000",
+        "dead gpu +2019ms exit=0x00000000",
+        "dead main +2329ms exit=0x00000000",
+        "dead guard +2353ms exit=0x00000000",
+        "dead launcher +2374ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-20664",
+        "before-quit@+15",
+        "before-quit@+36",
+        "window-closed@+51",
+        "will-quit@+55",
+        "process-exit(code=0)@+58",
+        "quit(exitCode=0)@+63"
+      ],
+      "lastHeartbeat": {
+        "rel": 25,
+        "metrics": "Browser:44572,GPU:46868,Utility(network.mojom.NetworkService):40400,Utility(node.mojom.NodeService):47500,Tab:46924"
+      },
+      "stderrTail": [
+        {
+          "t": 52,
+          "line": "[err] Debugger ending on ws://127.0.0.1:54667/d2584350-6c90-447f-a404-f0cdccca57dc"
+        },
+        {
+          "t": 52,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 52,
+          "line": "[out] [2026-12-03T19:30:12.360+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=20ms"
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-off",
+      "pids": {
+        "main": 41952,
+        "launcher": 27012,
+        "guard": 26264,
+        "gpu": 36684,
+        "network": 46368,
+        "worker": 25672,
+        "tab": 44856
+      },
+      "qosBeforeClose": [
+        "CPUSET|id=256|group=0|logical=0|core=0|efficiencyClass=1",
+        "CPUSET|id=257|group=0|logical=1|core=0|efficiencyClass=1",
+        "CPUSET|id=258|group=0|logical=2|core=2|efficiencyClass=1",
+        "CPUSET|id=259|group=0|logical=3|core=2|efficiencyClass=1",
+        "CPUSET|id=260|group=0|logical=4|core=4|efficiencyClass=1",
+        "CPUSET|id=261|group=0|logical=5|core=4|efficiencyClass=1",
+        "CPUSET|id=262|group=0|logical=6|core=6|efficiencyClass=1",
+        "CPUSET|id=263|group=0|logical=7|core=6|efficiencyClass=1",
+        "CPUSET|id=264|group=0|logical=8|core=8|efficiencyClass=1",
+        "CPUSET|id=265|group=0|logical=9|core=8|efficiencyClass=1",
+        "CPUSET|id=266|group=0|logical=10|core=10|efficiencyClass=1",
+        "CPUSET|id=267|group=0|logical=11|core=10|efficiencyClass=1",
+        "CPUSET|id=268|group=0|logical=12|core=12|efficiencyClass=1",
+        "CPUSET|id=269|group=0|logical=13|core=12|efficiencyClass=1",
+        "CPUSET|id=270|group=0|logical=14|core=14|efficiencyClass=1",
+        "CPUSET|id=271|group=0|logical=15|core=14|efficiencyClass=1",
+        "CPUSET|id=272|group=0|logical=16|core=16|efficiencyClass=0",
+        "CPUSET|id=273|group=0|logical=17|core=17|efficiencyClass=0",
+        "CPUSET|id=274|group=0|logical=18|core=18|efficiencyClass=0",
+        "CPUSET|id=275|group=0|logical=19|core=19|efficiencyClass=0",
+        "BUSY|elapsedMs=1008|perLogicalBusyPct=97,74,85,78,71,60,72,57,66,71,61,61,77,55,77,57,80,86,77,77",
+        "PROC|main|pid=41952|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|main|pid=41952|count=57",
+        "threadQosState=0x0 x53",
+        "threadQosState=0x1 x4",
+        "threadSelectedCpuSets=- x57",
+        "threadPriority=1 x2",
+        "threadPriority=0 x51",
+        "threadPriority=-4 x4",
+        "threadAffinityMask=FFFFF x57",
+        "PROC|launcher|pid=27012|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|launcher|pid=27012|count=7",
+        "threadQosState=0x0 x7",
+        "threadSelectedCpuSets=- x7",
+        "threadPriority=0 x7",
+        "threadAffinityMask=FFFFF x7",
+        "PROC|guard|pid=26264|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|guard|pid=26264|count=28",
+        "threadQosState=0x0 x28",
+        "threadSelectedCpuSets=- x28",
+        "threadPriority=0 x27",
+        "threadPriority=2 x1",
+        "threadAffinityMask=FFFFF x28",
+        "PROC|gpu|pid=36684|qosOk=True|control=0x4|state=0x0|prioClass=0x8000|defaultCpuSets=-",
+        "THREADS|gpu|pid=36684|count=60",
+        "threadQosState=0x0 x59",
+        "threadQosState=0x1 x1",
+        "threadSelectedCpuSets=- x60",
+        "threadPriority=1 x6",
+        "threadPriority=0 x23",
+        "threadPriority=-15 x30",
+        "threadPriority=-6 x1",
+        "threadAffinityMask=FFFFF x59",
+        "threadAffinityMask=FFEFF x1",
+        "PROC|network|pid=46368|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|network|pid=46368|count=28",
+        "threadQosState=0x0 x25",
+        "threadQosState=0x1 x3",
+        "threadSelectedCpuSets=- x28",
+        "threadPriority=0 x24",
+        "threadPriority=-4 x3",
+        "threadPriority=1 x1",
+        "threadAffinityMask=FFFFF x28",
+        "PROC|worker|pid=25672|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|worker|pid=25672|count=30",
+        "threadQosState=0x0 x28",
+        "threadQosState=0x1 x2",
+        "threadSelectedCpuSets=- x30",
+        "threadPriority=0 x28",
+        "threadPriority=-4 x2",
+        "threadAffinityMask=FFFFF x30",
+        "PROC|tab|pid=44856|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|tab|pid=44856|count=28",
+        "threadQosState=0x0 x27",
+        "threadQosState=0x1 x1",
+        "threadSelectedCpuSets=- x28",
+        "threadPriority=1 x3",
+        "threadPriority=0 x24",
+        "threadPriority=-4 x1",
+        "threadAffinityMask=FFFFF x28"
+      ],
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "visibilityAfterBtOff": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 698
+      },
+      "settled": true,
+      "elapsedMs": 698,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 675,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 676,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +318ms exit=0x00000000",
+        "dead network +400ms exit=0x00000000",
+        "dead tab +492ms exit=0x00000000",
+        "dead gpu +556ms exit=0x00000000",
+        "dead main +648ms exit=0x00000000",
+        "dead launcher +680ms exit=0x00000000",
+        "dead guard +686ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-14511",
+        "before-quit@+8",
+        "before-quit@+21",
+        "window-closed@+45",
+        "will-quit@+48",
+        "process-exit(code=0)@+50",
+        "quit(exitCode=0)@+54"
+      ],
+      "lastHeartbeat": {
+        "rel": -18,
+        "metrics": "Browser:41952,GPU:36684,Utility(network.mojom.NetworkService):46368,Utility(node.mojom.NodeService):25672,Tab:44856"
+      },
+      "stderrTail": [
+        {
+          "t": 23,
+          "line": "[err] Debugger ending on ws://127.0.0.1:55518/e8605e04-a013-424a-9afd-563e431a1bc8"
+        },
+        {
+          "t": 23,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 23,
+          "line": "[out] [2026-12-03T19:30:33.754+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms"
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-default",
+      "pids": {
+        "main": 2140,
+        "launcher": 41296,
+        "guard": 36616,
+        "gpu": 34464,
+        "network": 44780,
+        "worker": 37188,
+        "tab": 13780
+      },
+      "qosBeforeClose": [
+        "CPUSET|id=256|group=0|logical=0|core=0|efficiencyClass=1",
+        "CPUSET|id=257|group=0|logical=1|core=0|efficiencyClass=1",
+        "CPUSET|id=258|group=0|logical=2|core=2|efficiencyClass=1",
+        "CPUSET|id=259|group=0|logical=3|core=2|efficiencyClass=1",
+        "CPUSET|id=260|group=0|logical=4|core=4|efficiencyClass=1",
+        "CPUSET|id=261|group=0|logical=5|core=4|efficiencyClass=1",
+        "CPUSET|id=262|group=0|logical=6|core=6|efficiencyClass=1",
+        "CPUSET|id=263|group=0|logical=7|core=6|efficiencyClass=1",
+        "CPUSET|id=264|group=0|logical=8|core=8|efficiencyClass=1",
+        "CPUSET|id=265|group=0|logical=9|core=8|efficiencyClass=1",
+        "CPUSET|id=266|group=0|logical=10|core=10|efficiencyClass=1",
+        "CPUSET|id=267|group=0|logical=11|core=10|efficiencyClass=1",
+        "CPUSET|id=268|group=0|logical=12|core=12|efficiencyClass=1",
+        "CPUSET|id=269|group=0|logical=13|core=12|efficiencyClass=1",
+        "CPUSET|id=270|group=0|logical=14|core=14|efficiencyClass=1",
+        "CPUSET|id=271|group=0|logical=15|core=14|efficiencyClass=1",
+        "CPUSET|id=272|group=0|logical=16|core=16|efficiencyClass=0",
+        "CPUSET|id=273|group=0|logical=17|core=17|efficiencyClass=0",
+        "CPUSET|id=274|group=0|logical=18|core=18|efficiencyClass=0",
+        "CPUSET|id=275|group=0|logical=19|core=19|efficiencyClass=0",
+        "BUSY|elapsedMs=1018|perLogicalBusyPct=97,95,97,95,98,100,95,98,92,92,97,98,95,100,98,91,100,97,95,94",
+        "PROC|main|pid=2140|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|main|pid=2140|count=55",
+        "threadQosState=0x0 x51",
+        "threadQosState=0x1 x4",
+        "threadSelectedCpuSets=- x55",
+        "threadPriority=1 x2",
+        "threadPriority=0 x49",
+        "threadPriority=-4 x4",
+        "threadAffinityMask=FFFFF x55",
+        "PROC|launcher|pid=41296|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|launcher|pid=41296|count=7",
+        "threadQosState=0x0 x7",
+        "threadSelectedCpuSets=- x7",
+        "threadPriority=0 x7",
+        "threadAffinityMask=FFFFF x7",
+        "PROC|guard|pid=36616|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|guard|pid=36616|count=31",
+        "threadQosState=0x0 x31",
+        "threadSelectedCpuSets=- x31",
+        "threadPriority=0 x30",
+        "threadPriority=2 x1",
+        "threadAffinityMask=FFFFF x31",
+        "PROC|gpu|pid=34464|qosOk=True|control=0x4|state=0x0|prioClass=0x8000|defaultCpuSets=-",
+        "THREADS|gpu|pid=34464|count=60",
+        "threadQosState=0x0 x59",
+        "threadQosState=0x1 x1",
+        "threadSelectedCpuSets=- x60",
+        "threadPriority=1 x6",
+        "threadPriority=0 x23",
+        "threadPriority=-15 x30",
+        "threadPriority=-6 x1",
+        "threadAffinityMask=FFFFF x59",
+        "threadAffinityMask=FFBFF x1",
+        "PROC|network|pid=44780|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|network|pid=44780|count=30",
+        "threadQosState=0x0 x27",
+        "threadQosState=0x1 x3",
+        "threadSelectedCpuSets=- x30",
+        "threadPriority=0 x26",
+        "threadPriority=-4 x3",
+        "threadPriority=1 x1",
+        "threadAffinityMask=FFFFF x30",
+        "PROC|worker|pid=37188|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|worker|pid=37188|count=30",
+        "threadQosState=0x0 x28",
+        "threadQosState=0x1 x2",
+        "threadSelectedCpuSets=- x30",
+        "threadPriority=0 x28",
+        "threadPriority=-4 x2",
+        "threadAffinityMask=FFFFF x30",
+        "PROC|tab|pid=13780|qosOk=True|control=0x0|state=0x0|prioClass=0x20|defaultCpuSets=-",
+        "THREADS|tab|pid=13780|count=27",
+        "threadQosState=0x0 x26",
+        "threadQosState=0x1 x1",
+        "threadSelectedCpuSets=- x27",
+        "threadPriority=1 x3",
+        "threadPriority=0 x23",
+        "threadPriority=-4 x1",
+        "threadAffinityMask=FFFFF x27"
+      ],
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 402
+      },
+      "settled": true,
+      "elapsedMs": 402,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 382,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 383,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead tab +116ms exit=0x00000000",
+        "dead worker +169ms exit=0x00000000",
+        "dead network +182ms exit=0x00000000",
+        "dead gpu +277ms exit=0x00000000",
+        "dead main +357ms exit=0x00000000",
+        "dead launcher +386ms exit=0x00000000",
+        "dead guard +392ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-18609",
+        "before-quit@+9",
+        "before-quit@+26",
+        "window-closed@+44",
+        "will-quit@+46",
+        "process-exit(code=0)@+48",
+        "quit(exitCode=0)@+51"
+      ],
+      "lastHeartbeat": {
+        "rel": -46,
+        "metrics": "Browser:2140,GPU:34464,Utility(network.mojom.NetworkService):44780,Utility(node.mojom.NodeService):37188,Tab:13780"
+      },
+      "stderrTail": [
+        {
+          "t": 19,
+          "line": "[err] Debugger ending on ws://127.0.0.1:58833/8052e225-a79f-4d1e-8f9b-ec124b99f4a3"
+        },
+        {
+          "t": 19,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 21,
+          "line": "[out] [2026-12-03T19:30:58.397+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=14ms"
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-off",
+      "pids": {
+        "main": 47500,
+        "launcher": 17996,
+        "guard": 25268,
+        "gpu": 47148,
+        "network": 47280,
+        "worker": 27904,
+        "tab": 40632
+      },
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "visibilityAfterBtOff": "visible",
+      "firstPhase": {
+        "settled": false,
+        "at": 3008
+      },
+      "stuckAtMs": 3008,
+      "stuck": {
+        "exitStatusSet": {
+          "main": true,
+          "launcher": true,
+          "guard": true,
+          "gpu": true,
+          "network": true,
+          "worker": true,
+          "tab": true
+        },
+        "mainThreads": [
+          "pid=47500 threads=50 handles=1008 cpuDeltaMsIn1s=31.2",
+          "group: Wait, UserRequest x36",
+          "group: Wait, EventPairLow x13",
+          "group: Wait, LpcReceive x1",
+          "busy: tid=35808 state=Wait wait=EventPairLow cpuMs=31.2 start=0x0",
+          "detail: tid=35808 state=Wait wait=EventPairLow cpuMs=31.2 base=8 cur=8 level=Normal ideal=-1",
+          "basePriority: 4 x4",
+          "basePriority: 8 x44",
+          "basePriority: 9 x2"
+        ],
+        "gpuThreads": [
+          "pid=47148 threads=1 handles=723 cpuDeltaMsIn1s=31.2",
+          "group: Ready,  x1",
+          "busy: tid=41452 state=Ready wait= cpuMs=31.2 start=0x0",
+          "detail: tid=41452 state=Ready wait= cpuMs=31.2 base=1 cur=1 level=Idle ideal=-1",
+          "basePriority: 1 x1"
+        ],
+        "netThreads": [
+          "pid=47280 not-running: [Get-Process cannot find the process id]"
+        ],
+        "children": [
+          "47148|electron.exe|gpu-process",
+          "25268|powershell.exe|job-guard"
+        ],
+        "qos": [
+          "CPUSET|id=256|group=0|logical=0|core=0|efficiencyClass=1",
+          "CPUSET|id=257|group=0|logical=1|core=0|efficiencyClass=1",
+          "CPUSET|id=258|group=0|logical=2|core=2|efficiencyClass=1",
+          "CPUSET|id=259|group=0|logical=3|core=2|efficiencyClass=1",
+          "CPUSET|id=260|group=0|logical=4|core=4|efficiencyClass=1",
+          "CPUSET|id=261|group=0|logical=5|core=4|efficiencyClass=1",
+          "CPUSET|id=262|group=0|logical=6|core=6|efficiencyClass=1",
+          "CPUSET|id=263|group=0|logical=7|core=6|efficiencyClass=1",
+          "CPUSET|id=264|group=0|logical=8|core=8|efficiencyClass=1",
+          "CPUSET|id=265|group=0|logical=9|core=8|efficiencyClass=1",
+          "CPUSET|id=266|group=0|logical=10|core=10|efficiencyClass=1",
+          "CPUSET|id=267|group=0|logical=11|core=10|efficiencyClass=1",
+          "CPUSET|id=268|group=0|logical=12|core=12|efficiencyClass=1",
+          "CPUSET|id=269|group=0|logical=13|core=12|efficiencyClass=1",
+          "CPUSET|id=270|group=0|logical=14|core=14|efficiencyClass=1",
+          "CPUSET|id=271|group=0|logical=15|core=14|efficiencyClass=1",
+          "CPUSET|id=272|group=0|logical=16|core=16|efficiencyClass=0",
+          "CPUSET|id=273|group=0|logical=17|core=17|efficiencyClass=0",
+          "CPUSET|id=274|group=0|logical=18|core=18|efficiencyClass=0",
+          "CPUSET|id=275|group=0|logical=19|core=19|efficiencyClass=0",
+          "BUSY|elapsedMs=1077|perLogicalBusyPct=100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100,100",
+          "PROC|main|pid=47500|open-failed=87",
+          "THREADS|main|pid=47500|count=0",
+          "PROC|launcher|pid=17996|open-failed=87",
+          "THREADS|launcher|pid=17996|count=0",
+          "PROC|guard|pid=25268|open-failed=87",
+          "THREADS|guard|pid=25268|count=0",
+          "PROC|gpu|pid=47148|open-failed=87",
+          "THREADS|gpu|pid=47148|count=0",
+          "PROC|network|pid=47280|open-failed=87",
+          "THREADS|network|pid=47280|count=0",
+          "PROC|worker|pid=27904|open-failed=87",
+          "THREADS|worker|pid=27904|count=0",
+          "PROC|tab|pid=40632|open-failed=87",
+          "THREADS|tab|pid=40632|count=0"
+        ],
+        "forms": {
+          "GPU": "exiting-not-signaled",
+          "network": "done",
+          "worker": "done",
+          "Tab": "exiting-not-signaled",
+          "guard": "done"
+        }
+      },
+      "unblock": [
+        {
+          "step": "threads -> NORMAL priority + thread EcoQoS off",
+          "result": [],
+          "mainExitStatusAt": 11383
+        }
+      ],
+      "settled": true,
+      "elapsedMs": 11383,
+      "launcherEvents": [
+        {
+          "t": 7052,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 7052,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead tab +4968ms exit=0x00000000",
+        "dead worker +5052ms exit=0x00000000",
+        "dead network +5236ms exit=0x00000000",
+        "dead gpu +6936ms exit=0x00000000",
+        "dead main +7013ms exit=0x00000000",
+        "dead guard +7045ms exit=0x00000000",
+        "dead launcher +7077ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-15405",
+        "before-quit@+25",
+        "before-quit@+45",
+        "window-closed@+71",
+        "will-quit@+73",
+        "process-exit(code=0)@+77",
+        "quit(exitCode=0)@+82"
+      ],
+      "lastHeartbeat": {
+        "rel": 50,
+        "metrics": "Browser:47500,GPU:47148,Utility(network.mojom.NetworkService):47280,Utility(node.mojom.NodeService):27904,Tab:40632"
+      },
+      "stderrTail": [
+        {
+          "t": 42,
+          "line": "[out] [2026-12-03T19:31:19.168+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=15ms"
+        },
+        {
+          "t": 44,
+          "line": "[err] Debugger ending on ws://127.0.0.1:54049/8f5f231b-d9ec-43c6-bdd4-68ada0b7613b"
+        },
+        {
+          "t": 44,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-default",
+      "pids": {
+        "main": 43608,
+        "launcher": 43168,
+        "guard": 43628,
+        "gpu": 45252,
+        "network": 41692,
+        "worker": 40420,
+        "tab": 47180
+      },
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 180
+      },
+      "settled": true,
+      "elapsedMs": 180,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 155,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 155,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +55ms exit=0x00000000",
+        "dead tab +65ms exit=0x00000000",
+        "dead network +94ms exit=0x00000000",
+        "dead gpu +127ms exit=0x00000000",
+        "dead launcher +157ms exit=0x00000000",
+        "dead main +159ms exit=0x00000000",
+        "dead guard +160ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-7179",
+        "before-quit@+10",
+        "before-quit@+15",
+        "window-closed@+24",
+        "will-quit@+24",
+        "process-exit(code=0)@+26",
+        "quit(exitCode=0)@+27"
+      ],
+      "lastHeartbeat": {
+        "rel": 13,
+        "metrics": "Browser:43608,GPU:45252,Utility(network.mojom.NetworkService):41692,Utility(node.mojom.NodeService):40420,Tab:47180"
+      },
+      "stderrTail": [
+        {
+          "t": 13,
+          "line": "[err] Debugger ending on ws://127.0.0.1:53299/c5293bd3-6ed1-4e99-9c47-43681f2faf1a"
+        },
+        {
+          "t": 13,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 15,
+          "line": "[out] [2026-12-03T19:31:46.325+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=5ms"
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-off",
+      "pids": {
+        "main": 10312,
+        "launcher": 3528,
+        "guard": 27776,
+        "gpu": 22836,
+        "network": 42376,
+        "worker": 37056,
+        "tab": 46220
+      },
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "visibilityAfterBtOff": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 165
+      },
+      "settled": true,
+      "elapsedMs": 165,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 164,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 165,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +37ms exit=0x00000000",
+        "dead tab +77ms exit=0x00000000",
+        "dead network +80ms exit=0x00000000",
+        "dead gpu +125ms exit=0x00000000",
+        "dead main +155ms exit=0x00000000",
+        "dead guard +158ms exit=0x00000000",
+        "dead launcher +187ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-7231",
+        "before-quit@+6",
+        "before-quit@+11",
+        "window-closed@+20",
+        "will-quit@+22",
+        "process-exit(code=0)@+23",
+        "quit(exitCode=0)@+25"
+      ],
+      "lastHeartbeat": {
+        "rel": -47,
+        "metrics": "Browser:10312,GPU:22836,Utility(network.mojom.NetworkService):42376,Utility(node.mojom.NodeService):37056,Tab:46220"
+      },
+      "stderrTail": [
+        {
+          "t": 9,
+          "line": "[err] Debugger ending on ws://127.0.0.1:49749/c8ea489e-dddb-4e3d-a165-b1d4f26801b7"
+        },
+        {
+          "t": 9,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 9,
+          "line": "[out] [2026-12-03T19:32:02.382+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=4ms"
+        }
+      ]
+    },
+    {
+      "round": 7,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-default",
+      "pids": {
+        "main": 39860,
+        "launcher": 45760,
+        "guard": 41588,
+        "gpu": 41348,
+        "network": 39388,
+        "worker": 40088,
+        "tab": 34108
+      },
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 143
+      },
+      "settled": true,
+      "elapsedMs": 143,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 142,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 143,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +41ms exit=0x00000000",
+        "dead tab +52ms exit=0x00000000",
+        "dead network +77ms exit=0x00000000",
+        "dead gpu +108ms exit=0x00000000",
+        "dead main +139ms exit=0x00000000",
+        "dead guard +141ms exit=0x00000000",
+        "dead launcher +155ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-7249",
+        "before-quit@+4",
+        "before-quit@+10",
+        "window-closed@+17",
+        "will-quit@+18",
+        "process-exit(code=0)@+18",
+        "quit(exitCode=0)@+20"
+      ],
+      "lastHeartbeat": {
+        "rel": 6,
+        "metrics": "Browser:39860,GPU:41348,Utility(network.mojom.NetworkService):39388,Utility(node.mojom.NodeService):40088,Tab:34108"
+      },
+      "stderrTail": [
+        {
+          "t": 6,
+          "line": "[err] Debugger ending on ws://127.0.0.1:62248/cc2a60c9-ce02-446e-a724-b2ce985c60e0"
+        },
+        {
+          "t": 6,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 8,
+          "line": "[out] [2026-12-03T19:32:13.423+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=5ms"
+        }
+      ]
+    },
+    {
+      "round": 8,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-off",
+      "pids": {
+        "main": 2336,
+        "launcher": 37312,
+        "guard": 17100,
+        "gpu": 41620,
+        "network": 40632,
+        "worker": 42760,
+        "tab": 26256
+      },
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "visibilityAfterBtOff": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 188
+      },
+      "settled": true,
+      "elapsedMs": 188,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 163,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 163,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +40ms exit=0x00000000",
+        "dead tab +79ms exit=0x00000000",
+        "dead network +82ms exit=0x00000000",
+        "dead gpu +111ms exit=0x00000000",
+        "dead main +158ms exit=0x00000000",
+        "dead guard +161ms exit=0x00000000",
+        "dead launcher +173ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-8320",
+        "before-quit@+4",
+        "before-quit@+10",
+        "window-closed@+19",
+        "will-quit@+20",
+        "process-exit(code=0)@+21",
+        "quit(exitCode=0)@+23"
+      ],
+      "lastHeartbeat": {
+        "rel": -46,
+        "metrics": "Browser:2336,GPU:41620,Utility(network.mojom.NetworkService):40632,Utility(node.mojom.NodeService):42760,Tab:26256"
+      },
+      "stderrTail": [
+        {
+          "t": 7,
+          "line": "[err] Debugger ending on ws://127.0.0.1:61426/daa8a741-a2aa-46f9-8dc7-c00aa4f3f235"
+        },
+        {
+          "t": 7,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 8,
+          "line": "[out] [2026-12-03T19:32:25.699+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=4ms"
+        }
+      ]
+    },
+    {
+      "round": 9,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-default",
+      "pids": {
+        "main": 35172,
+        "launcher": 43900,
+        "guard": 42220,
+        "gpu": 38152,
+        "network": 35348,
+        "worker": 10072,
+        "tab": 47200
+      },
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 166
+      },
+      "settled": true,
+      "elapsedMs": 166,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 165,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 165,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +56ms exit=0x00000000",
+        "dead tab +71ms exit=0x00000000",
+        "dead network +93ms exit=0x00000000",
+        "dead gpu +125ms exit=0x00000000",
+        "dead main +156ms exit=0x00000000",
+        "dead guard +158ms exit=0x00000000",
+        "dead launcher +171ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-8001",
+        "before-quit@+5",
+        "before-quit@+12",
+        "window-closed@+24",
+        "will-quit@+25",
+        "process-exit(code=0)@+28",
+        "quit(exitCode=0)@+30"
+      ],
+      "lastHeartbeat": {
+        "rel": -76,
+        "metrics": "Browser:35172,GPU:38152,Utility(network.mojom.NetworkService):35348,Utility(node.mojom.NodeService):10072,Tab:47200"
+      },
+      "stderrTail": [
+        {
+          "t": 9,
+          "line": "[err] Debugger ending on ws://127.0.0.1:55123/2a44dfbb-1302-4256-9d46-ccbe8ebd933d"
+        },
+        {
+          "t": 9,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 9,
+          "line": "[out] [2026-12-03T19:32:37.611+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=5ms"
+        }
+      ]
+    },
+    {
+      "round": 10,
+      "mode": "kill",
+      "phase": "idle",
+      "arm": "bt-off",
+      "pids": {
+        "main": 11556,
+        "launcher": 47388,
+        "guard": 25220,
+        "gpu": 15392,
+        "network": 47788,
+        "worker": 32904,
+        "tab": 22744
+      },
+      "gpu": {
+        "featureStatus": {
+          "2d_canvas": "enabled",
+          "direct_rendering_display_compositor": "disabled_off_ok",
+          "gpu_compositing": "enabled",
+          "multiple_raster_threads": "enabled_on",
+          "opengl": "enabled_on",
+          "rasterization": "enabled",
+          "raw_draw": "disabled_off_ok",
+          "skia_graphite": "disabled_off",
+          "trees_in_viz": "disabled_off",
+          "video_decode": "enabled",
+          "video_encode": "enabled",
+          "webgl": "enabled",
+          "webgpu": "enabled",
+          "webnn": "disabled_off"
+        },
+        "basic": {
+          "auxAttributes": {
+            "amdSwitchable": false,
+            "canSupportThreadedTextureMailbox": false,
+            "directMLFeatureLevel": "Not supported",
+            "dx12FeatureLevel": "Not supported",
+            "glImplementationParts": "(gl=none,angle=none)",
+            "glResetNotificationStrategy": 0,
+            "inProcessGpu": true,
+            "initializationTime": 0,
+            "isAsan": false,
+            "isClangCoverage": false,
+            "jpegDecodeAcceleratorSupported": false,
+            "optimus": false,
+            "overlayInfo": {
+              "bgra8OverlaySupport": "NONE",
+              "directComposition": false,
+              "nv12OverlaySupport": "NONE",
+              "p010OverlaySupport": "NONE",
+              "rgb10a2OverlaySupport": "NONE",
+              "supportsOverlays": false,
+              "yuy2OverlaySupport": "NONE"
+            },
+            "passthroughCmdDecoder": false,
+            "sandboxed": false,
+            "skiaBackendType": "None",
+            "subpixelFontRendering": true,
+            "supportsD3dSharedImages": false,
+            "supportsDirectML": false,
+            "supportsDx12": false,
+            "supportsVulkan": false,
+            "targetCpuBits": 64,
+            "visibilityCallbackCallCount": 0,
+            "vulkanVersion": "Not supported"
+          },
+          "gpuDevice": [
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 2,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 11525,
+              "deviceString": "NVIDIA GeForce RTX 5060",
+              "driverVersion": "32.0.16.1088",
+              "gpuPreference": 0,
+              "revision": 161,
+              "subSysId": -1978331069,
+              "vendorId": 4318
+            },
+            {
+              "active": false,
+              "deviceId": 140,
+              "deviceString": "Microsoft Basic Render Driver",
+              "driverVersion": "10.0.26100.9818",
+              "gpuPreference": 0,
+              "revision": 0,
+              "subSysId": 0,
+              "vendorId": 5140
+            }
+          ]
+        }
+      },
+      "visibilityBefore": "visible",
+      "visibilityAfterBtOff": "visible",
+      "firstPhase": {
+        "settled": true,
+        "at": 212
+      },
+      "settled": true,
+      "elapsedMs": 212,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 183,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 183,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +56ms exit=0x00000000",
+        "dead tab +77ms exit=0x00000000",
+        "dead network +93ms exit=0x00000000",
+        "dead gpu +141ms exit=0x00000000",
+        "dead launcher +185ms exit=0x00000000",
+        "dead main +188ms exit=0x00000000",
+        "dead guard +190ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-8724",
+        "before-quit@+4",
+        "before-quit@+14",
+        "window-closed@+26",
+        "will-quit@+27",
+        "process-exit(code=0)@+28",
+        "quit(exitCode=0)@+30"
+      ],
+      "lastHeartbeat": {
+        "rel": -30,
+        "metrics": "Browser:11556,GPU:15392,Utility(network.mojom.NetworkService):47788,Utility(node.mojom.NodeService):32904,Tab:22744"
+      },
+      "stderrTail": [
+        {
+          "t": 9,
+          "line": "[err] Debugger ending on ws://127.0.0.1:65397/3e42c150-9354-4e74-b903-01b27a8029d7"
+        },
+        {
+          "t": 9,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 12,
+          "line": "[out] [2026-12-03T19:32:50.275+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=9ms"
+        }
+      ]
+    }
+  ],
+  "jobs": [
+    "main: JOBS|owner=44572|0xA48|limitFlags=0x2108,0xB20|limitFlags=0x2000,0x127C|limitFlags=0x3C00",
+    "main: MEMBER|job=0xA48|main(pid=44572)|not-in",
+    "main: MEMBER|job=0xA48|guard(pid=33824)|not-in",
+    "main: MEMBER|job=0xA48|GPU(pid=46868)|IN",
+    "main: MEMBER|job=0xA48|network(pid=40400)|not-in",
+    "main: MEMBER|job=0xA48|worker(pid=47500)|not-in",
+    "main: MEMBER|job=0xA48|Tab(pid=46924)|not-in",
+    "main: MEMBER|job=0xB20|main(pid=44572)|not-in",
+    "main: MEMBER|job=0xB20|guard(pid=33824)|not-in",
+    "main: MEMBER|job=0xB20|GPU(pid=46868)|not-in",
+    "main: MEMBER|job=0xB20|network(pid=40400)|IN",
+    "main: MEMBER|job=0xB20|worker(pid=47500)|not-in",
+    "main: MEMBER|job=0xB20|Tab(pid=46924)|not-in",
+    "main: MEMBER|job=0x127C|main(pid=44572)|IN",
+    "main: MEMBER|job=0x127C|guard(pid=33824)|IN",
+    "main: MEMBER|job=0x127C|GPU(pid=46868)|not-in",
+    "main: MEMBER|job=0x127C|network(pid=40400)|not-in",
+    "main: MEMBER|job=0x127C|worker(pid=47500)|not-in",
+    "main: MEMBER|job=0x127C|Tab(pid=46924)|not-in",
+    "guard: JOBS|owner=33824|0xB2C|limitFlags=0x2000",
+    "guard: MEMBER|job=0xB2C|worker(pid=47500)|IN"
+  ],
+  "loadCleanup": {
+    "pids": [],
+    "aliveAfter": [],
+    "leftoverByCommandLine": []
+  },
+  "summary": {
+    "rounds": 10,
+    "errors": 0,
+    "fast": 9,
+    "slow": 1,
+    "fastElapsedMs": [
+      143,
+      165,
+      166,
+      180,
+      188,
+      212,
+      402,
+      698,
+      2347
+    ],
+    "groups": {
+      "idle/bt-default": {
+        "rounds": 5,
+        "slow": 0
+      },
+      "idle/bt-off": {
+        "rounds": 5,
+        "slow": 1
+      },
+      "load/bt-default": {
+        "rounds": 0,
+        "slow": 0
+      },
+      "load/bt-off": {
+        "rounds": 0,
+        "slow": 0
+      }
+    }
+  }
+}
