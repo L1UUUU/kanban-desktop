@@ -6,7 +6,6 @@ import type { ModelCatalog } from "./model-catalog";
 import type { ComposerCommandSource } from "./composer-command-source";
 import { ApprovalCard } from "./components/ApprovalCard";
 import { Composer, type ComposerActions } from "./components/Composer";
-import { COMPOSER_PLACEHOLDER } from "./components/ComposerTextarea";
 import { ErrorBanner } from "./components/ErrorBanner";
 import { HistoryNotice } from "./components/HistoryNotice";
 import { MessageList } from "./components/MessageList";
@@ -62,24 +61,15 @@ export function ChatPane({
   }, [version, session?.sessionId]);
 
   if (!session) {
+    // #105（原型 F0 / 裁决 K）：无会话时隐藏输入区，提示点左侧项目旁的「＋」新建会话
     return (
-      <section className="grid min-h-0 min-w-0 grid-rows-[1fr_auto] bg-background">
+      <section className="flex min-h-0 min-w-0 flex-col bg-background">
         <div className="overflow-y-auto px-6 py-4">
           <div className="mx-auto max-w-[860px]">
             <p className="text-sm text-muted-foreground">暂无会话</p>
-            <p className="mt-2 text-[11px] text-fg-faint">在左侧注册项目后，项目行悬浮「＋」选择 CLI 新建会话，或从会话列表选择已有会话</p>
+            <p className="mt-2 text-[11px] text-fg-faint">在左侧注册项目后，点项目旁的「＋」新建会话，或从会话列表选择已有会话</p>
           </div>
         </div>
-        <footer className="border-t border-border bg-card px-6 pb-4 pt-3">
-          <div className="mx-auto max-w-[860px] rounded-[14px] border border-border bg-muted px-3.5 py-2.5">
-            <textarea
-              disabled
-              placeholder={COMPOSER_PLACEHOLDER}
-              rows={2}
-              className="min-h-[46px] w-full resize-none bg-transparent text-[13px] text-muted-foreground outline-none placeholder:text-fg-faint"
-            />
-          </div>
-        </footer>
       </section>
     );
   }

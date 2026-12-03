@@ -1,8 +1,7 @@
-// 用途：残留通知条密封测试（#49 spec #40 G/I-4 节）—— 警示条 + 进程表（勾选/PID/进程/启动时间/关联记录）、「无会话记录」默认不勾选（防误杀）、清理选中逐 pid 结果回报（killed 移除 / failed 保留并显示原因）、忽略本次；F18 banner 叠加顺序（退出条 → 残留条 → 会话级条）
+// 用途：残留通知条密封测试（#49 spec #40 G/I-4 节）—— 警示条 + 进程表（勾选/PID/进程/启动时间/关联记录）、「无会话记录」默认不勾选（防误杀）、清理选中逐 pid 结果回报（killed 移除 / failed 保留并显示原因）、忽略本次；#105 起 App 生产装配不再渲染本组件，组件本体与单测留待 #106 清理
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ResidueKillResult, ResidueProcess } from "@kanban/ipc-schema";
-import { AppShell } from "../../App";
 import { ResidueBanner } from "./ResidueBanner";
 
 /** 样本残留清单：一条有精确会话记录、一条无（防误杀默认不勾） */
@@ -87,27 +86,5 @@ describe("ResidueBanner（残留通知条）", () => {
     render(<ResidueBanner processes={SAMPLE} onKill={vi.fn()} onDismiss={onDismiss} />);
     fireEvent.click(screen.getByRole("button", { name: "忽略本次" }));
     expect(onDismiss).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("banner 叠加顺序（spec #40 F18：全局条在上、会话级条在下）", () => {
-  it("退出条 → 残留条（两条全局条固定顺序：退出在最上）→ 会话工作区，DOM 物理顺序一致", () => {
-    render(
-      <AppShell
-        transport={null}
-        shutdownNotice="正在退出应用"
-        residue={SAMPLE}
-        onKillResidue={vi.fn()}
-        onDismissResidue={vi.fn()}
-      />,
-    );
-    const shutdown = screen.getByTestId("shutdown-banner");
-    const residue = screen.getByTestId("residue-banner");
-    // shutdown 在 residue 之前（全局层内固定顺序：退出条最上）
-    expect(shutdown.compareDocumentPosition(residue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // 残留条在主工作区（会话级 banner 所在层）之前：全局条在上、会话级在下
-    const workspace = residue.nextElementSibling!;
-    expect(workspace).toBeTruthy();
-    expect(workspace.compareDocumentPosition(residue) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
   });
 });

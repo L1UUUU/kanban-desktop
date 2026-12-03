@@ -1,14 +1,12 @@
-// 用途：侧栏 —— 项目区（注册引导/项目行切换/悬浮「＋」CLI 新建菜单（NewSessionCliMenu 深组件，arch D9））+ 结构化会话与 PTY 终端两组会话行（CLI 色点/目录徽标/状态徽标/需求徽标/PTY 停止按钮，按当前项目过滤）+ 底部运行信息（原型一致项 1/2/3/6；PTY 实体 #12；REQ 徽标 #20；hover 归档 #58；hover 删除+二次确认 #62；分组标题语义澄清 #87；#94 结构化行 hover 铅笔行内重命名）
+// 用途：侧栏 —— 项目区（注册引导/项目行切换/常驻「＋」直接新建聊天草稿）+ 结构化会话与 PTY 终端两组会话行（CLI 色点/目录徽标/状态徽标/需求徽标/独立「＋ 打开终端」入口/PTY 停止按钮，按当前项目过滤）+ 底部运行信息（原型一致项 1/2/3/6；PTY 实体 #12；REQ 徽标 #20；hover 归档 #58；hover 删除+二次确认 #62；分组标题语义澄清 #87；#94 结构化行 hover 铅笔行内重命名；#105 切换默认入口与独立 PTY 入口）
 import { Fragment, useState, type ReactNode } from "react";
-import type { AppInfo, CliKind, ProjectRow } from "@kanban/ipc-schema";
+import type { AppInfo, ProjectRow } from "@kanban/ipc-schema";
 import type { ChatActionError, PtySessionView, SessionView, StructuredSessionView } from "../features/chat/chat-store";
 import { StatusBadge } from "../features/chat/components/StatusBadge";
 import { CLI_DOT_CLS } from "../lib/cli-catalog";
 import { useInlineRename } from "../lib/use-inline-rename";
-import type { CliStatusChannel } from "../lib/use-cli-status";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
 import { DirBadge } from "./DirBadge";
-import { NewSessionCliMenu } from "./NewSessionCliMenu";
 
 /** #94 会话行内重命名提交签名：返回 null=成功、统一错误形态=失败（arch C7 错误通道统一，展示仍为行内 message；arch D11 起交互经 useInlineRename 单源） */
 export type RenameSessionHandler = (sessionId: string, title: string) => Promise<ChatActionError | null>;
@@ -47,11 +45,10 @@ export interface SidebarProps {
   onSelect(sessionId: string): void;
   onSelectProject(projectId: string): void;
   onRegisterProject(): void;
-  onCreateSession(projectId: string, cli: CliKind): void;
-  /** 「＋」菜单 PTY 项：在该项目目录新建终端会话（#12） */
+  /** 项目行「＋」：直接在该项目打开聊天草稿（默认运行时为 Pi，#105） */
+  onCreateSession(projectId: string): void;
+  /** PTY 分组「＋ 打开终端」：在当前项目目录新建终端草稿（#12 / #105 原型 J） */
   onCreatePtySession(projectId: string): void;
-  /** cli:status 通道（arch D9：经 transport seam 拉「＋」菜单安装表；缺省不拦菜单） */
-  transport?: CliStatusChannel | null;
   /** PTY 行停止按钮：显式终止终端进程（唯一停止入口） */
   onKillTerminal(terminalId: string): void;
   /** #58 会话行 hover「归档」（结构化与 PTY 同款）：Main 编排中断/终止+写归档标记，行移出默认列表 */
@@ -119,7 +116,6 @@ export function Sidebar({
   onRegisterProject,
   onCreateSession,
   onCreatePtySession,
-  transport = null,
   onKillTerminal,
   onArchiveSession,
   onDeleteSession,
@@ -128,8 +124,6 @@ export function Sidebar({
   onOpenRequirement,
   info,
 }: SidebarProps) {
-  // 「＋」菜单开在哪个项目行上（一次只开一个）
-  const [menuProjectId, setMenuProjectId] = useState<string | null>(null);
   // #62 待二次确认删除的会话行（null=确认弹窗关闭）
   const [deleteTarget, setDeleteTarget] = useState<SessionView | null>(null);
   // #94 行内重命名编辑态（结构化行独有；editingId=null=无）与失败提示（再次进入编辑时清除）
@@ -183,30 +177,17 @@ export function Sidebar({
               </span>
               {p.status === "missing" ? <span className="flex-none text-[11px] text-warn">目录缺失</span> : null}
             </button>
-            {/* 悬浮「＋」：absolute 脱离文档流 + 透明度切换，避免 hover 时 display:none→block 撑高行、挤窄项目名并下移下方内容（原型一致项 2）；
-                不用 pointer-events 门控：点击命中判定先于鼠标移动，无 hover 态时命中会落到下层按钮（#65 验收定位的偶发点击拦截根因） */}
+            {/* 常驻「＋」（#105 / 原型 P:87）：键盘可达、无需悬停，点击直接打开聊天草稿（不再弹 CLI 菜单） */}
             <button
               type="button"
-              title="新建会话（选择 CLI）"
-              className="absolute right-3.5 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-fg-faint opacity-0 hover:text-primary group-hover:opacity-100"
-              onClick={() => {
-                setMenuProjectId(menuProjectId === p.id ? null : p.id);
-              }}
+              data-testid="project-new-session"
+              aria-label="新建会话"
+              title="新建会话"
+              className="absolute right-3.5 top-1/2 h-6 w-6 -translate-y-1/2 rounded-md text-fg-faint hover:bg-card hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              onClick={() => onCreateSession(p.id)}
             >
               ＋
             </button>
-            {/* ＋新建会话菜单（arch D9 深组件）：open 态/安装表拉取/灰置与 PTY 项内聚；本组件只留锚点与回调（#80 灰置口径不变） */}
-            <NewSessionCliMenu
-              transport={transport}
-              open={menuProjectId === p.id}
-              onClose={() => setMenuProjectId(null)}
-              onPick={(cli) => {
-                if (cli.kind === "pty") onCreatePtySession(p.id);
-                else onCreateSession(p.id, cli.cli);
-              }}
-              menuClassName="left-3.5 min-w-[150px]"
-              itemClassName="text-[13px]"
-            />
           </div>
         ))
       )}
@@ -310,6 +291,19 @@ export function Sidebar({
         <h4 className="text-[11px] tracking-wide text-muted-foreground">PTY 终端（本应用创建）</h4>
         <p className="text-[10px] leading-tight text-fg-faint">仅应用内创建的终端；外部终端会话不混入</p>
       </div>
+      {/* #105（原型 J）：PTY 独立入口，常驻在分组标题之下 */}
+      <button
+        type="button"
+        data-testid="open-pty-button"
+        disabled={!currentProjectId}
+        title={currentProjectId ? "在当前项目目录打开终端" : "请先注册或选择项目"}
+        className="mx-2 my-1 rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
+        onClick={() => {
+          if (currentProjectId) onCreatePtySession(currentProjectId);
+        }}
+      >
+        ＋ 打开终端
+      </button>
       {ptySessions.length === 0 ? (
         <p className="px-3.5 py-1 text-xs text-fg-faint">暂无终端会话</p>
       ) : (

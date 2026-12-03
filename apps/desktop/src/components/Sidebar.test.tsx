@@ -1,9 +1,8 @@
-// 用途：侧栏组件测试 —— 空态引导/项目行（切换、missing、悬浮「＋」菜单四项与 PTY 占位）/会话行（目录身份徽标、当前项目过滤）（工单 #7 验收第 1/2 条，原型一致项 2/3）
+// 用途：侧栏组件测试 —— 空态引导/项目行（切换、missing、常驻键盘可达「＋」直接建会话）/会话行（目录身份徽标、当前项目过滤）/PTY 独立「＋ 打开终端」入口（工单 #7 / #105）
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProjectRow } from "@kanban/ipc-schema";
 import type { ChatActionError, PtySessionView, StructuredSessionView } from "../features/chat/chat-store";
-import type { CliStatusChannel } from "../lib/use-cli-status";
 import { Sidebar } from "./Sidebar";
 
 const P1: ProjectRow = { id: "p-1", name: "alpha", canonicalPath: "C:\\alpha", status: "ok", createdAt: "2026-11-05T00:00:00.000Z" };
@@ -103,19 +102,36 @@ describe("侧栏项目区（原型一致项 2）", () => {
     expect(h.onRegisterProject).toHaveBeenCalledTimes(1);
   });
 
-  it("「＋」菜单：四项 CLI（Codex/Claude/OpenCode/PTY 终端）；点三 CLI 建会话挂该行项目；PTY 项建终端会话（#12 实体）", () => {
+  it("项目行「＋」：常驻且键盘可达（无 opacity-0），点击直接回调 onCreateSession(projectId)，不弹 CLI 菜单", () => {
     const h = mount({ projects: [P1], currentProjectId: "p-1" });
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    expect(screen.getByText("Codex")).toBeTruthy();
-    expect(screen.getByText("Claude")).toBeTruthy();
-    expect(screen.getByText("OpenCode")).toBeTruthy();
-    fireEvent.click(screen.getByText("Claude"));
-    expect(h.onCreateSession).toHaveBeenCalledWith("p-1", "claude");
-
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
-    expect(h.onCreatePtySession).toHaveBeenCalledWith("p-1");
+    const plus = screen.getByRole("button", { name: "新建会话" });
+    expect(plus.textContent).toBe("＋");
+    expect(plus.getAttribute("title")).toBe("新建会话");
+    expect(plus.className).not.toContain("opacity-0");
+    fireEvent.click(plus);
     expect(h.onCreateSession).toHaveBeenCalledTimes(1);
+    expect(h.onCreateSession).toHaveBeenCalledWith("p-1");
+    // 不再弹 CLI 菜单
+    expect(screen.queryByText("Codex")).toBeNull();
+    expect(screen.queryByText("Claude")).toBeNull();
+    expect(screen.queryByText("OpenCode")).toBeNull();
+  });
+
+  it("PTY 独立入口：分组下常驻「＋ 打开终端」，有当前项目时点击回调 onCreatePtySession(currentProjectId)；无当前项目时禁用", () => {
+    const h1 = mount({ projects: [P1], currentProjectId: "p-1" });
+    const openPty = screen.getByTestId("open-pty-button") as HTMLButtonElement;
+    expect(openPty.textContent).toContain("＋ 打开终端");
+    expect(openPty.disabled).toBe(false);
+    fireEvent.click(openPty);
+    expect(h1.onCreatePtySession).toHaveBeenCalledTimes(1);
+    expect(h1.onCreatePtySession).toHaveBeenCalledWith("p-1");
+
+    cleanup();
+    const h2 = mount({ projects: [], currentProjectId: null });
+    const disabledPty = screen.getByTestId("open-pty-button") as HTMLButtonElement;
+    expect(disabledPty.disabled).toBe(true);
+    fireEvent.click(disabledPty);
+    expect(h2.onCreatePtySession).not.toHaveBeenCalled();
   });
 });
 
@@ -286,58 +302,6 @@ describe("侧栏会话行 hover「删除」+ 二次确认弹窗（#62 spec #57 /
     fireEvent.click(screen.getByTestId("delete-session-confirm"));
     expect(h.onDeleteSession).toHaveBeenCalledWith("tty-1");
     expect(screen.queryByTestId("delete-session-dialog")).toBeNull(); // 确认后关闭
-  });
-});
-
-describe("「＋」菜单未装 CLI 灰置（#80 spec #75：与详情面板菜单共享禁用逻辑，arch D9 经 transport seam）", () => {
-  /** fake cli:status 通道（mock transport 而非 window.api）；flip 改写应答驱动「模拟装完」 */
-  function fakeChannel(initial: { codex: boolean; claude: boolean; opencode: boolean }) {
-    let installed = initial;
-    const transport: CliStatusChannel = {
-      invokeCliStatus: async () => ({ ok: true, installed }),
-    };
-    return { transport, flip: (next: typeof installed) => { installed = next; } };
-  }
-
-  it("未装项灰置 + 「未安装」标注 + 悬停说明，点击无效；已装项与 PTY 项不受影响", async () => {
-    const { transport } = fakeChannel({ codex: true, claude: false, opencode: true });
-    const h = mount({ projects: [P1], currentProjectId: "p-1", transport });
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-
-    const claudeItem = await waitFor(() => {
-      const el = screen.getByRole("button", { name: "Claude未安装" }) as HTMLButtonElement;
-      expect(el.disabled).toBe(true);
-      return el;
-    });
-    expect(claudeItem.getAttribute("title")).toContain("未安装"); // spec：可悬停查看说明
-    fireEvent.click(claudeItem);
-    expect(h.onCreateSession).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: "Codex" }));
-    expect(h.onCreateSession).toHaveBeenCalledWith("p-1", "codex");
-    fireEvent.click(screen.getByRole("button", { name: "＋" })); // 重开验证 PTY 恒可选
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
-    expect(h.onCreatePtySession).toHaveBeenCalledWith("p-1");
-  });
-
-  it("探测翻转（模拟装完）：重开菜单恢复可选并创建会话，无需重启", async () => {
-    const { transport, flip } = fakeChannel({ codex: true, claude: false, opencode: true });
-    const h = mount({ projects: [P1], currentProjectId: "p-1", transport });
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    await waitFor(() => {
-      expect((screen.getByRole("button", { name: "Claude未安装" }) as HTMLButtonElement).disabled).toBe(true);
-    });
-
-    flip({ codex: true, claude: true, opencode: true }); // 模拟装完 CLI
-    fireEvent.click(screen.getByRole("button", { name: "＋" })); // 关菜单
-    fireEvent.click(screen.getByRole("button", { name: "＋" })); // 重开即重探（未装不缓存）
-    const claudeItem = await waitFor(() => {
-      const el = screen.getByRole("button", { name: "Claude" }) as HTMLButtonElement;
-      expect(el.disabled).toBe(false);
-      return el;
-    });
-    fireEvent.click(claudeItem);
-    expect(h.onCreateSession).toHaveBeenCalledWith("p-1", "claude");
   });
 });
 

@@ -1,29 +1,23 @@
-// 用途：Electron 主进程入口 —— 创建主窗口、注册 IPC 处理器（app:getInfo + kanban:ipc/memory:ipc/diff:ipc/residue:ipc/config:ipc/models:ipc/cli:status 路由）、CliHost 托管（utilityProcess 优先，进程内回退）与事件转发/状态落库、TrackerEngine（SkillObservation 落库 + 重启恢复）、PTY 终端宿主（node-pty，main 进程直接使用，t0-03 实证）、有序退出与残留进程检测一次性通知（#49 app:event）、#51 单实例锁（二次启动转发聚焦 + 持锁失败立即退出）、#53 日志地基（Logger 二实例守卫后创建 + 启动横幅 + 崩溃兜底 + 9 处 console 迁移 + log:getPath/log:openDir）、#54 worker {log} 消息与 CLI stderr 汇聚（onWorkerLog→worker source；进程内回退同目标）；#64 自动归档引擎接线（启动后一次 + config:set 成功后经 onAutoArchiveSaved 触发，摘要缓存供设置区反馈）；arch C10 起回归纯装配：配置写经 LiveConfig 统一入口，listLinkedSessions/自动归档触发器/残留三态控制器出舱为密封测试模块，chat:event 发送器收编 event-sender 工厂；初始化应用配置与 SQLite（依赖方向：main → cli-host, tracker, ipc-schema，spec A）
+// 用途：Electron 主进程入口 —— 创建主窗口、注册 IPC 处理器（app:getInfo + kanban:ipc/memory:ipc/diff:ipc/config:ipc/models:ipc/cli:status 路由）、CliHost 托管（utilityProcess 优先，进程内回退）与事件转发/状态落库、TrackerEngine（SkillObservation 落库 + 重启恢复）、PTY 终端宿主（node-pty，main 进程直接使用，t0-03 实证）、有序退出（#105 起生产装配已停止整机 CLI 残留扫描与通知）、#51 单实例锁（二次启动转发聚焦 + 持锁失败立即退出）、#53 日志地基（Logger 二实例守卫后创建 + 启动横幅 + 崩溃兜底 + 9 处 console 迁移 + log:getPath/log:openDir）、#54 worker {log} 消息与 CLI stderr 汇聚（onWorkerLog→worker source；进程内回退同目标）；#64 自动归档引擎接线（启动后一次 + config:set 成功后经 onAutoArchiveSaved 触发，摘要缓存供设置区反馈）；arch C10 起回归纯装配：配置写经 LiveConfig 统一入口，listLinkedSessions/自动归档触发器出舱为密封测试模块，chat:event 发送器收编 event-sender 工厂；初始化应用配置与 SQLite（依赖方向：main → cli-host, tracker, ipc-schema，spec A）
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import * as nodePty from "node-pty";
 import {
-  appEventSchema,
   appInfoSchema,
   IPC_CHANNELS,
   memoryEventSchema,
-  residueProcessSchema,
   sessionEventSchema,
   shutdownNoticeSchema,
   terminalEventSchema,
   trackerChangeSchema,
   type AdapterEvent,
-  type ResidueProcess,
 } from "@kanban/ipc-schema";
 import {
   AdapterRouter,
   createDesktopAdapterFactory,
-  listClaudeExeCandidates,
-  listCodexExeCandidates,
-  listOpenCodeExeCandidates,
   type CliAdapter,
 } from "@kanban/cli-host";
 import { TrackerEngine } from "@kanban/tracker";
@@ -34,7 +28,7 @@ import { CliHostClient } from "./cli-host-client";
 import { createCliStatusService, createRealCliProbes, createSeededCliProbes } from "./cli-status-service";
 import { SQLITE_ENTRY, openDatabase } from "./db";
 import { createPassthroughSender, createValidatedSender } from "./event-sender";
-import { handleIpc, handleCliStatusIpc, handleConfigIpc, handleDiffIpc, handleMemoryIpc, handleModelsIpc, handleResidueIpc, type IpcDeps } from "./ipc";
+import { handleIpc, handleCliStatusIpc, handleConfigIpc, handleDiffIpc, handleMemoryIpc, handleModelsIpc, type IpcDeps } from "./ipc";
 import { defaultGitDiffDeps, readWorkspaceDiff } from "./git-diff-service";
 import { handleLogWrite } from "./log-write";
 import { createLogger, registerCrashHandlers, resolveKindLog, type Logger } from "./logger";
@@ -42,14 +36,13 @@ import { openMemoryService } from "./memory-service";
 import { createExtractionBridges } from "./extraction-bridges";
 import { createPtyHost } from "./pty-host";
 import { ProjectStore } from "./project-store";
-import { createResidueController } from "./residue-controller";
 import { createHostedSessionProcesses, createSessionLifecycle } from "./session-lifecycle";
 import { SessionStore } from "./session-store";
 import { createLinkedSessionQueries } from "./linked-sessions";
 import { createShutdownOrchestrator } from "./shutdown";
 import { createWorkerLossHandler, type WorkerExit } from "./worker-loss";
 
-// #53：Main 侧唯一日志深模块实例（whenReady 二实例守卫后创建；模块级因 createHostedAdapter/loadResidueSeed 等闭包引用）
+// #53：Main 侧唯一日志深模块实例（whenReady 二实例守卫后创建；模块级因 createHostedAdapter 闭包引用）
 let logger: Logger;
 
 // #100：Worker 生命周期回调（CliHostClient → Main）。托管 adapter 先于会话库 / 生命周期 / 事件发送器创建，而回调在启动早期就可能被触发
@@ -380,7 +373,7 @@ app.whenReady().then(async () => {
       fakeDemoCwd: process.env.KANBAN_FAKE_DEMO_CWD || homedir(),
       // #46：配置文件绝对路径（spawn 失败卡「复制配置路径」数据源；与配置初始化同一路径）
       configPath,
-      // #101 测试专用：启动演示草稿改用指定运行时（整机走查 Pi 草稿；生产不设）
+      // #101/#105 测试专用：覆盖草稿默认运行时（不设则「＋」默认 Pi；测试可指定 claude/codex/fake/pi）
       ...(process.env.KANBAN_TEST_BOOT_DRAFT_CLI ? { bootDraftCli: process.env.KANBAN_TEST_BOOT_DRAFT_CLI } : {}),
     }),
   );
@@ -441,41 +434,6 @@ app.whenReady().then(async () => {
     handleCliStatusIpc({ cliStatus, isShuttingDown: () => shutdown.isShuttingDown(), log: logger.log }, raw),
   );
 
-  // #49 残留治理装配（spec #40 A/D/F 节）：检测 = exe 匹配三 CLI 解析链候选并集 + 排除 #44 活跃集合 +
-  // 排除注册表核对通过可接管的 OpenCode 孤儿；终止 = 逐 pid 确认式 killed/failed（无自动清理路径）
-  // arch C10：三态装配（E2E 种子 fake / 隔离环境跳过探测 / 真实探测）+ 每启动一次检测缓存出舱至 residue-controller.ts
-  // E2E 预置 fake 检测结果（KANBAN_TEST_RESIDUE_JSON 指向残留清单 JSON，参照 memory-seed.ts 预置思路）：
-  // 不做真实探测与终止，驱动通知条 Playwright 流程；KANBAN_USER_DATA 隔离环境（整机 e2e）且无种子时跳过
-  // 机器级进程枚举——否则开发机上他人打开的真实 CLI 进程会把非密封 banner 带进无关 e2e 断言
-  const residue = createResidueController({
-    seed: loadResidueSeed(process.env.KANBAN_TEST_RESIDUE_JSON),
-    e2eIsolated: !!process.env.KANBAN_USER_DATA,
-    realDeps: {
-      listCandidates: () => ({
-        codex: listCodexExeCandidates({ manualOverride: appConfig.cliExe.codex }),
-        claude: listClaudeExeCandidates({ manualOverride: appConfig.cliExe.claude }),
-        opencode: listOpenCodeExeCandidates({ manualOverride: appConfig.cliExe.opencode }),
-      }),
-      // arch C13：listChildPids 缺席判定单源 = 能力面（托管/进程内回退均实现并集 true；无能力时活跃集合降级空数组，行为不变）
-      listActivePids: () => (adapter.capabilities.listChildPids && adapter.listChildPids ? adapter.listChildPids() : Promise.resolve([])),
-      registryPath: join(app.getPath("userData"), "opencode-servers.json"),
-      // #58 全量会话记录（含已归档）：残留归属的「最近会话」回落对归档会话仍可归属（spec #57 决策附注）
-      listSessions: () => sessions.listAll(),
-    },
-  });
-  const sendAppEvent = createValidatedSender(appEventSchema, "app:event", getMainWindow);
-  ipcMain.handle(IPC_CHANNELS.residue.name, (_event, raw: unknown) =>
-    handleResidueIpc(
-      {
-        detect: residue.detectOnce,
-        kill: residue.kill,
-        isShuttingDown: () => shutdown.isShuttingDown(),
-        log: logger.log,
-      },
-      raw,
-    ),
-  );
-
   // #53（spec #52 H 节）：日志最小入口 Main 侧 —— getLogPath 返回当前启动主文件路径（currentFilePath=含横幅主文件，分片不对外）；
   // openLogDir 用 shell.showItemInFolder 传主文件（在资源管理器中定位/选中该文件，M9：文案「打开」实现为定位）
   ipcMain.handle("log:getPath", () => logger.currentFilePath);
@@ -492,29 +450,7 @@ app.whenReady().then(async () => {
   // #64（spec #57）：启动触发一次自动归档扫描 —— 恢复收养（lifecycle.adoptRestored）与全部依赖就绪后发起；
   // 默认关零动作；不阻塞窗口创建；此后仅配置保存成功时再扫（无常驻定时器）
   void autoArchiveTrigger.run();
-
-  // 残留检测一次性触发（窗口就绪后推送；无结果不推送任何事件 = 不打扰；renderer 挂载时的 residue:detect 拉取兜底覆盖窗口时序）
-  mainWindow?.once("ready-to-show", () => {
-    void residue
-      .detectOnce()
-      .then((list) => {
-        if (list.length > 0) sendAppEvent({ type: "residue-detected", processes: list });
-      })
-      .catch((e) => logger.child("residue").log("error", `检测失败：${e instanceof Error ? e.message : String(e)}`));
-  });
 });
-
-/** E2E 残留种子读取：KANBAN_TEST_RESIDUE_JSON 指向的 JSON 数组经 residueProcessSchema 逐条校验过滤（非法条目丢弃、文件缺失/损坏返回 null） */
-function loadResidueSeed(seedPath: string | undefined): ResidueProcess[] | null {
-  if (!seedPath) return null;
-  try {
-    const raw = JSON.parse(readFileSync(seedPath, "utf8")) as unknown[];
-    return raw.filter((r): r is ResidueProcess => residueProcessSchema.safeParse(r).success);
-  } catch (e) {
-    logger.child("residue").log("error", `种子文件不可读（${seedPath}）：${e instanceof Error ? e.message : String(e)}`);
-    return null;
-  }
-}
 
 // Windows 优先：关窗即退出（before-quit 触发统一退出序列：停新请求→有序取消→有限等待→受控终止→PTY 停止，#13/spec H）
 app.on("window-all-closed", () => {

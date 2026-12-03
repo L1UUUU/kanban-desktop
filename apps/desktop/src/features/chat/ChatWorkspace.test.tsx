@@ -182,7 +182,7 @@ const STUB_MODELS: ModelsResult = {
 /** 挂载工作区（含真实 useProjects host）并暴露 controller 与 transport（供测试直接驱动动作/取项目 id） */
 function mount(
   transport?: ChatTransport,
-  opts?: { configPath?: string | null; pick?: () => Promise<string | null>; onSetView?: (v: "chat" | "kanban") => void },
+  opts?: { configPath?: string | null; pick?: () => Promise<string | null>; onSetView?: (v: "chat" | "kanban") => void; bootDraftCli?: CliKind },
 ) {
   const clock = new VirtualClock();
   const adapter = new FakeAdapter({ clock });
@@ -198,6 +198,7 @@ function mount(
         transport={tr}
         projects={projects}
         demoCwd={DEMO_CWD}
+        bootDraftCli={opts?.bootDraftCli}
         onController={onController}
         configPath={opts?.configPath ?? null}
         onSetView={opts?.onSetView}
@@ -273,10 +274,9 @@ function centerTexts(text: string): HTMLElement[] {
   return screen.getAllByText(text).filter((el) => !aside.contains(el));
 }
 
-/** #59 点项目行「＋」菜单选 CLI 后在草稿面板发首条消息（草稿 → 会话出现在侧栏；#77 起待模型就绪可发） */
-async function createViaMenu(cliLabel = "Claude", text = "默认演示"): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: "＋" }));
-  fireEvent.click(screen.getByText(cliLabel));
+/** #59/#105 点项目行「＋」直接开草稿并在草稿面板发首条消息（草稿 → 会话出现在侧栏；#77 起待模型就绪可发） */
+async function createViaProjectPlus(text = "默认演示"): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: "新建会话" }));
   await act(async () => {
     // 模型目录就绪（输入框离开加载态）后发送钮可用
     await waitFor(() => expect((screen.getByRole("combobox") as HTMLInputElement).value).not.toBe("模型列表加载中…"));
@@ -795,20 +795,19 @@ describe("项目注册与会话恢复（#7 全链，除 Electron dialog）", () 
     return { projDir, dbPath, statePath, transport: makeTransport(adapter, { dbPath, statePath, pick: async () => projDir }) };
   }
 
-  it("注册项目 → 「＋」菜单新建 Claude 会话（挂项目 + 主仓库徽标）→ 重启恢复（项目/会话/当前项目/断开态）", async () => {
+  it("注册项目 → 项目行「＋」新建会话（挂项目 + 主仓库徽标）→ 重启恢复（项目/会话/当前项目/断开态）", async () => {
     const { projDir, dbPath, statePath, transport } = makeProjectFixture();
 
     // 第一次启动：空态引导 → 注册 → 项目行出现（boot 演示会话先就位，注册后被当前项目过滤隐藏）
-    const t1 = mount(transport);
+    const t1 = mount(transport, { bootDraftCli: "claude" });
     await t1.flush();
-    expect(screen.getByText("演示会话 · Fake")).toBeTruthy();
+    expect(screen.getByText("新会话 · Claude")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "＋ 注册本地目录…" }));
     await t1.flush();
     expect(await screen.findByText("demo-repo")).toBeTruthy();
 
-    // 「＋」菜单选 Claude 打开草稿（一致项 2/3：菜单四项入口 + CLI 色点）；发出首条消息才建会话（#59）
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByText("Claude"));
+    // 项目行「＋」直接打开草稿；发出首条消息才建会话（#59/#105）
+    fireEvent.click(screen.getByRole("button", { name: "新建会话" }));
     await t1.flush();
     expect(screen.getByTestId("draft-hint").textContent).toContain("新会话 · Claude");
     expect(screen.queryAllByTestId("session-row")).toHaveLength(0); // 草稿不进侧栏
@@ -862,9 +861,9 @@ describe("PTY 终端链路（#12：mock PTY 驱动 TerminalPanel 与多路复用
     return { projDir, dbPath, transport: makeTransport(adapter, { dbPath, statePath, pick: async () => projDir }) };
   }
 
-  /** 注册项目并挂载工作区（返回 flush） */
+  /** 注册项目并挂载工作区（返回 flush；Fake 演示通过 bootDraftCli="claude" 驱动） */
   async function boot(transport: ChatTransport) {
-    const t = mount(transport);
+    const t = mount(transport, { bootDraftCli: "claude" });
     await t.flush();
     fireEvent.click(screen.getByRole("button", { name: "＋ 注册" }));
     await t.flush();
@@ -890,14 +889,13 @@ describe("PTY 终端链路（#12：mock PTY 驱动 TerminalPanel 与多路复用
     return { transport: wrapped, calls };
   }
 
-  it("「＋」→ PTY 终端：先开草稿（无会话行、无创建请求、面板可交互）；首输入触发创建 → 会话行 + 标题回写；后续输入直写通道", async () => {
+  it("「＋ 打开终端」：先开草稿（无会话行、无创建请求、面板可交互）；首输入触发创建 → 会话行 + 标题回写；后续输入直写通道", async () => {
     const fixture = makePtyFixture();
     const { transport, calls } = recordInvoke(fixture.transport);
     const t = await boot(transport);
 
-    // 「＋」菜单点 PTY 项：中央出现终端草稿（提示 + xterm 挂起），侧栏 PTY 分组仍为空态
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+    // 侧栏独立 PTY 入口「＋ 打开终端」：中央出现终端草稿（提示 + xterm 挂起），侧栏 PTY 分组仍为空态
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await t.flush();
     expect(screen.getByText(/终端草稿 · 尚未启动进程/)).toBeTruthy();
     await waitFor(() => expect(document.querySelector(".xterm")).toBeTruthy());
@@ -927,26 +925,24 @@ describe("PTY 终端链路（#12：mock PTY 驱动 TerminalPanel 与多路复用
     if (writes[0].channel !== "terminal:write") throw new Error("非 write 请求");
     expect(writes[0].data).toBe("b");
 
-    // 切到结构化会话（#59 草稿：发首条消息建 Claude）再切回：面板保留（同一持久元素重新挂入，进程未停）
-    await createViaMenu("Claude");
+    // 切到结构化会话（#59 草稿：发首条消息建会话）再切回：面板保留（同一持久元素重新挂入，进程未停）
+    await createViaProjectPlus();
     expect(screen.getByPlaceholderText("输入消息，/ 开头触发 Skill…")).toBeTruthy();
     expect(document.querySelector(".xterm")).toBeNull();
     fireEvent.click(screen.getAllByText("终端 · pwsh")[0]);
     await waitFor(() => expect(document.querySelector(".xterm")).toBeTruthy());
   });
 
-  it("草稿被切换动作丢弃（不弹确认无残留）：点「＋」建 Claude 会话即弃草稿，无创建请求", async () => {
+  it("草稿被切换动作丢弃（不弹确认无残留）：点「＋」建结构化会话即弃 PTY 草稿，无创建请求", async () => {
     const { transport, calls } = recordInvoke(makePtyFixture().transport);
     const t = await boot(transport);
 
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await t.flush();
     expect(screen.getByText(/终端草稿 · 尚未启动进程/)).toBeTruthy();
 
-    // 点「＋」建结构化会话 = 切换焦点：草稿静默丢弃（提示消失、xterm 卸载、无 terminal:create）
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByText("Claude"));
+    // 点项目行「＋」开结构化草稿 = 切换焦点：PTY 草稿静默丢弃（提示消失、xterm 卸载、无 terminal:create）
+    fireEvent.click(screen.getByRole("button", { name: "新建会话" }));
     await t.flush();
     await screen.findByText("新会话 · Claude");
     expect(screen.queryByText(/终端草稿 · 尚未启动进程/)).toBeNull();
@@ -954,38 +950,34 @@ describe("PTY 终端链路（#12：mock PTY 驱动 TerminalPanel 与多路复用
     expect(calls.filter((c) => c.channel === "terminal:create")).toHaveLength(0);
   });
 
-  it("结构化草稿打开时点「＋」→ PTY 终端：PTY 草稿替换结构化草稿（全局仅一个，双向替换）", async () => {
+  it("结构化草稿打开时点「＋ 打开终端」：PTY 草稿替换结构化草稿（全局仅一个，双向替换）", async () => {
     const { transport } = recordInvoke(makePtyFixture().transport);
     const t = await boot(transport);
 
-    // 先开结构化草稿（点菜单 Claude，不发首条消息）
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByText("Claude"));
+    // 先开结构化草稿（不发首条消息）
+    fireEvent.click(screen.getByRole("button", { name: "新建会话" }));
     await t.flush();
     expect(screen.getByTestId("draft-hint")).toBeTruthy();
 
-    // 再点「＋」→ PTY 终端：结构化草稿被静默替换（DraftPane 让位终端草稿；#65 整机验收发现反向替换缺失）
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+    // 再点「＋ 打开终端」：结构化草稿被静默替换（DraftPane 让位终端草稿；#65 整机验收发现反向替换缺失）
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await t.flush();
     expect(screen.getByText(/终端草稿 · 尚未启动进程/)).toBeTruthy();
     expect(screen.queryByTestId("draft-hint")).toBeNull();
   });
 
-  it("再点「＋」→ PTY 终端：替换已有 PTY 草稿并显示明确提示（与结构化草稿同款替换文案，Story 4）", async () => {
+  it("再点「＋ 打开终端」：替换已有 PTY 草稿并显示明确提示（与结构化草稿同款替换文案，Story 4）", async () => {
     const { transport } = recordInvoke(makePtyFixture().transport);
     const t = await boot(transport);
 
     // 首开 PTY 草稿：无替换提示
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await t.flush();
     expect(screen.getByText(/终端草稿 · 尚未启动进程/)).toBeTruthy();
     expect(screen.queryByText(/已替换上一个草稿/)).toBeNull();
 
-    // 再点「＋」→ PTY 终端：草稿被替换，提示行给出与结构化草稿（DraftPane）同款的明确反馈
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+    // 再点「＋ 打开终端」：草稿被替换，提示行给出与结构化草稿（DraftPane）同款的明确反馈
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await t.flush();
     expect(screen.getByText(/终端草稿 · 尚未启动进程/)).toBeTruthy();
     expect(screen.getByText(/已替换上一个草稿：全局仅一个/)).toBeTruthy();
@@ -1008,8 +1000,7 @@ describe("PTY 终端链路（#12：mock PTY 驱动 TerminalPanel 与多路复用
     fireEvent.click(screen.getByRole("button", { name: "＋ 注册本地目录…" }));
     await t.flush();
     expect(await screen.findByText("proj-a")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await t.flush();
     expect(screen.getByText(/终端草稿 · 尚未启动进程/)).toBeTruthy();
 
@@ -1040,8 +1031,7 @@ describe("PTY 终端链路（#12：mock PTY 驱动 TerminalPanel 与多路复用
     };
     const t = await boot(transport);
 
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await t.flush();
     typeInXterm("ec");
     await t.flush();
@@ -1069,8 +1059,7 @@ describe("PTY 终端链路（#12：mock PTY 驱动 TerminalPanel 与多路复用
     const t = await boot(transport);
 
     // 经草稿首输入建真实终端（停止按钮的既有行为回归）
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await t.flush();
     typeInXterm("a");
     await findTitle("终端 · pwsh");
@@ -1212,7 +1201,7 @@ describe("主仓库并行冲突提示条（spec I-4/#13）", () => {
     const clock = new VirtualClock(); // 持有时钟驱动完成态（VirtualClock 不自动推进 → send 后保持 running）
     const adapter = new FakeAdapter({ clock });
     const transport = makeTransport(adapter, { dbPath: join(tmpRoot, "state.db"), pick: async () => projDir });
-    const t = mount(transport);
+    const t = mount(transport, { bootDraftCli: "claude" });
     await t.flush();
 
     // 注册项目 + 经草稿建两个 Claude 会话（同一主仓库目录）
@@ -1220,9 +1209,8 @@ describe("主仓库并行冲突提示条（spec I-4/#13）", () => {
     await t.flush();
     expect(await screen.findByText("demo-repo")).toBeTruthy();
     // 两个会话各以首条消息起一个 turn（VirtualClock 不自动推进 → 保持 running）
-    await createViaMenu("Claude", "拆类型");
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getAllByText("Claude")[0]);
+    await createViaProjectPlus("拆类型");
+    fireEvent.click(screen.getByRole("button", { name: "新建会话" }));
     await act(async () => {
       send("拆类型"); // 第二个会话的首条（草稿提交，起 turn 后保持 running）
     });
@@ -1274,9 +1262,9 @@ describe("Claude 同名 skill 提示条（#21 / 原型一致项 7：warn 样式�
     return { clock, transport };
   }
 
-  /** 注册项目并挂载（返回驱动句柄） */
-  async function boot(transport: ChatTransport) {
-    const t = mount(transport);
+  /** 注册项目并挂载（返回驱动句柄；cli 控制「＋」默认运行时） */
+  async function boot(transport: ChatTransport, cli: CliKind = "claude") {
+    const t = mount(transport, { bootDraftCli: cli });
     await t.flush();
     fireEvent.click(screen.getByRole("button", { name: "＋ 注册本地目录…" }));
     await t.flush();
@@ -1284,12 +1272,12 @@ describe("Claude 同名 skill 提示条（#21 / 原型一致项 7：warn 样式�
     return t;
   }
 
-  it("有冲突：Claude 会话顶部出现提示条（列冲突名 + 项目级优先生效 + 行为不稳定说明）；出现前（Fake 会话）不出现", async () => {
+  it("有冲突：Claude 会话顶部出现提示条（列冲突名 + 项目级优先生效 + 行为不稳定说明）；出现前（草稿态）不出现", async () => {
     const { transport } = makeSkillConflictFixture(["Design-Feature", "user-only"]);
     await boot(transport);
-    expect(screen.queryByTestId("skill-conflict-banner")).toBeNull(); // 当前活跃为 boot 的 Fake 演示草稿：不提示
+    expect(screen.queryByTestId("skill-conflict-banner")).toBeNull(); // 草稿态：不提示
 
-    await createViaMenu("Claude");
+    await createViaProjectPlus();
     const banner = await screen.findByTestId("skill-conflict-banner");
     expect(banner.textContent).toContain("检测到同名 skill");
     expect(banner.textContent).toContain("design-feature"); // 冲突名（项目侧命名）
@@ -1301,7 +1289,7 @@ describe("Claude 同名 skill 提示条（#21 / 原型一致项 7：warn 样式�
     const { clock, transport } = makeSkillConflictFixture(["design-feature"]);
     const t = await boot(transport);
     // 首条消息即「继续工作」（建会话 + 起 turn 一步完成）
-    await createViaMenu("Claude", "继续工作");
+    await createViaProjectPlus("继续工作");
     expect(await screen.findByTestId("skill-conflict-banner")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "知道了" }));
@@ -1320,14 +1308,14 @@ describe("Claude 同名 skill 提示条（#21 / 原型一致项 7：warn 样式�
   it("无冲突（用户级无同名）：Claude 会话不出现提示条", async () => {
     const { transport } = makeSkillConflictFixture(["user-only"]);
     await boot(transport);
-    await createViaMenu("Claude");
+    await createViaProjectPlus();
     expect(screen.queryByTestId("skill-conflict-banner")).toBeNull();
   });
 
   it("非 claude 会话不提示：同目录 Codex 会话无提示条（§7-4 决策：仅 Claude 检测）", async () => {
     const { transport } = makeSkillConflictFixture(["design-feature"]);
-    await boot(transport);
-    await createViaMenu("Codex");
+    await boot(transport, "codex");
+    await createViaProjectPlus();
     expect(screen.queryByTestId("skill-conflict-banner")).toBeNull();
   });
 });
@@ -1659,15 +1647,14 @@ describe("结构化会话草稿创建（#59：点「＋」只开草稿，首条�
     const clock = new VirtualClock();
     const adapter = new FakeAdapter({ clock });
     const transport = makeTransport(adapter, { dbPath: join(tmpRoot, "state.db"), pick: async () => dirs.shift() ?? null });
-    const t = mount(transport);
+    const t = mount(transport, { bootDraftCli: "claude" });
     await t.flush();
     // 注册项目 A（pick 首次返回 projA）→ 项目行出现
     fireEvent.click(screen.getByRole("button", { name: "＋ 注册本地目录…" }));
     await t.flush();
     expect(await screen.findByText("proj-a")).toBeTruthy();
-    // 在 A 上经「＋」菜单开 Claude 草稿并输入（cwd 由 openSessionDraft 从项目解析）
-    fireEvent.click(screen.getByRole("button", { name: "＋" }));
-    fireEvent.click(screen.getByText("Claude"));
+    // 在 A 上经「＋」开草稿并输入（cwd 由 openSessionDraft 从项目解析）
+    fireEvent.click(screen.getByRole("button", { name: "新建会话" }));
     await t.flush();
     expect(screen.getByTestId("draft-hint").textContent).toContain("新会话 · Claude");
     fireEvent.change(screen.getByPlaceholderText("输入消息，/ 开头触发 Skill…"), { target: { value: "A 项目的草稿" } });

@@ -19,7 +19,6 @@ import { AppShell } from "../../App";
 import type { ChatController } from "../chat/use-chat";
 import type { SessionView } from "../chat/chat-store";
 import type { ChatTransport } from "../../lib/kanban-api";
-import type { CliStatusChannel } from "../../lib/use-cli-status";
 import { RelatedSessionsArea } from "./RelatedSessionsArea";
 import { rmTmpDir } from "../../../tests/rm-tmp-dir";
 
@@ -167,10 +166,10 @@ function makeTransport(
 // 测试注入的演示 cwd（等价生产 AppInfo.fakeDemoCwd）
 const DEMO_CWD = join(tmpdir(), "kb-fake-demo");
 
-/** 挂载 AppShell 并暴露 chat controller */
+/** 挂载 AppShell 并暴露 chat controller（本套用 FakeAdapter 驱动看板关联往返，bootDraftCli="claude" 走 Fake 演示） */
 function mountApp(transport: ChatTransport) {
   const holder: { controller?: ChatController } = {};
-  render(<AppShell transport={transport} demoCwd={DEMO_CWD} onChatController={(c) => (holder.controller = c)} />);
+  render(<AppShell transport={transport} demoCwd={DEMO_CWD} bootDraftCli="claude" onChatController={(c) => (holder.controller = c)} />);
   return {
     ctl: (): ChatController => {
       if (!holder.controller) throw new Error("controller 未就绪");
@@ -276,10 +275,9 @@ describe("详情面板关联区（#20；原型一致项 4 关联区）", () => {
     return s.sessionId;
   }
 
-  /** 经侧栏项目行「＋」菜单建一个同项目 PTY 终端会话（未关联；#60 草稿：点菜单只开草稿，键入首字符才创建） */
-  async function createPtyViaSidebarMenu(): Promise<string> {
-    fireEvent.click(screen.getByTitle("新建会话（选择 CLI）"));
-    fireEvent.click(screen.getByRole("button", { name: /PTY 终端/ }));
+  /** 经侧栏独立 PTY 入口「＋ 打开终端」建一个同项目 PTY 终端会话（未关联；#60/#105 草稿：键入首字符才创建） */
+  async function createPtyViaSidebar(): Promise<string> {
+    fireEvent.click(screen.getByTestId("open-pty-button"));
     await typeDraftFirstInput();
     const s = t.ctl().sessions.find((x) => x.kind === "pty");
     if (!s) throw new Error("PTY 会话未登记");
@@ -341,7 +339,7 @@ describe("详情面板关联区（#20；原型一致项 4 关联区）", () => {
   it("关联已有：仅列当前项目未关联会话（含 PTY；排除已关联与无项目）；选择即关联——面板行/会话数/侧栏徽标实时出现", async () => {
     await bootWithLinkedCard();
     const openId = await createOpencodeSession();
-    await createPtyViaSidebarMenu();
+    await createPtyViaSidebar();
     await openLinkedCardPanel();
 
     // 候选过滤：同项目未关联（OpenCode + PTY）入选；已关联本卡的 Claude 与无项目演示会话排除
@@ -365,7 +363,7 @@ describe("详情面板关联区（#20；原型一致项 4 关联区）", () => {
 
   it("PTY 会话可手动关联：面板出现 PTY 行（pty 色点）、侧栏 PTY 行徽标出现、阶段不被信号驱动", async () => {
     await bootWithLinkedCard();
-    const ptyId = await createPtyViaSidebarMenu();
+    const ptyId = await createPtyViaSidebar();
     await openLinkedCardPanel();
 
     fireEvent.change(screen.getByTestId("link-existing-select"), { target: { value: ptyId } });
@@ -382,22 +380,15 @@ describe("详情面板关联区（#20；原型一致项 4 关联区）", () => {
     expect(within(col("Design")).getAllByTestId("requirement-card")).toHaveLength(1);
   });
 
-  it("从卡片建会话：四 CLI 菜单（PTY 项标注「无 skill 信号」）；OpenCode/PTY 创建即自动关联——出现在关联列表与侧栏", async () => {
+  it("从卡片建会话（#105）：点「＋ 新建会话（自动关联）」直接打开草稿（不弹 CLI 菜单），首条消息后自动关联——出现在关联列表与侧栏", async () => {
     await bootWithLinkedCard();
     await openLinkedCardPanel();
 
-    // ＋新建会话菜单：三 CLI + PTY 终端；PTY 项标注无 skill 信号
-    fireEvent.click(screen.getByTestId("new-session-menu"));
-    for (const cli of ["codex", "claude", "opencode", "pty"]) {
-      expect(screen.getByTestId(`new-session-item-${cli}`)).toBeTruthy();
-    }
-    expect(screen.getByTestId("new-session-item-pty").textContent).toContain("无 skill 信号");
-
-    // OpenCode：点卡片菜单项打开草稿并切回聊天视图（#59：不落库、侧栏无新行）；发首条消息 →
-    // 会话出现在侧栏 + 关联列表 + 会话数（requirementId 随首条消息落到新会话）
-    fireEvent.click(screen.getByTestId("new-session-item-opencode"));
-    expect(screen.getByTestId("draft-hint").textContent).toContain("新会话 · OpenCode");
-    expect(screen.queryAllByTestId("session-row").filter((r) => r.textContent?.includes("OpenCode"))).toHaveLength(0);
+    // 直接点击卡片「＋ 新建会话（自动关联）」：切回聊天并打开草稿，无 CLI 菜单、未落库
+    fireEvent.click(screen.getByTestId("card-new-session"));
+    expect(screen.queryByTestId("new-session-item-claude")).toBeNull();
+    expect(screen.getByTestId("draft-hint")).toBeTruthy();
+    await waitFor(() => expect((screen.getByRole("combobox") as HTMLInputElement).value).not.toBe("模型列表加载中…"));
     await act(async () => {
       send("从卡片来的首条");
     });
@@ -407,15 +398,6 @@ describe("详情面板关联区（#20；原型一致项 4 关联区）", () => {
     await waitFor(() => expect(within(col("Design")).getByText("◍ 2 会话")).toBeTruthy());
     await waitFor(() => expect(screen.getAllByTestId("related-session").length).toBe(2));
     await waitFor(() => expect(within(sidebarRow("从卡片来的首条")).getByTestId("req-badge").textContent).toBe("REQ-001"));
-
-    // PTY 终端：草稿首输入触发创建即关联（terminal:create+requirementId 随首输入落）；
-    // #60：点菜单项自动切回聊天视图显示草稿 → 键入后回看板断言
-    fireEvent.click(screen.getByTestId("new-session-menu"));
-    fireEvent.click(screen.getByTestId("new-session-item-pty"));
-    await typeDraftFirstInput();
-    enterKanban();
-    await waitFor(() => expect(within(col("Design")).getByText("◍ 3 会话")).toBeTruthy());
-    await waitFor(() => expect(within(sidebarRow("终端 · pwsh")).getByTestId("req-badge").textContent).toBe("REQ-001"));
   });
 
   it("跳转两方向：面板「跳转」→ 聊天视图并选中该会话；侧栏 REQ 徽标点击 → 看板选中该需求开详情面板", async () => {
@@ -440,10 +422,10 @@ describe("详情面板关联区（#20；原型一致项 4 关联区）", () => {
   });
 });
 
-describe("「＋新建会话」菜单未装 CLI 灰置（#80：与侧栏菜单共享禁用逻辑，arch D9 经 transport seam）", () => {
+describe("「＋ 新建会话（自动关联）」直接打开草稿（#105 / 裁决 I）", () => {
   const card = {
     id: "REQ-003",
-    title: "灰置需求",
+    title: "卡片直建需求",
     stage: "Design" as const,
     stageBasis: null,
     uncertain: false,
@@ -451,38 +433,7 @@ describe("「＋新建会话」菜单未装 CLI 灰置（#80：与侧栏菜单�
     sessions: [],
   };
 
-  it("未装项灰置 + 「未安装」标注 + 点击无效；已装项与 PTY 项恒可选", async () => {
-    const transport: CliStatusChannel = {
-      invokeCliStatus: async () => ({ ok: true, installed: { codex: true, claude: false, opencode: true } }),
-    };
-    const onCreateSession = vi.fn();
-    render(
-      <RelatedSessionsArea
-        card={card}
-        transport={transport}
-        actions={{ onUnlink: () => undefined, onLinkExisting: async () => null, onJumpToSession: () => undefined, onCreateSession }}
-      />,
-    );
-    fireEvent.click(screen.getByTestId("new-session-menu"));
-
-    const claudeItem = await waitFor(() => {
-      const el = screen.getByTestId("new-session-item-claude") as HTMLButtonElement;
-      expect(el.disabled).toBe(true);
-      return el;
-    });
-    expect(claudeItem.textContent).toContain("未安装");
-    expect(claudeItem.getAttribute("title")).toContain("未安装"); // 悬停说明
-    fireEvent.click(claudeItem);
-    expect(onCreateSession).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId("new-session-item-codex"));
-    expect(onCreateSession).toHaveBeenCalledWith({ kind: "structured", cli: "codex" }, card);
-    fireEvent.click(screen.getByTestId("new-session-menu")); // 重开（菜单在上一点击后已关）
-    fireEvent.click(screen.getByTestId("new-session-item-pty"));
-    expect(onCreateSession).toHaveBeenCalledWith({ kind: "pty" }, card);
-  });
-
-  it("transport 未接（旧 fake/降级口径）：菜单项全部可选不灰置", async () => {
+  it("点击直接回调 onCreateSession(card)，不再弹 CLI 选择菜单", () => {
     const onCreateSession = vi.fn();
     render(
       <RelatedSessionsArea
@@ -490,12 +441,10 @@ describe("「＋新建会话」菜单未装 CLI 灰置（#80：与侧栏菜单�
         actions={{ onUnlink: () => undefined, onLinkExisting: async () => null, onJumpToSession: () => undefined, onCreateSession }}
       />,
     );
-    fireEvent.click(screen.getByTestId("new-session-menu"));
-    const claudeItem = screen.getByTestId("new-session-item-claude") as HTMLButtonElement;
-    expect(claudeItem.disabled).toBe(false);
-    expect(claudeItem.textContent).not.toContain("未安装");
-    fireEvent.click(claudeItem);
-    expect(onCreateSession).toHaveBeenCalledWith({ kind: "structured", cli: "claude" }, card);
+    fireEvent.click(screen.getByTestId("card-new-session"));
+    expect(onCreateSession).toHaveBeenCalledTimes(1);
+    expect(onCreateSession).toHaveBeenCalledWith(card);
+    expect(screen.queryByTestId("new-session-item-claude")).toBeNull();
   });
 });
 

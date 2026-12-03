@@ -1,6 +1,6 @@
 // 用途：三区布局组件冒烟 —— 顶栏/侧栏三分组/聊天区占位在 jsdom 中可见（无 window.api 时降级不崩溃）+ 顶部 banner 叠加顺序规则（#42/spec G/F18）；#63 设置面板取消归档 → 侧栏行回默认列表显示已断开（AppShell 全接线）
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App, AppShell } from "./App";
 import type { ChatController } from "./features/chat/use-chat";
 import type { ChatTransport } from "./lib/kanban-api";
@@ -30,12 +30,50 @@ describe("App 三区布局骨架（原型一致项 1）", () => {
     expect(entry.textContent).toContain("当前项目");
   });
 
-  it("聊天区：占位说明与 composer 占位可见，IPC 不可用时降级", () => {
+  it("聊天区：无会话时显示占位说明并隐藏输入区（原型 F0 / 裁决 K），IPC 不可用时降级", () => {
     render(<App />);
     expect(screen.getAllByText(/暂无会话/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/项目行悬浮「＋」/)).toBeTruthy();
-    expect(screen.getByPlaceholderText("输入消息，/ 开头触发 Skill…")).toBeTruthy();
+    expect(screen.getByText(/点项目旁的「＋」新建会话/)).toBeTruthy();
+    expect(screen.queryByPlaceholderText("输入消息，/ 开头触发 Skill…")).toBeNull();
     expect(screen.getAllByText(/运行信息不可用|运行信息：/).length).toBeGreaterThan(0);
+  });
+
+  it("生产装配停止残留扫描（#105）：App 挂载不调用 invokeResidue / onAppEvent，不渲染 residue-banner", async () => {
+    const invokeResidue = vi.fn();
+    const onAppEvent = vi.fn(() => () => undefined);
+    window.api = {
+      getAppInfo: async () => ({
+        app: "kanban-desktop",
+        electron: "44.10.2",
+        node: "24.22.2",
+        chrome: "152.0.0.0",
+        platform: "win32",
+        sqliteEntry: "node:sqlite",
+        fakeDemoCwd: "C:\\demo",
+        configPath: "C:\\demo\\config.json",
+      }),
+      invoke: async () => ({ ok: true, projects: [], sessions: [], currentProjectId: null }),
+      invokeModels: async () => ({ ok: true, models: [] }),
+      invokeResidue,
+      onAppEvent,
+      onChatEvent: () => () => undefined,
+      onTerminalEvent: () => () => undefined,
+      onTrackerEvent: () => () => undefined,
+      onSessionEvent: () => () => undefined,
+      onShutdownNotice: () => () => undefined,
+    } as unknown as typeof window.api;
+    try {
+      render(<App />);
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 0));
+      });
+      expect(invokeResidue).not.toHaveBeenCalled();
+      expect(onAppEvent).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("residue-banner")).toBeNull();
+    } finally {
+      cleanup();
+      window.api = undefined;
+    }
   });
 });
 

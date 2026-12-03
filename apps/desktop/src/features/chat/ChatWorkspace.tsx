@@ -3,6 +3,7 @@ import { useCallback, useEffect, type ReactNode } from "react";
 import type { CliKind, RequirementCardRow } from "@kanban/ipc-schema";
 import { Sidebar } from "../../components/Sidebar";
 import type { ProjectsController } from "../projects/use-projects";
+import { DEFAULT_NEW_SESSION_CLI } from "../../lib/cli-catalog";
 import type { ChatTransport } from "../../lib/kanban-api";
 import type { AppView } from "../../lib/app-view";
 import { PANEL_SIZE_KEYS, SIDEBAR_DEFAULT_WIDTH, sidebarWidthBounds } from "../../lib/panel-resize";
@@ -35,7 +36,7 @@ export function ChatWorkspace({
   projects: ProjectsController;
   /** Fake 演示草稿 cwd（App 经 AppInfo 注入：Main 读 KANBAN_FAKE_DEMO_CWD、缺省用户主目录；未取到为 null，boot 演示草稿暂缓） */
   demoCwd?: string | null;
-  /** #101 测试专用：启动演示草稿改用该运行时（AppInfo 注入 KANBAN_TEST_BOOT_DRAFT_CLI；生产不传 = Fake 演示草稿） */
+  /** #101/#105 测试专用：覆盖新建草稿与启动演示草稿的运行时（AppInfo 注入 KANBAN_TEST_BOOT_DRAFT_CLI；生产不传 → 「＋」默认 Pi，无项目演示草稿为 Fake） */
   bootDraftCli?: CliKind;
   /** 暴露 controller（测试驱动用；生产不传） */
   onController?: (controller: ChatController) => void;
@@ -90,13 +91,16 @@ export function ChatWorkspace({
   // #103：Skill 回执行「查看已建需求」的目标 = 当前会话关联的需求（建卡后看板再水化即出现）
   const activeRequirementId = active?.kind === "structured" ? (kanban?.sessionToReq[active.sessionId] ?? null) : null;
 
-  // #20/#59 卡片建会话：打开草稿（cwd 解析/互斥/提示内聚于 openSessionDraft；需求关联随首条消息落到新会话）
-  const createSessionForCard = (cli: SessionDraftCli, card: RequirementCardRow): void => {
+  // #105（DECISIONS §7）：生产默认项目/需求卡「＋」打开 Pi 草稿；测试专用开关 KANBAN_TEST_BOOT_DRAFT_CLI 可覆盖（供既有 Fake 演示用例过渡）
+  const newDraftCli: CliKind = bootDraftCli ?? DEFAULT_NEW_SESSION_CLI;
+
+  // #20/#59/#105 卡片建会话：直接打开聊天草稿（cwd 解析/互斥/提示内聚于 openSessionDraft；需求关联随首条消息落到新会话）
+  const createSessionForCard = (card: RequirementCardRow): void => {
     if (!card.projectId) {
       projects.setNotice("新建失败：需求未归属项目");
       return;
     }
-    const r = controller.openSessionDraft({ ...cli, projectId: card.projectId, requirementId: card.id });
+    const r = controller.openSessionDraft({ kind: "structured", cli: newDraftCli, projectId: card.projectId, requirementId: card.id });
     if (r.ok) onSetView?.("chat"); // 草稿在中央区：从看板/记忆等视图发起时带回
   };
 
@@ -114,7 +118,6 @@ export function ChatWorkspace({
   return (
     <div className="grid min-h-0 flex-1" style={{ gridTemplateColumns: `${Math.round(sidebar.size)}px 6px 1fr` }}>
       <Sidebar
-        transport={transport}
         projects={projects.projects}
         currentProjectId={projects.currentProjectId}
         sessions={controller.sessions}
@@ -128,14 +131,15 @@ export function ChatWorkspace({
           void projects.switchTo(id);
         }}
         onRegisterProject={() => void projects.register()}
-        onCreateSession={(projectId, cli) => {
-          // #59：点「＋」只打开草稿（不 invoke、不落库、侧栏无新行）；cwd 解析/项目不存在提示/
-          // 互斥替换内聚于 openSessionDraft（项目查不到不回退任何路径——真实 CLI 拒绝并提示，Fake 回落演示 cwd）
-          void controller.openSessionDraft({ kind: "structured", projectId, cli });
+        onCreateSession={(projectId) => {
+          // #59/#105：点项目行「＋」直接打开聊天草稿（默认 Pi，不弹 CLI 菜单、不 invoke、不落库）；在非聊天视图发起时带回聊天区
+          const r = controller.openSessionDraft({ kind: "structured", projectId, cli: newDraftCli });
+          if (r.ok) onSetView?.("chat");
         }}
         onCreatePtySession={(projectId) => {
-          // #60：点「＋」只开终端草稿——首输入才创建（不落库、不进侧栏、不起进程）
-          void controller.openSessionDraft({ kind: "pty", projectId });
+          // #60/#105：点侧栏独立「＋ 打开终端」打开终端草稿——首输入才创建（不落库、不进侧栏、不起进程）；在非聊天视图发起时带回聊天区
+          const r = controller.openSessionDraft({ kind: "pty", projectId });
+          if (r.ok) onSetView?.("chat");
         }}
         onKillTerminal={controller.terminals.kill}
         onArchiveSession={(sessionId) => void controller.archiveSession(sessionId)}
@@ -169,7 +173,6 @@ export function ChatWorkspace({
           onOpenRequirement={onOpenRequirement}
           related={{
             sessions: controller.sessions,
-            transport,
             actions: {
               onUnlink: (sessionId) => void kanban?.unlink(sessionId),
               onLinkExisting: (sessionId, requirementId) =>

@@ -34,7 +34,10 @@ export const CLI_DOT_CLS: Record<string, string> = {
   pty: "bg-pty",
 };
 
-/** 「＋」新建菜单收录的 CLI（目录顺序：codex/claude/opencode） */
+/** 新建会话默认运行时（#105 起项目行与需求卡「＋」直接打开 Pi 草稿） */
+export const DEFAULT_NEW_SESSION_CLI: CliKind = "pi";
+
+/** 「＋」新建菜单收录的 CLI（#105 起生产入口不再弹菜单，留给旧菜单组件至 #106 清理） */
 export const NEW_MENU_CLIS: readonly CliCatalogEntry[] = CLI_CATALOG.filter((e) => e.inNewMenu);
 
 // 会话域 cli 词表超集：pty 终端 + tracker 侧 claude-code 别名（目录表外，不属 CliKind）

@@ -130,7 +130,8 @@ describe("记忆入口与三态视图切换（#34；原型一致项 1）", () =>
       expect(screen.getByTestId("kanban-board")).toBeTruthy();
       expect(screen.queryByTestId("memory-workspace")).toBeNull();
       fireEvent.click(screen.getByTestId("kanban-entry")); // 看板 → 聊天（既有回落语义）
-      expect(screen.getByPlaceholderText("输入消息，/ 开头触发 Skill…")).toBeTruthy();
+      expect(screen.queryByTestId("kanban-board")).toBeNull();
+      expect(screen.getByText(/点项目旁的「＋」新建会话/)).toBeTruthy();
       fireEvent.click(screen.getByTestId("memory-entry")); // 聊天 → 记忆
       expect(screen.getByTestId("memory-workspace")).toBeTruthy();
       fireEvent.click(screen.getByTestId("memory-entry")); // 记忆 → 聊天（toggle 回落）

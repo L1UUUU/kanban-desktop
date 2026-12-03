@@ -1,6 +1,6 @@
-// 用途：CLI 展示目录密封测试 —— 显示名/色点/「＋」菜单收录均由单一目录表派生（文案与顺序收敛前基线，#67）
+// 用途：CLI 展示目录密封测试 —— 显示名/色点/默认新建运行时由单一目录表派生（#67 / #105）
 import { describe, expect, it } from "vitest";
-import { CLI_DOT_CLS, CLI_LABELS, NEW_MENU_CLIS, sessionCliLabel } from "./cli-catalog";
+import { CLI_DOT_CLS, CLI_LABELS, DEFAULT_NEW_SESSION_CLI, NEW_MENU_CLIS, sessionCliLabel } from "./cli-catalog";
 
 describe("CLI 显示名（卡面标题用）", () => {
   it("五种 CLI 均有显示名", () => {
@@ -23,13 +23,13 @@ describe("会话 cli 显示名（sessionCliLabel）", () => {
   });
 });
 
-describe("「＋」新建菜单收录（顺序即目录顺序）", () => {
-  it("三真实 CLI 依 codex/claude/opencode 顺序列出，fake 不进菜单", () => {
-    expect(NEW_MENU_CLIS.map((e) => e.cli)).toEqual(["codex", "claude", "opencode"]);
+describe("新建会话默认运行时与旧菜单清单（#105）", () => {
+  it("默认新建会话运行时为 pi（项目行与需求卡「＋」直接打开 Pi 草稿）", () => {
+    expect(DEFAULT_NEW_SESSION_CLI).toBe("pi");
   });
 
-  it("Pi 为隔离入口：不进「＋」菜单（分阶段启用，普通新建入口仍走现有 CLI）", () => {
-    expect(NEW_MENU_CLIS.map((e) => e.cli)).not.toContain("pi");
+  it("旧菜单常量仍保留至 #106 清理（三原生 CLI，不含 fake/pi）", () => {
+    expect(NEW_MENU_CLIS.map((e) => e.cli)).toEqual(["codex", "claude", "opencode"]);
   });
 
   it("色点表覆盖全部 CliKind 并含 pty", () => {

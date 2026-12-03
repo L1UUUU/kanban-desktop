@@ -64,7 +64,7 @@ export function TerminalWorkspace({
           <TerminalPanel terminalId={terminalId} manager={manager} />
         ) : (
           <div className="flex items-center justify-center px-6 py-4">
-            <p className="text-sm text-muted-foreground">该终端进程已结束（随上次运行退出或已被停止）。可在左侧项目行「＋」新建终端会话继续。</p>
+            <p className="text-sm text-muted-foreground">该终端进程已结束（随上次运行退出或已被停止）。可在左侧「PTY 终端」下点「＋ 打开终端」新建终端会话继续。</p>
           </div>
         )}
       </div>
