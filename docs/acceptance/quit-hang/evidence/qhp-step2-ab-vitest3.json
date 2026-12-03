@@ -1,0 +1,1009 @@
+{
+  "mode": "ab",
+  "rounds": 30,
+  "closeTimeoutMs": 15000,
+  "loadKind": "vitest",
+  "loadWorkers": 3,
+  "timestamp": "2026-12-03T03:23:56.840Z",
+  "arms": {
+    "none": {
+      "total": 15,
+      "hung": 4,
+      "errors": 0,
+      "closedP50Ms": 10476,
+      "closedMaxMs": 11424
+    },
+    "unref-and-destroy": {
+      "total": 15,
+      "hung": 7,
+      "errors": 0,
+      "closedP50Ms": 10653,
+      "closedMaxMs": 11040
+    }
+  },
+  "results": [
+    {
+      "round": 1,
+      "arm": "none",
+      "mainPid": 59000,
+      "guardPid": 47716,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 5719,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:06:30.741+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:06:15.710+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":59000,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:06:30.741+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}"
+      ]
+    },
+    {
+      "round": 2,
+      "arm": "unref-and-destroy",
+      "mainPid": 40732,
+      "guardPid": 56524,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 190,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 56524,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:06:49.287+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=7ms\"}"
+    },
+    {
+      "round": 3,
+      "arm": "none",
+      "mainPid": 40644,
+      "guardPid": 59644,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 4809,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:07:03.477+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=10ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:06:50.302+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":40644,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:07:03.477+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=10ms\"}"
+      ]
+    },
+    {
+      "round": 4,
+      "arm": "unref-and-destroy",
+      "mainPid": 52240,
+      "guardPid": 51740,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 380,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 51740,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:07:21.376+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=10ms\"}"
+    },
+    {
+      "round": 5,
+      "arm": "none",
+      "mainPid": 53568,
+      "guardPid": 54252,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 727,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:07:35.033+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=17ms\"}"
+    },
+    {
+      "round": 6,
+      "arm": "unref-and-destroy",
+      "mainPid": 38160,
+      "guardPid": 22276,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 1433,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 22276,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:07:49.179+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=7ms\"}"
+    },
+    {
+      "round": 7,
+      "arm": "none",
+      "mainPid": 41020,
+      "guardPid": 59312,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 8646,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:08:05.372+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:07:52.066+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":41020,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:08:05.372+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}"
+      ]
+    },
+    {
+      "round": 8,
+      "arm": "unref-and-destroy",
+      "mainPid": 39060,
+      "guardPid": 23344,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 4414,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 23344,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:08:30.075+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=12ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:08:15.965+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":39060,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:08:30.075+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=12ms\"}"
+      ]
+    },
+    {
+      "round": 9,
+      "arm": "none",
+      "mainPid": 47280,
+      "guardPid": 35676,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15018,
+      "hung": true,
+      "mainAliveWhenHung": true,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "47280(ppid=46436):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "41680(ppid=47280):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-breakpad --user-data-dir=\"%TEMP%\\kb-qhp-user-rPZsyG\" --gpu-preferences=WAAAAAAAAADgAAAEAAAAAAAAAAAAAGAAQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --field-trial-handle=2792,i,10997030990300709885,14360559204846615040,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2796,i,8721493904118592903,11379704172209819382,4 --trace-process-track-uuid=3190708988185955192 --mojo-platform-channel-handle=2176 /prefetch:2",
+        "42060(ppid=47280):electron.exe:",
+        "35676(ppid=47280):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 42060 -TargetPid 47280 -JobName kanban-clihost-47280",
+        "59344(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 47280 -or $_.ProcessId -eq 47280 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 47280*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:08:49.829+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=23ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:08:36.146+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":47280,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:08:49.829+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=23ms\"}"
+      ]
+    },
+    {
+      "round": 10,
+      "arm": "unref-and-destroy",
+      "mainPid": 56140,
+      "guardPid": 53024,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15031,
+      "hung": true,
+      "mainAliveWhenHung": true,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "56140(ppid=59976):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "53024(ppid=56140):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 54504 -TargetPid 56140 -JobName kanban-clihost-56140",
+        "24968(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 56140 -or $_.ProcessId -eq 56140 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 56140*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 53024,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:09:31.373+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:09:18.751+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":56140,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:09:31.373+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}"
+      ]
+    },
+    {
+      "round": 11,
+      "arm": "none",
+      "mainPid": 24024,
+      "guardPid": 21180,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 10476,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:10:16.315+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=13ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:10:01.435+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":24024,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:10:16.315+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=13ms\"}"
+      ]
+    },
+    {
+      "round": 12,
+      "arm": "unref-and-destroy",
+      "mainPid": 50144,
+      "guardPid": 60208,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 10835,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 60208,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:10:46.404+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=9ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:10:31.065+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":50144,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:10:46.404+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=9ms\"}"
+      ]
+    },
+    {
+      "round": 13,
+      "arm": "none",
+      "mainPid": 49720,
+      "guardPid": 38160,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 10608,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:11:17.107+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:10:59.344+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":49720,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:11:17.107+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}"
+      ]
+    },
+    {
+      "round": 14,
+      "arm": "unref-and-destroy",
+      "mainPid": 50780,
+      "guardPid": 49564,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 10653,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 49564,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:11:44.691+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=9ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:11:29.369+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":50780,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:11:44.691+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=9ms\"}"
+      ]
+    },
+    {
+      "round": 15,
+      "arm": "none",
+      "mainPid": 61036,
+      "guardPid": 61140,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 11424,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:12:19.231+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=45ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:11:58.015+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":61036,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:12:19.231+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=45ms\"}"
+      ]
+    },
+    {
+      "round": 16,
+      "arm": "unref-and-destroy",
+      "mainPid": 51772,
+      "guardPid": 58656,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 10903,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 58656,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:12:57.488+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=15ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:12:34.589+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":51772,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:12:57.488+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=15ms\"}"
+      ]
+    },
+    {
+      "round": 17,
+      "arm": "none",
+      "mainPid": 48288,
+      "guardPid": 57108,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 10766,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:13:37.434+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=13ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:13:14.647+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":48288,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:13:37.434+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=13ms\"}"
+      ]
+    },
+    {
+      "round": 18,
+      "arm": "unref-and-destroy",
+      "mainPid": 49340,
+      "guardPid": 53504,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 11040,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 53504,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:14:07.846+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=11ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:13:51.914+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":49340,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:14:07.846+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=11ms\"}"
+      ]
+    },
+    {
+      "round": 19,
+      "arm": "none",
+      "mainPid": 60920,
+      "guardPid": 59112,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 11126,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:14:45.941+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=7ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:14:23.194+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":60920,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:14:45.941+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=7ms\"}"
+      ]
+    },
+    {
+      "round": 20,
+      "arm": "unref-and-destroy",
+      "mainPid": 47192,
+      "guardPid": 63724,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15037,
+      "hung": true,
+      "mainAliveWhenHung": true,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "47192(ppid=57588):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "24592(ppid=47192):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-peEKi8\" --field-trial-handle=3092,i,5788037110647333310,6855625881487135584,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=3096,i,1398161809118547625,10750070318333169548,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=3128 /prefetch:11",
+        "18460(ppid=47192):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=gpu-process --disable-breakpad --user-data-dir=\"%TEMP%\\kb-qhp-user-peEKi8\" --gpu-preferences=WAAAAAAAAADgAAAEAAAAAAAAAAAAAGAAQAAAAAAAAAADAAAAAAAAADgAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAKAAAAAAAAAAoAAAAAAAAAAgAAAAAAAAAEAAAAAIAAAABAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --field-trial-handle=3092,i,5788037110647333310,6855625881487135584,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=3096,i,1398161809118547625,10750070318333169548,4 --trace-process-track-uuid=3190708988185955192 --mojo-platform-channel-handle=3088 /prefetch:2",
+        "62256(ppid=47192):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=node.mojom.NodeService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-peEKi8\" --field-trial-handle=3092,i,5788037110647333310,6855625881487135584,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=3096,i,1398161809118547625,10750070318333169548,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=3396 /prefetch:14",
+        "63724(ppid=47192):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 62256 -TargetPid 47192 -JobName kanban-clihost-47192",
+        "63732(ppid=47192):electron.exe:",
+        "47300(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 47192 -or $_.ProcessId -eq 47192 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 47192*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 63724,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:15:21.857+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=19ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:14:59.987+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":47192,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:15:21.857+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=19ms\"}"
+      ]
+    },
+    {
+      "round": 21,
+      "arm": "none",
+      "mainPid": 59372,
+      "guardPid": 61940,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15060,
+      "hung": true,
+      "mainAliveWhenHung": false,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "59372(ppid=56484):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "56924(ppid=59372):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-bpgMpJ\" --field-trial-handle=2868,i,10416842649966015300,3709329070909046041,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2872,i,17492017312587344229,5191272934780887491,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=3028 /prefetch:11",
+        "49244(ppid=59372):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=node.mojom.NodeService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-bpgMpJ\" --field-trial-handle=2868,i,10416842649966015300,3709329070909046041,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2872,i,17492017312587344229,5191272934780887491,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=3788 /prefetch:14",
+        "61940(ppid=59372):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 49244 -TargetPid 59372 -JobName kanban-clihost-59372",
+        "51772(ppid=59372):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"%TEMP%\\kb-qhp-user-bpgMpJ\" --app-path=\"C:\\project2\\kb98\\t109\\apps\\desktop\" --no-sandbox --no-zygote --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-port=0 --allow-pre-commit-input --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=147918954627 --field-trial-handle=2868,i,10416842649966015300,3709329070909046041,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2872,i,17492017312587344229,5191272934780887491,4 --trace-process-track-uuid=3190708991934122588 --mojo-platform-channel-handle=3892 /prefetch:1",
+        "60352(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 59372 -or $_.ProcessId -eq 59372 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 59372*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:16:29.776+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=10ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:15:58.416+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":59372,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:16:29.776+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=10ms\"}"
+      ]
+    },
+    {
+      "round": 22,
+      "arm": "unref-and-destroy",
+      "mainPid": 65192,
+      "guardPid": 16728,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15023,
+      "hung": true,
+      "mainAliveWhenHung": false,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "65192(ppid=36060):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "59912(ppid=65192):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-m6QOGc\" --field-trial-handle=2564,i,14040030806417923174,7900221469987985444,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2584,i,12317734665002814981,10265758479875277723,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=2660 /prefetch:11",
+        "63892(ppid=65192):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=node.mojom.NodeService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-m6QOGc\" --field-trial-handle=2564,i,14040030806417923174,7900221469987985444,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2584,i,12317734665002814981,10265758479875277723,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=3348 /prefetch:14",
+        "16728(ppid=65192):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 63892 -TargetPid 65192 -JobName kanban-clihost-65192",
+        "67016(ppid=65192):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"%TEMP%\\kb-qhp-user-m6QOGc\" --app-path=\"C:\\project2\\kb98\\t109\\apps\\desktop\" --no-sandbox --no-zygote --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-port=0 --allow-pre-commit-input --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=147993464929 --field-trial-handle=2564,i,14040030806417923174,7900221469987985444,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2584,i,12317734665002814981,10265758479875277723,4 --trace-process-track-uuid=3190708991934122588 --mojo-platform-channel-handle=3900 /prefetch:1",
+        "49832(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 65192 -or $_.ProcessId -eq 65192 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 65192*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 16728,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:17:31.677+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=18ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:17:12.150+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":65192,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:17:31.677+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=18ms\"}"
+      ]
+    },
+    {
+      "round": 23,
+      "arm": "none",
+      "mainPid": 59080,
+      "guardPid": 63844,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15018,
+      "hung": true,
+      "mainAliveWhenHung": false,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "59080(ppid=53320):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "49764(ppid=59080):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-uRY6bn\" --field-trial-handle=1988,i,619697420259705068,2209344915650121784,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2644,i,11589357721765719207,6419750053298975445,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=2552 /prefetch:11",
+        "63208(ppid=59080):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=node.mojom.NodeService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-uRY6bn\" --field-trial-handle=1988,i,619697420259705068,2209344915650121784,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2644,i,11589357721765719207,6419750053298975445,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=3348 /prefetch:14",
+        "63844(ppid=59080):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 63208 -TargetPid 59080 -JobName kanban-clihost-59080",
+        "45948(ppid=59080):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"%TEMP%\\kb-qhp-user-uRY6bn\" --app-path=\"C:\\project2\\kb98\\t109\\apps\\desktop\" --no-sandbox --no-zygote --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-port=0 --allow-pre-commit-input --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=148043977851 --field-trial-handle=1988,i,619697420259705068,2209344915650121784,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2644,i,11589357721765719207,6419750053298975445,4 --trace-process-track-uuid=3190708991934122588 --mojo-platform-channel-handle=3996 /prefetch:1",
+        "62580(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 59080 -or $_.ProcessId -eq 59080 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 59080*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:18:17.601+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:18:03.886+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":59080,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:18:17.601+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}"
+      ]
+    },
+    {
+      "round": 24,
+      "arm": "unref-and-destroy",
+      "mainPid": 63588,
+      "guardPid": 58700,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15028,
+      "hung": true,
+      "mainAliveWhenHung": false,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "63588(ppid=66348):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "40680(ppid=63588):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-QK7FJD\" --field-trial-handle=2624,i,3999161294716564174,7081018392579982435,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2632,i,2131628858667839879,14222682784856607330,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=2604 /prefetch:11",
+        "64736(ppid=63588):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=node.mojom.NodeService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-QK7FJD\" --field-trial-handle=2624,i,3999161294716564174,7081018392579982435,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2632,i,2131628858667839879,14222682784856607330,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=2668 /prefetch:14",
+        "58700(ppid=63588):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 64736 -TargetPid 63588 -JobName kanban-clihost-63588",
+        "48792(ppid=63588):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"%TEMP%\\kb-qhp-user-QK7FJD\" --app-path=\"C:\\project2\\kb98\\t109\\apps\\desktop\" --no-sandbox --no-zygote --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-port=0 --allow-pre-commit-input --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=148087186441 --field-trial-handle=2624,i,3999161294716564174,7081018392579982435,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2632,i,2131628858667839879,14222682784856607330,4 --trace-process-track-uuid=3190708991934122588 --mojo-platform-channel-handle=3896 /prefetch:1",
+        "48108(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 63588 -or $_.ProcessId -eq 63588 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 63588*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 58700,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:19:01.487+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=7ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:18:46.963+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":63588,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:19:01.487+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=7ms\"}"
+      ]
+    },
+    {
+      "round": 25,
+      "arm": "none",
+      "mainPid": 36780,
+      "guardPid": 65672,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 2378,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:19:50.155+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=13ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:19:37.575+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":36780,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:19:50.155+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=13ms\"}"
+      ]
+    },
+    {
+      "round": 26,
+      "arm": "unref-and-destroy",
+      "mainPid": 22664,
+      "guardPid": 51820,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15043,
+      "hung": true,
+      "mainAliveWhenHung": true,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "65052(ppid=22664):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-ZN0FdA\" --field-trial-handle=3152,i,1418916631810739505,5792055269554000053,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=3156,i,13654676384473183118,15300388800503737606,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=3192 /prefetch:11",
+        "58512(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 22664 -or $_.ProcessId -eq 22664 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 22664*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 51820,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:20:20.804+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=9ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:19:56.266+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":22664,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:20:20.804+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=9ms\"}"
+      ]
+    },
+    {
+      "round": 27,
+      "arm": "none",
+      "mainPid": 27328,
+      "guardPid": 59196,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15023,
+      "hung": true,
+      "mainAliveWhenHung": true,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "27328(ppid=66012):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "58748(ppid=27328):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-rQclN2\" --field-trial-handle=2684,i,1734129188365250439,9440020077182358789,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2688,i,4038603664287182166,18404055760797338659,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=2752 /prefetch:11",
+        "50352(ppid=27328):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=node.mojom.NodeService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-rQclN2\" --field-trial-handle=2684,i,1734129188365250439,9440020077182358789,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2688,i,4038603664287182166,18404055760797338659,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=4520 /prefetch:14",
+        "59196(ppid=27328):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 50352 -TargetPid 27328 -JobName kanban-clihost-27328",
+        "60064(ppid=27328):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"%TEMP%\\kb-qhp-user-rQclN2\" --app-path=\"C:\\project2\\kb98\\t109\\apps\\desktop\" --no-sandbox --no-zygote --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-port=0 --allow-pre-commit-input --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=148216318372 --field-trial-handle=2684,i,1734129188365250439,9440020077182358789,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2688,i,4038603664287182166,18404055760797338659,4 --trace-process-track-uuid=3190708991934122588 --mojo-platform-channel-handle=4588 /prefetch:1",
+        "48928(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 27328 -or $_.ProcessId -eq 27328 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 27328*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:21:10.350+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:20:55.903+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":27328,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:21:10.350+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=8ms\"}"
+      ]
+    },
+    {
+      "round": 28,
+      "arm": "unref-and-destroy",
+      "mainPid": 64976,
+      "guardPid": 36600,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15049,
+      "hung": true,
+      "mainAliveWhenHung": true,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "42572(ppid=64976):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-sEbx0A\" --field-trial-handle=2592,i,6976627177016116588,2747534161907274492,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2600,i,1640083457265639544,12415160434040829433,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=2752 /prefetch:11",
+        "61208(ppid=64976):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=node.mojom.NodeService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-sEbx0A\" --field-trial-handle=2592,i,6976627177016116588,2747534161907274492,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2600,i,1640083457265639544,12415160434040829433,4 --trace-process-track-uuid=3190708990060038890 --mojo-platform-channel-handle=3312 /prefetch:14",
+        "42488(ppid=64976):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=renderer --user-data-dir=\"%TEMP%\\kb-qhp-user-sEbx0A\" --app-path=\"C:\\project2\\kb98\\t109\\apps\\desktop\" --no-sandbox --no-zygote --disable-back-forward-cache --disable-background-timer-throttling --disable-breakpad --force-color-profile=srgb --remote-debugging-port=0 --allow-pre-commit-input --video-capture-use-gpu-memory-buffer --lang=zh-CN --device-scale-factor=1 --num-raster-threads=4 --enable-main-frame-before-activation --renderer-client-id=6 --launch-time-ticks=148267403480 --field-trial-handle=2592,i,6976627177016116588,2747534161907274492,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2600,i,1640083457265639544,12415160434040829433,4 --trace-process-track-uuid=3190708991934122588 --mojo-platform-channel-handle=3832 /prefetch:1",
+        "62820(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 64976 -or $_.ProcessId -eq 64976 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 64976*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 36600,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:21:58.126+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=10ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:21:47.269+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":64976,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:21:58.126+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=10ms\"}"
+      ]
+    },
+    {
+      "round": 29,
+      "arm": "none",
+      "mainPid": 51364,
+      "guardPid": 49072,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 10678,
+      "hung": false,
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:22:49.518+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=11ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:22:30.567+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":51364,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:22:49.518+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=11ms\"}"
+      ]
+    },
+    {
+      "round": 30,
+      "arm": "unref-and-destroy",
+      "mainPid": 58460,
+      "guardPid": 64640,
+      "guardExitCodeBeforeClose": null,
+      "elapsedMs": 15024,
+      "hung": true,
+      "mainAliveWhenHung": true,
+      "guardAliveWhenHung": true,
+      "childrenWhenHung": [
+        "58460(ppid=56680):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\"  \"-r\" \"C:\\project2\\kb98\\t109\\node_modules\\playwright-core\\lib\\server\\electron\\loader.js\" \"--inspect=0\" \"--remote-debugging-port=0\" \"C:\\project2\\kb98\\t109\\apps\\desktop\"",
+        "62196(ppid=58460):electron.exe:\"C:\\project2\\kb98\\t109\\node_modules\\electron\\dist\\electron.exe\" --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=none --user-data-dir=\"%TEMP%\\kb-qhp-user-OcXqGu\" --field-trial-handle=2772,i,10427513263779001275,3940694402090017513,262144 --enable-features=AllowWindowCaptureExclusionInRemoteSessions,CDPScreenshotNewSurface,PdfUseShowSaveFilePicker --disable-features=AimEnabled,AutoDeElevate,AvoidCorsURLLoaderRestartOnRedirect,AvoidUnnecessaryBeforeUnloadCheckSync,BlockOriginHeaderModificationOnRedirect,DestroyProfileOnBrowserClose,DialMediaRouteProvider,DropInputEventsWhilePaintHolding,GlobalMediaControls,HttpsUpgrades,LensOverlay,LocalNetworkAccessChecks,MediaRouter,NetworkServiceSandbox,NetworkTimeServiceQuerying,OptimizationHints,PaintHolding,ScreenAIOCREnabled,SpareRendererForSitePerProcess,ThirdPartyStoragePartitioning,TraceSiteInstanceGetProcessCreation,Translate,msEdgeUpdateLaunchServicesPreferredVersion,msForceBrowserSignIn --variations-seed-version --pseudonymization-salt-handle=2792,i,2698820912436418991,17889211560546179820,4 --trace-process-track-uuid=3190708989122997041 --mojo-platform-channel-handle=3052 /prefetch:11",
+        "64640(ppid=58460):powershell.exe:powershell.exe -NoProfile -ExecutionPolicy Bypass -File %TEMP%\\kanban-job-guard.ps1 -MemberPid 66244 -TargetPid 58460 -JobName kanban-clihost-58460",
+        "17136(ppid=52976):powershell.exe:powershell.exe -NoProfile -NonInteractive -Command \"Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq 58460 -or $_.ProcessId -eq 58460 -or ($_.CommandLine -and $_.CommandLine -like '*-TargetPid 58460*') } | ForEach-Object { \\\"$($_.ProcessId)(ppid=$($_.ParentProcessId)):$($_.Name):$($_.CommandLine)\\\" }\""
+      ],
+      "activeResourcesBefore": [
+        "PipeWrap",
+        "PipeWrap",
+        "ProcessWrap",
+        "PipeWrap"
+      ],
+      "guardActionResult": {
+        "matchedCount": 1,
+        "matched": [
+          {
+            "pid": 64640,
+            "exitCode": null,
+            "file": "powershell.exe",
+            "unrefed": true,
+            "stderrDestroyed": true,
+            "killed": false,
+            "hadStderr": true
+          }
+        ],
+        "totalHandles": 4
+      },
+      "activeResourcesAfterAction": [
+        "PipeWrap",
+        "PipeWrap",
+        "PipeWrap"
+      ],
+      "shutdownLogLine": "{\"ts\":\"2026-12-03T11:23:24.479+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=7ms\"}",
+      "tailLogsWhenSlowOrHung": [
+        "{\"ts\":\"2026-12-03T11:23:05.416+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"main\",\"message\":\"启动横幅\",\"ctx\":{\"app\":\"@kanban/desktop\",\"electron\":\"44.10.2\",\"node\":\"24.22.2\",\"chrome\":\"152.0.7977.169\",\"platform\":\"win32\",\"pid\":58460,\"level\":\"info\",\"cliCodex\":false,\"cliClaude\":false,\"cliOpencode\":false}}",
+        "{\"ts\":\"2026-12-03T11:23:24.479+08:00\",\"level\":\"info\",\"source\":\"main\",\"scope\":\"lifecycle\",\"message\":\"退出序列完成：settled=true sessions=1 elapsed=7ms\"}"
+      ]
+    }
+  ]
+}
