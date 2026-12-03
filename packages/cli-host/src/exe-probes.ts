@@ -1,4 +1,4 @@
-// 用途：exe 解析链共享探测件（#49 spec #40 F 节；arch C4 起兼作链骨架的真实探测实现）—— npm root -g / where|which / 本地 vendored 探测可注入替换（密封测试），路径去重归一共用；与各 resolve*Exe 的采纳条件保持一致（存在才收）
+// 用途：exe 解析链共享探测件 —— npm root -g / where|which / 本地 vendored 探测可注入替换（密封测试）
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
@@ -31,17 +31,4 @@ export function lookupAllPathLines(name: string): string[] {
   } catch {
     return [];
   }
-}
-
-/** 路径去重（win32 大小写不敏感 + 斜杠方向归一为比较键；保留首个出现的原形） */
-export function dedupePaths(paths: string[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const p of paths) {
-    const key = p.toLowerCase().replace(/\//g, "\\");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(p);
-  }
-  return out;
 }

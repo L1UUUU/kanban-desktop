@@ -1,6 +1,6 @@
 // 用途：三区布局组件冒烟 —— 顶栏/侧栏三分组/聊天区占位在 jsdom 中可见（无 window.api 时降级不崩溃）+ 顶部 banner 叠加顺序规则（#42/spec G/F18）；#63 设置面板取消归档 → 侧栏行回默认列表显示已断开（AppShell 全接线）
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { App, AppShell } from "./App";
 import type { ChatController } from "./features/chat/use-chat";
 import type { ChatTransport } from "./lib/kanban-api";
@@ -38,9 +38,7 @@ describe("App 三区布局骨架（原型一致项 1）", () => {
     expect(screen.getAllByText(/运行信息不可用|运行信息：/).length).toBeGreaterThan(0);
   });
 
-  it("生产装配停止残留扫描（#105）：App 挂载不调用 invokeResidue / onAppEvent，不渲染 residue-banner", async () => {
-    const invokeResidue = vi.fn();
-    const onAppEvent = vi.fn(() => () => undefined);
+  it("残留扫描已移除（#106）：App 挂载不依赖旧残留桥，也不渲染 residue-banner", async () => {
     window.api = {
       getAppInfo: async () => ({
         app: "kanban-desktop",
@@ -54,8 +52,6 @@ describe("App 三区布局骨架（原型一致项 1）", () => {
       }),
       invoke: async () => ({ ok: true, projects: [], sessions: [], currentProjectId: null }),
       invokeModels: async () => ({ ok: true, models: [] }),
-      invokeResidue,
-      onAppEvent,
       onChatEvent: () => () => undefined,
       onTerminalEvent: () => () => undefined,
       onTrackerEvent: () => () => undefined,
@@ -67,8 +63,6 @@ describe("App 三区布局骨架（原型一致项 1）", () => {
       await act(async () => {
         await new Promise((r) => setTimeout(r, 0));
       });
-      expect(invokeResidue).not.toHaveBeenCalled();
-      expect(onAppEvent).not.toHaveBeenCalled();
       expect(screen.queryByTestId("residue-banner")).toBeNull();
     } finally {
       cleanup();

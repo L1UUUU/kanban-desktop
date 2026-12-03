@@ -187,7 +187,7 @@ describe("buildWorkerEnv（issue #73 env 显式化）", () => {
     expect(env).toEqual({ KANBAN_CLAUDE_BIN: "user-claude", KANBAN_DATA_DIR: "C:\\ud" });
   });
 
-  it("纯函数不突变 base：Main 进程 env 保持干净（residue 枚举只剩 manualOverride 单路）", () => {
+  it("纯函数不突变 base：Main 进程 env 保持干净", () => {
     const base: NodeJS.ProcessEnv = { KANBAN_CODEX_BIN: "user-set" };
     buildWorkerEnv({ dataDir: "C:\\ud", codexExe: "C:\\cx.exe" }, base);
     expect(base).toEqual({ KANBAN_CODEX_BIN: "user-set" });

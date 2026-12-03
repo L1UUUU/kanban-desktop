@@ -1,7 +1,7 @@
 // 用途：阶段 4 验收截图编排（issue #50 / spec #40 I 节验证要求）—— Fake 链路注入目标状态后截图存 docs/acceptance/stage4/screenshots/，
-// 逐条覆盖原型 stage4-polish-ui.prototype.html 四演示 tab 必须一致项（I-1 Diff 头部/文件行/行级红绿、I-2 错误卡五类、
-// I-3 恢复条三态、I-4 残留通知条+进程表、I-5 侧栏第四入口激活态）；断言随截图进行，兼作关键交互实测记录；
-// 深度交互断言引用既有 diff / error-cards / resume-banner / residue 四 spec 用例结果，本 spec 不重复造轮子。
+// 逐条覆盖原型 stage4-polish-ui.prototype.html 必须一致项（I-1 Diff 头部/文件行/行级红绿、I-2 错误卡五类、
+// I-3 恢复条三态、I-5 侧栏第四入口激活态；I-4 残留通知条已随 #106 退役删除）；断言随截图进行，兼作关键交互实测记录；
+// 深度交互断言引用既有 diff / error-cards / resume-banner 三 spec 用例结果，本 spec 不重复造轮子。
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -50,22 +50,6 @@ function makeChatFixture(name: string): { userData: string; repoDir: string; roo
   const repoDir = join(root, name);
   mkdirSync(join(repoDir, ".git"), { recursive: true });
   return { userData, repoDir, roots: [userData, root] };
-}
-
-/** 残留种子 JSON（与 residue.spec.ts 同形；pid 独立值避免与真实进程混淆；第三条为「疑似」回落行——不精确匹配、默认不勾选） */
-const SEED_PROCESSES = [
-  { pid: 31432, exePath: "C:\\fake-npm\\@openai\\codex\\codex.exe", startedAt: "2026-11-09T01:12:00.000Z", sessionTitle: "实现 Diff 解析" },
-  { pid: 32004, exePath: "C:\\fake-npm\\opencode-ai\\bin\\opencode.exe", startedAt: null, sessionTitle: null },
-  { pid: 32512, exePath: "C:\\fake-npm\\@openai\\codex\\codex.exe", startedAt: null, sessionTitle: null, suspectedSessionTitle: "修复启动崩溃" },
-];
-
-/** 建残留种子 fixture：种子 JSON 落独立临时目录 */
-function makeResidueFixture(): { userData: string; seedPath: string; roots: string[] } {
-  const userData = mkdtempSync(join(tmpdir(), "kb-s4-shot-user-"));
-  const seedDir = mkdtempSync(join(tmpdir(), "kb-s4-shot-seed-"));
-  const seedPath = join(seedDir, "residue.json");
-  writeFileSync(seedPath, JSON.stringify(SEED_PROCESSES), "utf8");
-  return { userData, seedPath, roots: [userData, seedDir] };
 }
 
 /** 启动应用（Fake 演示链路：真实 CLI 回落 Fake；userData 隔离；pickDir 可指定；extraEnv 透传注入钩子） */
@@ -346,46 +330,6 @@ test("I-3 恢复条失败流转：失败原因 + 重试 + 复制错误详情（�
     await expect(banner).toHaveCount(0, { timeout: 15_000 });
     await expect(second.win.getByText("空闲").first()).toBeVisible({ timeout: 15_000 });
     await closeApp(second.app);
-  } finally {
-    for (const r of roots) await rmBestEffort(r);
-  }
-});
-
-test("I-4 残留通知条 + 进程表：警示条 + 五列表 + 默认勾选 + 确认式清理实测", async () => {
-  // #105（DECISIONS §7 / §8）：生产装配已停止整机 CLI 残留扫描与顶部横幅；本用例留待 #106 随停用代码删除
-  test.skip(true, "#105 生产装配已停止整机 CLI 残留扫描与顶部横幅；本用例留待 #106 随停用代码删除");
-  const { userData, seedPath, roots } = makeResidueFixture();
-  try {
-    const { app, win } = await launchApp(userData, undefined, { KANBAN_TEST_RESIDUE_JSON: seedPath });
-    const banner = win.getByTestId("residue-banner");
-    await expect(banner).toBeVisible({ timeout: 15_000 });
-    await expect(banner).toContainText("检测到 3 个疑似残留 CLI 进程");
-    await expect(banner).toContainText("清理前请确认它们不是你自己打开的");
-
-    // 进程表（原型 d4 pid-table：勾选/PID/进程/启动时间/关联记录）+ 默认勾选规则（仅精确匹配勾、无记录与疑似回落不勾）
-    const row1 = win.getByTestId("residue-row-31432");
-    await expect(row1).toContainText("31432");
-    await expect(row1).toContainText("codex.exe");
-    await expect(row1).toContainText("会话「实现 Diff 解析」");
-    const row2 = win.getByTestId("residue-row-32004");
-    await expect(row2).toContainText("无会话记录");
-    const row3 = win.getByTestId("residue-row-32512");
-    await expect(row3).toContainText("疑似上次会话「修复启动崩溃」");
-    await expect(win.getByLabel("勾选 PID 31432")).toBeChecked();
-    await expect(win.getByLabel("勾选 PID 32004")).not.toBeChecked();
-    await expect(win.getByLabel("勾选 PID 32512")).not.toBeChecked();
-    await shot(win, SHOT_DIR, "14-residue-banner-table.png");
-
-    // 清理实测：补勾无记录与疑似回落行 → 「清理选中」→ fake kill 全 killed → 表清空、条消失
-    // （「忽略本次」交互由 residue.spec.ts 用例 1 覆盖，此处不重复）
-    await win.getByLabel("勾选 PID 32004").check();
-    await win.getByLabel("勾选 PID 32512").check();
-    await win.getByRole("button", { name: "清理选中" }).click();
-    await expect(banner).toBeHidden({ timeout: 15_000 });
-    await expect(win.getByTestId("residue-row-31432")).toHaveCount(0);
-    await expect(win.getByTestId("residue-row-32004")).toHaveCount(0);
-    await expect(win.getByTestId("residue-row-32512")).toHaveCount(0);
-    await closeApp(app);
   } finally {
     for (const r of roots) await rmBestEffort(r);
   }

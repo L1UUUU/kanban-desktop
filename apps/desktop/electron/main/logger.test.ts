@@ -232,9 +232,9 @@ describe("时间戳本地时区（用户可读）", () => {
 describe("child 派生与启动横幅（验收 4，spec D 节）", () => {
   it("child(scope) 固定 scope 直写", () => {
     const { fs, logger } = bench();
-    logger.child("residue").log("error", "检测失败");
+    logger.child("session").log("error", "检查失败");
     const [entry] = readEntries(fs, MAIN);
-    expect(entry).toMatchObject({ level: "error", scope: "residue", message: "检测失败" });
+    expect(entry).toMatchObject({ level: "error", scope: "session", message: "检查失败" });
   });
 
   it("正常路径横幅严格首条：info + 全字段（版本/平台/pid/生效级别/三 CLI exe 覆盖布尔）", () => {

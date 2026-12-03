@@ -1,7 +1,6 @@
-// 用途：claude exe 解析链差异声明（arch C4）—— manual→env→npm 全局→where/which 的链骨架单源在 ../exe-chain，此处只声明 claude 的候选步（npm 全局布局 + PATH 兜底过滤）；对外 resolve/listCandidates 签名保持
+// 用途：claude exe 解析链差异声明（arch C4）—— manual→env→npm 全局→where/which 的链骨架单源在 ../exe-chain，此处只声明 claude 的候选步（npm 全局布局 + PATH 兜底过滤）
 import path from "node:path";
-import { listExeChainCandidates, npmGlobalExeStep, pathLookupExeStep, resolveExeChain, type ExeChainSpec } from "../exe-chain";
-import type { ExeCandidateProbes } from "../exe-probes";
+import { npmGlobalExeStep, pathLookupExeStep, resolveExeChain, type ExeChainSpec } from "../exe-chain";
 
 /** 解析优先级：手动覆盖（config cliExe.claude）→ env KANBAN_CLAUDE_BIN → npm 全局 bin/claude.exe → where/which 显式解析 */
 export interface ClaudeExeOptions {
@@ -41,9 +40,4 @@ export const CLAUDE_EXE_CHAIN: ExeChainSpec = {
 /** 解析 claude 真实 exe：找不到时抛 ExeNotFoundError（含已尝试路径与覆盖方法，失败可定位）。spec G：本函数所有分支都返回「显式绝对路径」，claude 兜底回退 PATH 在产品中不可用 */
 export function resolveClaudeExe(options: ClaudeExeOptions = {}): string {
   return resolveExeChain(CLAUDE_EXE_CHAIN, options);
-}
-
-/** claude 解析链全量候选路径并集（#49 残留检测的 exe 匹配粒度；与 resolveClaudeExe 自同一条链派生） */
-export function listClaudeExeCandidates(options: ClaudeExeOptions & ExeCandidateProbes = {}): string[] {
-  return listExeChainCandidates(CLAUDE_EXE_CHAIN, options);
 }

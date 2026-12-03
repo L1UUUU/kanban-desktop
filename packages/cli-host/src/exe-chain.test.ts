@@ -1,4 +1,4 @@
-// 用途：exe 解析链骨架直测（arch C4）—— 链顺序（manual→env→步序首个命中）、候选并集与 resolve 同链派生、三类步工厂的探测注入与过滤、结果缓存命中/失败可重试、spawn 阶段错误映射单点与注册表一致性；探测全部经注入替换，不触真实子进程
+// 用途：exe 解析链骨架直测（arch C4）—— 链顺序（manual→env→步序首个命中）、三类步工厂的探测注入与过滤、结果缓存命中/失败可重试、spawn 阶段错误映射单点与注册表一致性；探测全部经注入替换，不触真实子进程
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AdapterError, ExeNotFoundError } from "./adapter";
 import {
   ExeResolveCache,
-  listExeChainCandidates,
   mapSpawnFailure,
   npmGlobalExeStep,
   pathLookupExeStep,
@@ -122,39 +121,8 @@ describe("resolveExeChain（链顺序）", () => {
   });
 });
 
-describe("listExeChainCandidates（并集与 resolve 同链派生）", () => {
-  it("各步存在候选全收（PATH 多行）、链序拼接、去重（win32 大小写/斜杠归一）", () => {
-    const manual = touch(join("m", "fake.exe"));
-    const npmRoot = mkdtempSync(join(tmpdir(), "kb-exe-chain-npm-"));
-    tmpRoots.push(npmRoot);
-    const npmExe = join(npmRoot, "fake-pkg", "bin", "fake.exe");
-    mkdirSync(join(npmExe, ".."), { recursive: true });
-    writeFileSync(npmExe, "", "utf8");
-    const where1 = "C:\\tools\\FAKE.EXE";
-    const shim = "C:\\shim\\fake.cmd";
-    const got = listExeChainCandidates(chainA(), {
-      manualOverride: manual,
-      npmRoot: () => npmRoot,
-      pathLookup: () => [npmExe.replace(/\\/g, "/"), where1, shim],
-    });
-    const norm = (p: string): string => p.toLowerCase().replace(/\//g, "\\");
-    // 斜杠异形 npmExe 去重只留步序首见原形；.cmd shim 不收
-    expect(got.map(norm)).toEqual([norm(manual), norm(npmExe), norm(where1)]);
-  });
-
-  it("manual/env 路径不存在不入并集（与 resolve 采纳条件一致——同一条链）", () => {
-    expect(
-      listExeChainCandidates(chainA(), {
-        manualOverride: "C:\\no\\such.exe",
-        npmRoot: () => "C:\\definitely\\missing",
-        pathLookup: () => [],
-      }),
-    ).toEqual([]);
-  });
-});
-
 describe("步工厂（探测注入与过滤）", () => {
-  it("pathLookupExeStep：resolve 取首个 adopt 行、并集全收 adopt 行（单一谓词，两出口条件一致——arch D4）", () => {
+  it("pathLookupExeStep：resolve 取首个 adopt 行", () => {
     const step = pathLookupExeStep({
       name: "fake",
       adopt: (line) => !line.toLowerCase().endsWith(".cmd"),
@@ -162,7 +130,6 @@ describe("步工厂（探测注入与过滤）", () => {
     const lines = ["/bin/fake", "/bin/fake.exe", "/bin/fake.cmd"];
     const inj = { pathLookup: () => lines };
     expect(step.resolveFirst(inj)).toEqual({ hit: "/bin/fake", miss: "where/which 未解析到 fake 可执行文件（.cmd shim 不采用）" });
-    expect(step.listAll(inj)).toEqual(["/bin/fake", "/bin/fake.exe"]);
   });
 
   it("probeExeStep：miss 缺省时未命中静默不记；声明时记入已尝试", () => {
@@ -172,14 +139,6 @@ describe("步工厂（探测注入与过滤）", () => {
     expect(loud.resolveFirst({})).toEqual({ hit: null, miss: "特定位 X 不存在" });
     const hit = probeExeStep({ probe: () => "C:\\x\\fake.exe", miss: "特定位 X 不存在" });
     expect(hit.resolveFirst({})).toEqual({ hit: "C:\\x\\fake.exe" });
-    expect(hit.listAll({})).toEqual(["C:\\x\\fake.exe"]);
-    expect(silent.listAll({})).toEqual([]);
-  });
-
-  it("npmGlobalExeStep：list 模式探测失败静默无候选（miss 仅 resolve 模式记录）", () => {
-    const step = npmGlobalExeStep({ layout: (root) => join(root, "x.exe"), miss: (_r, c) => `npm 全局 ${c} 不存在` });
-    const inj = { npmRoot: () => { throw new Error("nope"); } };
-    expect(step.listAll(inj)).toEqual([]);
   });
 });
 

@@ -1,8 +1,7 @@
-// 用途：opencode exe 解析链差异声明（arch C4）—— 链骨架单源在 ../exe-chain，此处只声明 opencode 特有步（npm 全局优先于原生安装的步序 + PATH 兜底过滤）；对外 resolve/listCandidates 签名保持
+// 用途：opencode exe 解析链差异声明（arch C4）—— 链骨架单源在 ../exe-chain，此处只声明 opencode 特有步（npm 全局优先于原生安装的步序 + PATH 兜底过滤）
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { listExeChainCandidates, npmGlobalExeStep, pathLookupExeStep, probeExeStep, resolveExeChain, type ExeChainSpec } from "../exe-chain";
-import type { ExeCandidateProbes } from "../exe-probes";
+import { npmGlobalExeStep, pathLookupExeStep, probeExeStep, resolveExeChain, type ExeChainSpec } from "../exe-chain";
 
 /** 解析优先级：手动覆盖（config cliExe.opencode）→ env KANBAN_OPENCODE_BIN → npm 全局 → 原生安装目录 → where/which 显式解析 */
 export interface OpenCodeExeOptions {
@@ -44,9 +43,4 @@ export const OPENCODE_EXE_CHAIN: ExeChainSpec = {
 /** 解析 opencode 真实 exe：找不到时抛 ExeNotFoundError（含已尝试路径与覆盖方法，失败可定位）；npm 与原生安装的优先级依据见 OPENCODE_EXE_CHAIN 注释 */
 export function resolveOpenCodeExe(options: OpenCodeExeOptions = {}): string {
   return resolveExeChain(OPENCODE_EXE_CHAIN, options);
-}
-
-/** opencode 解析链全量候选路径并集（#49 残留检测的 exe 匹配粒度；与 resolveOpenCodeExe 自同一条链派生） */
-export function listOpenCodeExeCandidates(options: OpenCodeExeOptions & ExeCandidateProbes = {}): string[] {
-  return listExeChainCandidates(OPENCODE_EXE_CHAIN, options);
 }

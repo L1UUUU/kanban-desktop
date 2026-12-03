@@ -1,6 +1,6 @@
-// 用途：claude PATH 采纳谓词表驱动直测（arch D4）—— win32/posix × 后缀形态全组合纯函数验证（平台为显式入参，win32 本机可钉住 posix 分支）；另验链声明把 pathLookup 行统一经该谓词出口（resolve 首个采纳行与并集同条件）
+// 用途：claude PATH 采纳谓词表驱动直测（arch D4）—— win32/posix × 后缀形态全组合纯函数验证（平台为显式入参，win32 本机可钉住 posix 分支）；另验链声明把 pathLookup 行统一经该谓词出口
 import { describe, expect, it } from "vitest";
-import { adoptClaudePathLine, listClaudeExeCandidates, resolveClaudeExe } from "./exe";
+import { adoptClaudePathLine, resolveClaudeExe } from "./exe";
 
 describe("adoptClaudePathLine（平台感知采纳谓词单源）", () => {
   it.each([
@@ -21,14 +21,13 @@ describe("adoptClaudePathLine（平台感知采纳谓词单源）", () => {
   });
 });
 
-describe("claude 链 PATH 兜底接线（resolve 与并集同一谓词出口）", () => {
-  it("pathLookup 行按平台谓词统一过滤：resolve 命中首个采纳行、并集全收采纳行", () => {
+describe("claude 链 PATH 兜底接线（resolve 经平台谓词出口）", () => {
+  it("pathLookup 行按平台谓词统一过滤：resolve 命中首个采纳行", () => {
     const lines = ["/usr/local/bin/claude", "C:\\tools\\claude.exe", "C:\\shim\\claude.cmd"];
     // 期望值直接由谓词推导：本测试钉「链出口与谓词一致」，谓词本身由上方表驱动钉死
     const adopted = lines.filter((line) => adoptClaudePathLine(process.platform, line));
     // manualOverride: null 满足弱类型公共属性要求（真实语义：无手动覆盖）
     const probes = { manualOverride: null, npmRoot: () => "C:\\definitely\\missing", pathLookup: () => lines };
     expect(resolveClaudeExe(probes)).toBe(adopted[0]);
-    expect(listClaudeExeCandidates(probes)).toEqual(adopted);
   });
 });

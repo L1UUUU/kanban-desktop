@@ -1,10 +1,9 @@
-// 用途：codex exe 解析链差异声明（arch C4）—— 链骨架单源在 ../exe-chain，此处只声明 codex 特有步（npm 全局 vendored 布局 + 本地 node_modules vendored）；vendored 布局与版本读取保留在本模块，对外签名保持
+// 用途：codex exe 解析链差异声明（arch C4）—— 链骨架单源在 ../exe-chain，此处只声明 codex 特有步（npm 全局 vendored 布局 + 本地 node_modules vendored）；vendored 布局与版本读取保留在本模块
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { listExeChainCandidates, npmGlobalExeStep, probeExeStep, resolveExeChain, type ExeChainSpec } from "../exe-chain";
-import type { ExeCandidateProbes } from "../exe-probes";
+import { npmGlobalExeStep, probeExeStep, resolveExeChain, type ExeChainSpec } from "../exe-chain";
 
 /** 解析优先级：手动覆盖（config）→ env KANBAN_CODEX_BIN → npm 全局 vendored exe → 本地 node_modules */
 export interface CodexExeOptions {
@@ -64,9 +63,4 @@ export function readCodexVersion(exe: string): string | null {
   } catch {
     return null;
   }
-}
-
-/** codex 解析链全量候选路径并集（#49 残留检测的 exe 匹配粒度；与 resolveCodexExe 自同一条链派生：存在才收） */
-export function listCodexExeCandidates(options: CodexExeOptions & ExeCandidateProbes = {}): string[] {
-  return listExeChainCandidates(CODEX_EXE_CHAIN, options);
 }

@@ -28,7 +28,6 @@ const LUNA = { ...usableModelEntry(LUNA_ID), display_name: "GPT-6 Luna" };
 
 type Bridge = {
   invoke: (req: unknown) => Promise<Record<string, unknown>>;
-  invokeResidue: (req: unknown) => Promise<unknown>;
   getAppInfo: () => Promise<{ configPath: string; bootDraftCli?: string }>;
 };
 
@@ -94,17 +93,15 @@ test("打包产物（--user-data-dir、无 KANBAN_USER_DATA）：生产装配未
     expect(normalize(rendererInfo.configPath).toLowerCase().startsWith(normalize(userDataDir).toLowerCase())).toBe(true);
     expect(rendererInfo.bootDraftCli).toBeUndefined();
 
-    // 核对 2：生产主进程未注册 residue:ipc 处理器（直接调用必报错，且无顶部残留警告）
-    const residueInvokeErr = await win.evaluate(async () => {
-      try {
-        await (window as unknown as { api?: Bridge }).api!.invokeResidue({ channel: "residue:detect" });
-        return null;
-      } catch (e) {
-        return e instanceof Error ? e.message : String(e);
-      }
+    // 核对 2：preload 桥已彻底移除 invokeResidue / onAppEvent，且无顶部残留警告
+    const bridgeResidueSurface = await win.evaluate(() => {
+      const api = (window as unknown as { api?: Record<string, unknown> }).api ?? {};
+      return {
+        hasInvokeResidue: "invokeResidue" in api,
+        hasOnAppEvent: "onAppEvent" in api,
+      };
     });
-    expect(residueInvokeErr).toBeTruthy();
-    expect(residueInvokeErr).toContain("No handler registered");
+    expect(bridgeResidueSurface).toEqual({ hasInvokeResidue: false, hasOnAppEvent: false });
     await expect(win.getByTestId("residue-banner")).toHaveCount(0);
 
     // 注册项目 → 启动前已有外部 CLI，核对无会话、无需求、无警告
@@ -174,8 +171,8 @@ test("打包产物（--user-data-dir、无 KANBAN_USER_DATA）：生产装配未
             envKanbanUserData: isolation.envKanbanUserData,
             configPath: rendererInfo.configPath,
           },
-          residueUnwired: {
-            invokeResidueError: residueInvokeErr,
+          residueRemoved: {
+            bridgeResidueSurface,
             residueBannerCount: 0,
             residueLogCount: residueLogs.length,
           },

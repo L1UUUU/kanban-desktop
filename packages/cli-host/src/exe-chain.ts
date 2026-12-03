@@ -1,12 +1,11 @@
-// 用途：exe 解析链骨架单源（arch C4）—— manual 覆盖→env→CLI 特有步序的 resolve 与候选并集从同一条链派生（采纳条件天然一致）；npm 全局 / PATH 兜底 / 单探测三类步工厂；解析结果缓存与 spawn 阶段错误映射（ExeNotFoundError→E_SPAWN_NOT_FOUND）单实现，三 CLI 与三个消费方共用
+// 用途：exe 解析链骨架单源（arch C4）—— manual 覆盖→env→CLI 特有步序的 resolve 骨架；npm 全局 / PATH 兜底 / 单探测三类步工厂；解析结果缓存与 spawn 阶段错误映射（ExeNotFoundError→E_SPAWN_NOT_FOUND）单实现
 import { existsSync } from "node:fs";
 import { AdapterError, ExeNotFoundError } from "./adapter";
-import { dedupePaths, lookupAllPathLines, npmRootGlobal, type ExeCandidateProbes } from "./exe-probes";
+import { lookupAllPathLines, npmRootGlobal, type ExeCandidateProbes } from "./exe-probes";
 
-/** exe 解析链步（骨架原子）：resolveFirst 探测首个存在候选（miss 为未命中时的已尝试描述，缺省不记入错误消息）；listAll 探测本步全部存在候选（并集按步序拼接） */
+/** exe 解析链步（骨架原子）：resolveFirst 探测首个存在候选（miss 为未命中时的已尝试描述，缺省不记入错误消息） */
 export interface ExeChainStep {
   resolveFirst(injection: ExeCandidateProbes): { hit: string | null; miss?: string };
-  listAll(injection: ExeCandidateProbes): string[];
 }
 
 /** exe 解析链差异声明（arch C4）：各 CLI 只声明 envVar 与 manual/env 之后的候选步序（npm 全局布局 / CLI 特定位 / PATH 兜底等）；manual→env→steps→错误拼装的骨架单源执行 */
@@ -50,16 +49,6 @@ export function resolveExeChain(spec: ExeChainSpec, options: ExeChainOptions = {
   );
 }
 
-/** 解析链全量候选路径并集（#49 残留检测的 exe 匹配粒度）：与 resolveExeChain 自同一条链派生（存在才收），按链序去重 */
-export function listExeChainCandidates(spec: ExeChainSpec, options: ExeChainOptions = {}): string[] {
-  const paths: string[] = [];
-  if (options.manualOverride && existsSync(options.manualOverride)) paths.push(options.manualOverride);
-  const envPath = process.env[spec.envVar];
-  if (envPath && existsSync(envPath)) paths.push(envPath);
-  for (const step of spec.steps) paths.push(...step.listAll(options));
-  return dedupePaths(paths);
-}
-
 /** npm 全局步工厂（三 CLI 共用形态）：layout 自 npm 全局根计算候选 exe（null=布局落空）；miss 拼未命中描述（npm root -g 自身失败的描述由骨架统一记录） */
 export function npmGlobalExeStep(input: {
   layout: (root: string) => string | null;
@@ -75,16 +64,10 @@ export function npmGlobalExeStep(input: {
       return { hit: null, miss: `npm root -g 探测失败：${e instanceof Error ? e.message : String(e)}` };
     }
   };
-  return {
-    resolveFirst: probe,
-    listAll: (injection) => {
-      const r = probe(injection);
-      return r.hit !== null ? [r.hit] : [];
-    },
-  };
+  return { resolveFirst: probe };
 }
 
-/** PATH 兜底步工厂（where/which 只用于「找到路径」，spawn 仍直连该绝对路径）：resolve 取首个 adopt 行、并集全收 adopt 行——单一采纳谓词，resolve 与并集出口条件天然一致（arch D4：双过滤器分叉坍缩） */
+/** PATH 兜底步工厂（where/which 只用于「找到路径」，spawn 仍直连该绝对路径）：resolve 取首个 adopt 行 */
 export function pathLookupExeStep(input: {
   name: string;
   adopt: (line: string) => boolean;
@@ -96,7 +79,6 @@ export function pathLookupExeStep(input: {
       hit: lines(injection).find(input.adopt) ?? null,
       miss: `where/which 未解析到 ${input.name} 可执行文件（.cmd shim 不采用）`,
     }),
-    listAll: (injection) => lines(injection).filter(input.adopt),
   };
 }
 
@@ -106,13 +88,7 @@ export function probeExeStep(input: { probe: (injection: ExeCandidateProbes) => 
     const hit = input.probe(injection);
     return hit !== null ? { hit } : { hit: null, miss: input.miss };
   };
-  return {
-    resolveFirst: run,
-    listAll: (injection) => {
-      const r = run(injection);
-      return r.hit !== null ? [r.hit] : [];
-    },
-  };
+  return { resolveFirst: run };
 }
 
 /** exe 解析结果缓存（成功才记忆、失败不缓存可重试；各消费方持实例、实现单源——arch C4） */

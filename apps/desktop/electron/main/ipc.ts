@@ -1,4 +1,4 @@
-// 用途：Main 入站 IPC 处理器聚合 —— kanban:ipc（信封经共享工厂 + 27 子通道编译期穷尽查表，handler 按 feature 落 main/ipc/*.ts）与 memory/residue/diff/config/cli:status 五个独立单通道路由（27 子通道）（纯函数无 Electron 依赖：dialog 与 config 经 deps 注入）；#72 C1 Step2 自 775 行 route switch 巨石拆分
+// 用途：Main 入站 IPC 处理器聚合 —— kanban:ipc（信封经共享工厂 + 编译期穷尽查表，handler 按 feature 落 main/ipc/*.ts）与 memory/diff/config/models/cli:status 五个独立单通道路由（纯函数无 Electron 依赖：dialog 与 config 经 deps 注入）
 import {
   IPC_CHANNELS,
   type AutoArchiveScanSummary,
@@ -15,10 +15,6 @@ import {
   type MemoryResult,
   type ModelsRequest,
   type ModelsResult,
-  type ResidueProcess,
-  type ResidueRequest,
-  type ResidueResult,
-  type ResidueKillResult,
 } from "@kanban/ipc-schema";
 import type { CliAdapter } from "@kanban/cli-host";
 import { TrackerEngine, type TrackerChange } from "@kanban/tracker";
@@ -123,16 +119,6 @@ async function routeMemory(req: MemoryRequest, deps: MemoryIpcDeps): Promise<Mem
   }
 }
 
-// ============ #49 residue:ipc 通道（spec #40 D 节，对齐 memory:ipc 模式：单通道 + Main 入站 zod 强制校验 + 业务拒绝 ok:false+reason） ============
-
-/** residue:ipc 路由依赖（检测与终止由 index.ts 装配注入：检测为本次启动缓存的一次性结果，不重复探测）；isShuttingDown?/log? 经 EnvelopeDeps 注入 */
-export interface ResidueIpcDeps extends EnvelopeDeps {
-  /** 残留检测（返回缓存清单；spec：每次启动只检测一次，不轮询） */
-  detect(): Promise<ResidueProcess[]>;
-  /** 确认式逐 pid 终止（用户显式触发；无自动清理路径） */
-  kill(pids: number[]): Promise<ResidueKillResult[]>;
-}
-
 // ============ #43 diff:ipc 通道（spec #40 D 节，对齐 memory:ipc 独立单通道先例：入站 zod 强制校验 + 退出门闸 + 经 project store 解析 cwd） ============
 
 /** diff:ipc 路由依赖：project store（projectId → canonicalPath）+ git-diff-service 单函数（测试注入 fixture）；isShuttingDown?/log? 经 EnvelopeDeps 注入 */
@@ -140,25 +126,6 @@ export interface DiffIpcDeps extends EnvelopeDeps {
   projects: ProjectStore;
   /** 读取工作区未提交变更（生产 = git-diff-service readWorkspaceDiff 装配） */
   readWorkspaceDiff(cwd: string): Promise<WorkspaceDiff>;
-}
-
-/** 处理一条 residue:ipc 入站请求：信封经共享工厂（reason 方言 + rethrow），二通道路由（业务拒绝直达调用方，不新增全局错误码） */
-export async function handleResidueIpc(deps: ResidueIpcDeps, raw: unknown): Promise<ResidueResult> {
-  return createChannelHandler<ResidueRequest, ResidueResult, ResidueIpcDeps>(
-    { scope: IPC_CHANNELS.residue.name, schema: IPC_CHANNELS.residue.request, dialect: reasonEnvelope, catchStyle: { kind: "rethrow" } },
-    deps,
-    routeResidue,
-  )(raw);
-}
-
-/** residue 二通道路由主体 */
-async function routeResidue(req: ResidueRequest, deps: ResidueIpcDeps): Promise<ResidueResult> {
-  switch (req.channel) {
-    case "residue:detect":
-      return { ok: true, processes: await deps.detect() };
-    case "residue:kill":
-      return { ok: true, results: await deps.kill(req.pids) };
-  }
 }
 
 /** 处理一条 diff:ipc 入站请求：信封经共享工厂（code 方言 + rethrow），diff:get 经 project store 解析 cwd 后透传服务结果 */

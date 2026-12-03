@@ -26,16 +26,16 @@ export interface EnvelopeDialect<Res> {
   shuttingDown(): Res;
 }
 
-/** catch 策略三档（既有五通道行为逐字收敛，不新增分支语义）：
+/** catch 策略三档（既有通道行为逐字收敛，不新增分支语义）：
  *  adapter-passthrough = kanban：记「处理异常（code）」+ AdapterError 错误码透传 / 其余 E_INTERNAL 形状化（toError 注入构造）
- *  rethrow = memory/residue/diff：记「处理异常」后原样 rethrow（异常向 ipcMain.handle 传播的既有行为，不吞不造码）
+ *  rethrow = memory/diff：记「处理异常」后原样 rethrow（异常向 ipcMain.handle 传播的既有行为，不吞不造码）
  *  fail = config：记自定义文案并返回明确错误（配置写盘失败是用户可重试动作，不 rethrow） */
 export type EnvelopeCatch<Res> =
   | { kind: "adapter-passthrough"; toError(code: ErrorCode, message: string): Res }
   | { kind: "rethrow" }
   | { kind: "fail"; logMessage(message: string): string; toResult(message: string): Res };
 
-/** code 方言预设（kanban/diff/config 共用）：入站拒绝 E_SCHEMA / 退出门闸 E_INTERNAL；文案逐字锚点 */
+/** code 方言预设（kanban/diff/config/models 共用）：入站拒绝 E_SCHEMA / 退出门闸 E_INTERNAL；文案逐字锚点 */
 export const codeEnvelope = {
   codeWord: "E_SCHEMA",
   invalidRequest: (detail: string) => ({ ok: false as const, error: { code: "E_SCHEMA" as const, message: detail } }),
@@ -44,7 +44,7 @@ export const codeEnvelope = {
   toError: (code: ErrorCode, message: string) => ({ ok: false as const, error: { code, message } }),
 } satisfies EnvelopeDialect<unknown> & { toError(code: ErrorCode, message: string): unknown };
 
-/** reason 方言预设（memory/residue 共用）：入站拒绝 invalid-request / 退出门闸 shutting-down；文案逐字锚点 */
+/** reason 方言预设（memory 使用）：入站拒绝 invalid-request / 退出门闸 shutting-down；文案逐字锚点 */
 export const reasonEnvelope = {
   codeWord: "invalid-request",
   invalidRequest: (detail: string) => ({ ok: false as const, reason: "invalid-request" as const, detail }),
