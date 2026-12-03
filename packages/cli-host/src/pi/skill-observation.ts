@@ -33,9 +33,9 @@ export function emptySkillEvidence(): SkillTurnEvidence {
   return { match: null, loadedAt: null, turnId: null, emitted: false };
 }
 
-/** 路径比较键（Windows 不分大小写） */
+/** 路径比较键：先把反斜杠归一成 / 再小写化（跨平台一致，避免 Windows 分隔符混比静默失配） */
 function pathKey(path: string): string {
-  return process.platform === "win32" ? path.toLowerCase() : path;
+  return path.replace(/\\/g, "/").toLowerCase();
 }
 
 /** eventId：会话 + 回合 + Skill + 加载时刻（同一回合的同一次加载恒得同一 id；不同回合 / 不同 Skill 各自不同） */

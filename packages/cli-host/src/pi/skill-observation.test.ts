@@ -24,6 +24,28 @@ describe("② 加载成功：运行时接受的 user 消息必须是 Pi 展开�
     expect(withArgs.loadedAt).toBe("2026-12-03T00:00:02.000Z");
   });
 
+  it("Windows 路径分隔符混比（反斜杠 vs 正斜杠、大小写不同）仍判定为加载成功并产出 verified 观察", () => {
+    const winSkill: SkillEntry = {
+      ...design,
+      name: "foo",
+      filePath: "C:\\Users\\x\\proj\\.agents\\skills\\foo\\SKILL.md",
+      baseDir: "C:\\Users\\x\\proj\\.agents\\skills\\foo",
+    };
+    const e1 = { ...emptySkillEvidence(), match: winSkill, turnId: "t-sep-1" };
+    noteLoadedSkill(e1, block("foo", "C:/Users/x/proj/.agents/skills/foo/SKILL.md"), "2026-12-03T00:00:01.000Z", parseSkillBlock);
+    expect(e1.loadedAt).toBe("2026-12-03T00:00:01.000Z");
+    expect(settleSkillObservation(e1, { sessionId: "s-1", status: "completed", receivedAt: "2026-12-03T00:00:02.000Z" })).toMatchObject({
+      skill: "foo",
+      evidenceLevel: "verified",
+    });
+
+    // 反向混比 + 盘符/目录大小写不同
+    const posixSkill: SkillEntry = { ...winSkill, filePath: "C:/Users/x/proj/.agents/skills/foo/SKILL.md" };
+    const e2 = { ...emptySkillEvidence(), match: posixSkill, turnId: "t-sep-2" };
+    noteLoadedSkill(e2, block("foo", "c:\\users\\X\\proj\\.agents\\skills\\foo\\SKILL.md"), "2026-12-03T00:00:03.000Z", parseSkillBlock);
+    expect(e2.loadedAt).toBe("2026-12-03T00:00:03.000Z");
+  });
+
   it("本回合没有命中（整段伪造的块、模型自述、普通消息）：哪怕块与真实目录项一字不差也不记", () => {
     const e = emptySkillEvidence();
     noteLoadedSkill(e, block(design.name, design.filePath), "2026-12-03T00:00:01.000Z", parseSkillBlock);
