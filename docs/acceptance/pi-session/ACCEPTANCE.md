@@ -11,7 +11,7 @@
 | # | 验收项（工单 #100） | 结论 | 证据 |
 |---|---|---|---|
 | 1 | 走现有草稿提交接口创建 Pi 会话；真实回读会话列表与需求关联；首条未被接受时草稿可继续编辑、列表不留空记录 | **满足（A 类）；整机部分满足** | A 类 `session-lifecycle.pi.test.ts`：① 网关不可达 → 创建失败、无落库、无文件、无事件；④ 经真实 `session:create`（携带 `requirementId`）创建 → 回读 `session:list`（应用会话 id / 项目 / Pi 会话身份）与 `kanban:list`（`sessionToReq` 只含这一条、指向该需求）一一对应，首条回执丢失但已落盘时同样成立；`session-lifecycle.test.ts`（adapter 明确拒绝 / 未落盘 → 终止 + 删行回滚）。草稿保留由既有 `send-chain` / `ChatWorkspace` 创建失败用例覆盖（与 CLI 无关的共享路径）。**整机上未驱动 Pi 草稿**：Pi 不在「＋」菜单，#105 才有入口；整机 ③ 覆盖到 IPC 层 |
-| 2 | 身份登记后才转发运行时或业务事件；未登记 / 已删除 / 失效 Worker 的迟到事件不改状态、不进证据链 | **满足** | `adapter-events.test.ts` 登记守卫 3 条（未登记 SkillObservation 不进 `stage_events`、不转发）；`cli-host-client.test.ts` 代次守卫（已退出代次迟到的 event / log / 响应一律丢弃）；`pi-adapter.wiring.test.ts` 创建阶段零事件；`session-lifecycle.pi.test.ts` ②③（杀之前排队的命令随 Worker 失联被丢弃，不重发） |
+| 2 | 身份登记后才转发运行时或业务事件；未登记 / 已删除 / 失效 Worker 的迟到事件不改状态、不进证据链 | **满足** | `adapter-events.test.ts` 登记守卫 3 条（未登记 SkillObservation 不进 `stage_events`、不转发）；`cli-host-client.test.ts` 代次守卫（已退出代次迟到的 event / log / 响应一律丢弃；已登记会话在 Worker 失联后发来的 Skill 观察经真实事件泵与 tracker 验证不进 `stage_events`）；`pi-adapter.wiring.test.ts` 创建阶段零事件；`session-lifecycle.pi.test.ts` ②③（杀之前排队的命令随 Worker 失联被丢弃，不重发） |
 | 3 | 仅按已登记身份读取专用历史；Magpie 不可用仍可查看；查看前后字节一致；缺失时说明原因 | **满足** | A 类 `session-history.test.ts` 14 条（投影、活动分支、四种缺失原因、只读性）；`pi-adapter.session.test.ts`（网关关闭仍可读、SHA-256 前后一致、无新文件）。C 类用例 ①：网关关闭时重开即显示已保存回复，文件字节不变 |
 | 4 | 覆盖三种时序；两条受影响会话都结束等待并得到恢复入口；重启不自动重发 | **满足** | `session-lifecycle.pi.test.ts`（真实生命周期 + SQLite + 事件泵 + CliHostClient + 真实 SDK）三条时序，含「两条会话同时运行 → 杀 Worker → 都置断开 → 恢复 A、B 保持断开 → 对话请求数不增」；`worker-loss.test.ts`；C 类用例 ①② 的网关对话请求数断言 |
 | 5 | 两条会话并行独立；恢复走已有入口；不启用旧原生 CLI 会话 | **满足** | `pi-adapter.session.test.ts` 两条会话并行（各自会话文件 / cwd / 历史）；旧 CLI 会话路径未改动（Out of Scope） |
@@ -46,7 +46,7 @@ Worker 的定位：Electron 主进程的直接子进程里有两个 `--type=util
 | `packages/cli-host/src/pi/session-history.test.ts` | 投影（seq / 合并键 / 工具终态 / 活动分支 / 双视角转录）、四种缺失原因、只读性（字节不变、无新文件、旧版本只在内存升级） | 14 条 |
 | `packages/cli-host/src/pi/prompt-acceptance.test.ts` | 「已接受 / 已落盘」判定点 | 7 条 |
 | `apps/desktop/electron/main/worker-loss.test.ts` | 失联后未归档结构化会话置断开 + 通知；PTY 与已归档行不动 | 2 条 |
-| `apps/desktop/electron/main/cli-host-client.test.ts` | 代次守卫、迟到消息丢弃、按需重建（先等会话重新收养 / 先等 Job 残留终止完成）、失联后退出序列不挂起（本票新增 10 条，文件共 29 条） | 10 条 |
+| `apps/desktop/electron/main/cli-host-client.test.ts` | 代次守卫、迟到消息丢弃（含已登记会话在 Worker 失联后发来的 Skill 观察不进 tracker、不转发）、按需重建（先等会话重新收养 / 先等 Job 残留终止完成）、失联后退出序列不挂起（本票新增 11 条，文件共 30 条） | 11 条 |
 | `apps/desktop/electron/main/adapter-events.test.ts` | 登记守卫 | 3 条 |
 | `apps/desktop/electron/main/session-lifecycle.test.ts` | 首条回执丢失：已落盘 → 保留登记行并置断开；未落盘 / adapter 明确拒绝 → 回滚；`createHostedSessionProcesses` 落盘探针（Pi 会话文件存在 = 已落盘） | 4 条 |
 | `apps/desktop/src/features/chat/ChatWorkspace.history.test.tsx` | 选中即读回、读不回重试、恢复只重连、失联通知的界面表现 | 4 条 |

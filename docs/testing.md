@@ -179,6 +179,7 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 | stage4「I-2 补充：spawn 失败重试收敛」批次连跑 60s 超时 | 两次 Electron 冷启 + 多步交互，基础 12-14s，负载残留拉长冷启推过全局预算（NO_FOCUS=0 对照与改动无关） | 用例单独 `test.setTimeout(120_000)`（2026-11-13）；单跑绿 + 批次复跑收敛 |
 | codex B 类「权限档位 auto」两轮一绿一红（2026-11-13，0.167.0） | 模型非确定性：偶发跳过命令执行且谎报成功（rollout 无 CommandExecution、文件未写、agent 文本自称退出码 0——文件系统实证；非策略/适配层变更，sandbox_policy 与 approval_policy 均正确生效） | prompt 加「不要跳过，必须先真实执行」措辞压低跳过率（#97）；复现条件=gpt-6-luna 偶发，连续红两轮再升级为确定性手段 |
 | renderer `DetailPanel.test.tsx`「uncertain 提示条 + 确认当前阶段」`afterEach` 清理报 `ENOTEMPTY`（2026-12-02，#100 实施期间的 pre-commit） | 机器负载下的 Windows 临时目录删除竞态：断言已全部通过，挂在 `rmSync(tmpRoot, { recursive: true, force: true })`；同类裸 `rmSync` 清理在 renderer 测试里共 23 处（`ChatWorkspace.test.tsx` 12、`MemoryWorkspace.test.tsx` 5、`KanbanWorkspace.test.tsx` 4、`DetailPanel` / `RelatedSessionsArea` 各 1），与首个台账行同一类根因但 renderer 侧未加清理重试 | 串行复跑 8 过（该用例 790ms），非产品缺陷、与当次改动无交集；未改代码，由调度员登记 issue（统一补 best-effort 删除 helper）；复现条件=多 worktree 并行负载窗口 |
+| `KanbanWorkspace.test.tsx`「注册项目后：入口右侧显示当前项目名指示」5s 超时，并级联到同文件下一条用例（渲染前查询得空 `<body />`）；`session-lifecycle.test.ts` `afterEach` `rmSync` 报 `ENOTEMPTY`（2026-12-03，#100 收尾提交的 pre-commit 全量并行） | 负载型：renderer project 仍是默认 5s 超时（bae1b3d 只放宽了 node project），该轮 jsdom 环境创建占全程一半；node 侧这个文件的裸 `rmSync` 不在 bae1b3d 的清理重试覆盖内——两类都与首个台账行同源 | 串行复跑 44 过（超时用例 791ms），断言零失败、与当次暂存改动无交集；未改代码，并入上一行的清理 helper issue；复现条件=多 worktree 并行负载窗口 |
 
 新发现时追加一行并注明复现条件；连续全绿才标记「已收敛」，仍要保留根因记录。
 

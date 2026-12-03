@@ -14,7 +14,10 @@ vi.mock("electron", () => ({
 vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
 
 import { AdapterError } from "@kanban/cli-host";
+import type { AdapterEvent } from "@kanban/ipc-schema";
+import { TrackerEngine } from "@kanban/tracker";
 import { spawn } from "node:child_process";
+import { createAdapterEventHandler } from "./adapter-events";
 import { openDatabase } from "./db";
 import { createShutdownOrchestrator } from "./shutdown";
 import { SessionStore } from "./session-store";
@@ -333,6 +336,40 @@ describe("CliHostClient Worker 失联与代次（#100 / ID02）", () => {
     b.proc().emitWorkerMessage({ log: { kind: "stderr", detail: "late log" } });
     expect(events).toEqual([{ type: "session_status", sessionId: "s1", seq: 1, at: "x", status: "idle" }]);
     expect(b.workerLogs).toEqual(["before exit"]);
+  });
+
+  it("失效 Worker 迟到的 Skill 观察不进证据链：已登记会话（登记守卫会放行）在 Worker 失联后发来的 verified 观察经代次守卫丢弃——不进 tracker、不转发 renderer", () => {
+    const b = multiBench();
+    const db = openDatabase(":memory:");
+    const sessions = new SessionStore(db);
+    sessions.insert({ id: "s-reg", kind: "structured", cli: "codex", nativeSessionId: null, projectId: null, title: "t", cwd: "C:\\repo", permMode: "auto", lastActiveAt: null, archivedAt: null });
+    const engine = new TrackerEngine(db);
+    engine.restore();
+    const forwarded: AdapterEvent[] = [];
+    b.client.subscribe(createAdapterEventHandler({ sessions, engine, send: (e) => forwarded.push(e) }));
+    const observation = (eventId: string): AdapterEvent => ({
+      eventId,
+      kind: "skill",
+      sessionId: "s-reg",
+      cli: "codex",
+      skill: "design-feature",
+      stage: null,
+      requirementId: null,
+      occurredAt: "2026-12-02T10:00:00.000Z",
+      receivedAt: "2026-12-02T10:00:00.000Z",
+      seq: 1,
+      evidenceLevel: "verified",
+      source: "hook-test",
+    });
+    // 失联前：已登记会话的观察照常进证据链并转发
+    b.proc().emitWorkerMessage({ event: observation("sk-before") });
+    expect(engine.store.snapshotTables().stageEventCount).toBe(1);
+    b.proc().emitExit(1);
+    // 迟到：杀之前已排队的 Skill 观察（Worker 已死，这个回合不可能再被确认）
+    b.proc().emitWorkerMessage({ event: observation("sk-late") });
+    expect(engine.store.snapshotTables().stageEventCount).toBe(1); // 不进证据链
+    expect(forwarded.map((e) => (e as { eventId: string }).eventId)).toEqual(["sk-before"]);
+    db.close();
   });
 
   it("失联后下一条命令按需重建 Worker（新代次）：先等 onWorkerStart（Main 借此重新收养会话）再投递命令；命令发到新进程，旧进程不再被写入", async () => {
