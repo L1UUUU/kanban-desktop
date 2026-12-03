@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { startTestGateway, DEFAULT_MODEL_ID, REPLIES, textStream, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
+import { startTestGateway, DEFAULT_MODEL_ID, REPLIES, isTitleSummaryRequest, routeByPrompt, textStream, titleSummaryUnavailable, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
 import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { descendantsOf, processesWithMarker, queryNamedJob, snapshotProcesses, waitForCondition } from "./helpers/job-object";
 import { PACKAGED_EXE, PACKAGED_SKIP_REASON, launchPackagedApp, packagedAppInfo, waitForUserLog } from "./helpers/packaged-app";
@@ -41,7 +41,13 @@ async function setup(chat: ChatScript, options: { chunkDelayMs?: number } = {}):
   const repoRoot = mkdtempSync(join(tmpdir(), "kb-pipkg-repo-"));
   const repoDir = join(repoRoot, PROJECT_NAME);
   mkdirSync(join(repoDir, ".git"), { recursive: true });
-  const gw = await startTestGateway({ catalog: [usableModelEntry()], chat, chunkDelayMs: options.chunkDelayMs ?? 0 });
+  // #104 起会话首轮后还会发一次标题摘要请求：本 spec 只验证打包产物上的 Pi 冒烟，标题请求一律回 500（标题保持派生），
+  // 且不占用对话脚本的序号（routeByPrompt 按用途各自计数）
+  const gw = await startTestGateway({
+    catalog: [usableModelEntry()],
+    chat: routeByPrompt({ title: titleSummaryUnavailable(), chat }),
+    chunkDelayMs: options.chunkDelayMs ?? 0,
+  });
   const { app, win } = await launchPackagedApp(userData, { KANBAN_TEST_PICK_DIRECTORY: repoDir, KANBAN_TEST_GATEWAY_URL: gw.baseUrl });
   const appInfo = await packagedAppInfo(app);
   // 注册项目（经真实对话框入口，KANBAN_TEST_PICK_DIRECTORY 固定选择结果）
@@ -184,7 +190,8 @@ test("隔离入口发送消息：时间线显示测试网关返回的完整流�
     const events = (await readEvents()).filter((e) => e.sessionId === sessionId);
     expect(events.at(-2)?.type).toBe("turn_completed");
     expect(events.at(-1)).toMatchObject({ type: "session_status", status: "idle" });
-    const chatRequests = gw.requests().filter((r) => r.path === "/v1/chat/completions");
+    // 对话回合的请求（标题摘要请求是另一类，#104）：一次回合恰一次
+    const chatRequests = gw.requests().filter((r) => r.path === "/v1/chat/completions" && !isTitleSummaryRequest(r));
     expect(chatRequests).toHaveLength(1);
     expect(chatRequests[0].model).toBe(DEFAULT_MODEL_ID);
     expect(chatRequests[0].headers.authorization).toBe("Bearer magpie-kanban-desktop");

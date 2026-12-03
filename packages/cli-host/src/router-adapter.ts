@@ -1,7 +1,7 @@
 // 用途：AdapterRouter —— 多 CLI 分发门面：目录级四命令（createSession/listModels/listCommands/adoptSession）经 forCli(cli) 句柄按 CLI 分发并登记路由，其余 C1 会话级方法按 sessionId 路由（ipc 单 adapter 注入位不变）；「cli 缺省 → fake」兜底单点在此（arch D2）
 import { randomUUID } from "node:crypto";
 import type { AdapterEvent, ChatEvent, TranscriptEvent } from "@kanban/ipc-schema";
-import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type DisposeInput, type ResolveApprovalInput, type SendTurnInput, type SetModelInput } from "./adapter";
+import { AdapterError, type AdoptSessionInput, type AdapterCapabilities, type CliAdapter, type CliDirectory, type DisposeInput, type OneShotCall, type ResolveApprovalInput, type SendTurnInput, type SetModelInput } from "./adapter";
 import { REAL_CLI_KINDS } from "./exe-registry";
 
 /** Router 构造工厂：cli → adapter（不支持该 CLI 时抛 AdapterError） */
@@ -70,6 +70,9 @@ export class AdapterRouter implements CliAdapter {
           await dir.adoptSession(input);
           this.routing.set(input.sessionId, adapter);
         }),
+      // #104：一次性无工具模型调用（目录级命令）：有此能力的运行时原样转发，缺席时为 undefined（宿主据此明确拒绝）
+      completeOnce: dir.completeOnce && ((input: OneShotCall) => dir.completeOnce!(input)),
+      cancelCompleteOnce: dir.cancelCompleteOnce && ((callId: string) => dir.cancelCompleteOnce!(callId)),
     };
   }
 

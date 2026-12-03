@@ -5,7 +5,9 @@
 // 断开会话的历史按已登记的 Pi 会话 id 只读读回（session-history），resume 续接同一会话文件（session-runtime）。
 // 模型目录（#101，US04 / US05）：网关经发现与身份校验得到（gateway-discovery）；目录含不可用条目（资料不足 / 路由组），选择必须是目录里的可用完整 ID
 //（model-selection）——已移除 / 资料不足 / 路由组各自明确拒绝，不换模型、不回退；断开的会话可以重选模型，恢复时用新的选择。
-// 本票范围外的能力是显式的「未实现」语义：listCommands 恒空、summarizeTitle 恒 null（#103 / #104）。
+// 一次性无工具模型调用（#104，ID06）：标题摘要与需求经验提取共用 OneShotCompleter——与聊天同一网关配置对象与模型运行时，
+// 所选模型不可用即以明确原因失败、不换模型；不启动任何 CLI 进程（需求经验提取经目录级命令 completeOnce / cancelCompleteOnce 供 Main 调用）。
+// 本票范围外的能力是显式的「未实现」语义：listCommands 恒空（#103）。
 import { mkdirSync } from "node:fs";
 import type { AgentSession, AgentSessionEvent, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AdapterEvent, ChatEvent, ChatEventSeed, CommandEntry, LogKind, ModelEntry, PermMode, TranscriptEvent } from "@kanban/ipc-schema";
@@ -39,11 +41,13 @@ import { PI_ABORTED_TOOL_TEXT, classifyPiError, describeToolCall, summarizeArgs,
 import { submitPrompt } from "./prompt-acceptance";
 import { resolvePiPaths, toPiSessionId, type PiPaths } from "./session-store";
 import { loadPiHistory } from "./session-history";
+import { OneShotCompleter, settleOneShot, type OneShotCall, type OneShotOutcome } from "./one-shot-completion";
 import { openPiSession, type PiModel } from "./session-runtime";
 import { ToolGate, operationKey, type ApprovalBridge, type ToolCallRequest, type ToolPolicy } from "./tool-gate";
+import { DEFAULT_SUMMARIZE_TIMEOUT_MS, buildSummaryPrompt, buildSummaryTranscript, toTitleLine } from "../title-summarize";
 import { KernelApproval, TurnKernel, type TurnState } from "../turn-kernel";
 
-/** 能力面：Skill 信号未接（#103）、一次性摘要未接（#104）、无法枚举工具子进程 pid；resume / readHistory 自 #100 起接通 */
+/** 能力面：Skill 信号未接（#103）、无法枚举工具子进程 pid；resume / readHistory 自 #100 起接通，summarizeTitle 自 #104 起接通（一次性无工具模型调用） */
 const PI_CAPABILITIES: AdapterCapabilities = {
   approval: true,
   interrupt: true,
@@ -53,7 +57,7 @@ const PI_CAPABILITIES: AdapterCapabilities = {
   adoptSession: true,
   runOnce: false,
   listChildPids: false,
-  summarizeTitle: false,
+  summarizeTitle: true,
 };
 
 /** 待决审批条目：内核审批基类 + 工具调用与放行回调（审批桥用） */
@@ -118,6 +122,17 @@ export class PiAdapter implements CliAdapter, CliDirectory {
   private runtime: ModelRuntime | null = null;
   /** 上次采用的网关（地址或来源变化时记一条日志，便于定位连到了哪里） */
   private lastGateway: PiGatewayConfig | null = null;
+  /** 一次性无工具模型调用（#104）：标题摘要与需求经验提取的生成来源，与聊天共用同一网关配置对象与模型运行时 */
+  private readonly oneShot = new OneShotCompleter(
+    {
+      prepare: async () => {
+        const gateway = await this.resolveGateway();
+        const entries = await this.refreshCatalog(await this.loadSdk(), gateway);
+        return { gateway, runtime: this.runtime!, catalog: entries };
+      },
+    },
+    (kind, detail) => this.options.log?.(kind, detail),
+  );
 
   constructor(private readonly options: PiAdapterOptions) {
     this.paths = resolvePiPaths(options.dataDir);
@@ -300,6 +315,7 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     }
     for (const s of this.sessions.values()) this.closeSession(s);
     this.sessions.clear();
+    this.oneShot.cancelAll();
   }
 
   /**
@@ -317,9 +333,39 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     return { model: input.model };
   }
 
-  /** 一次性标题摘要（#104 接入）：能力位为 false，这里恒 null 作防御兜底 */
-  async summarizeTitle(_sessionId: string): Promise<string | null> {
-    return null;
+  /**
+   * 一次性标题摘要（#104 / ADR 0003 决策 3 的 Pi 实现）：素材 = 该会话只读历史的双视角转录，模型 = 该会话的已选模型完整 ID
+   *（已登记的选择，否则会话历史记录的最后一次选择）——不可用以明确原因失败，不换模型；没有保存过对话或没有文本素材返回 null。
+   * 与需求经验提取共用一次性无工具调用（同一网关配置对象）：不进会话上下文、不写历史。
+   */
+  async summarizeTitle(sessionId: string): Promise<string | null> {
+    const s = this.requireSession(sessionId);
+    const load = loadPiHistory(await this.loadSdk(), this.paths.sessionsDir, s.sessionId, s.nativeSessionId ?? "");
+    if (!load.ok && load.reason !== "not-found") throw new AdapterError("E_INTERNAL", load.message);
+    const transcript = load.ok ? load.history.transcript : [];
+    if (!buildSummaryTranscript(transcript)) return null; // 没有保存过对话，或只有无文本的事件：无素材
+    const model = s.model ?? (load.ok ? load.history.model : null);
+    if (!model) throw new AdapterError("E_INTERNAL", `无法生成会话标题：会话 ${sessionId} 没有已登记的模型选择，会话历史里也没有记录`);
+    const raw = await this.oneShot.complete({
+      callId: `title:${sessionId}`,
+      model,
+      messages: [{ role: "user", content: buildSummaryPrompt(transcript) }],
+      timeoutMs: DEFAULT_SUMMARIZE_TIMEOUT_MS,
+    });
+    return toTitleLine(raw) || null;
+  }
+
+  /**
+   * 目录级命令（#104）：一次性无工具模型调用——按调用方解析好的完整模型 ID 发一次无工具请求，与聊天同一网关。
+   * 调用级结果按终态返回；发请求前的失败（网关不可用 / 所选模型已移除、资料不足或为路由组）抛 AdapterError，不换模型、不回退。
+   */
+  async completeOnce(input: OneShotCall): Promise<OneShotOutcome> {
+    return settleOneShot(() => this.oneShot.complete(input));
+  }
+
+  /** 取消进行中的一次性调用（终结为 cancelled；未在执行则 no-op） */
+  async cancelCompleteOnce(callId: string): Promise<void> {
+    this.oneShot.cancel(callId);
   }
 
   subscribe(handler: (event: AdapterEvent) => void): () => void {

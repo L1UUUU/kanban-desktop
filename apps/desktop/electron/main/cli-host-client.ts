@@ -111,12 +111,13 @@ function forkUtilityProcess(options: CliHostClientOptions): UtilityProcessLike {
   return utilityProcess.fork(options.workerPath, [], { serviceName: "cli-host", env: buildWorkerEnv(options) });
 }
 
-/** pending 命令白名单摘要（#54 spec #52 G 节 M5 + issue #73 {kind,payload} 报文）：只取 kind/sessionId/cli/runId（目录级命令的 cli 取自顶层参数，runOnce 的取自 payload）；禁止整包 JSON.stringify（runOnce 的 stdin 含 chunk 正文，Q8） */
+/** pending 命令白名单摘要（#54 spec #52 G 节 M5 + issue #73 {kind,payload} 报文）：只取 kind/sessionId/cli/runId/callId（目录级命令的 cli 取自顶层参数，runOnce 的取自 payload）；禁止整包 JSON.stringify（runOnce 的 stdin 与一次性调用的 messages 含 chunk 正文，Q8） */
 function summarizeCommand(cmd: HostCommand): string {
   const parts = [`kind=${String(cmd.kind)}`];
-  // 字符串 payload：cancelRunOnce 为 runId，interruptTurn/readHistory 等为 sessionId
+  // 字符串 payload：cancelRunOnce 为 runId，cancelCompleteOnce 为 callId，interruptTurn/readHistory 等为 sessionId
   if (typeof cmd.payload === "string") {
-    parts.push(`${cmd.kind === "cancelRunOnce" ? "runId" : "sessionId"}=${cmd.payload}`);
+    const label = cmd.kind === "cancelRunOnce" ? "runId" : cmd.kind === "cancelCompleteOnce" ? "callId" : "sessionId";
+    parts.push(`${label}=${cmd.payload}`);
     return parts.join(" ");
   }
   // 目录级命令（arch D2）：cli 顶层参数；会话级命令（runOnce）：cli 在 payload 内
@@ -127,6 +128,7 @@ function summarizeCommand(cmd: HostCommand): string {
     if (cli !== undefined) parts.push(`cli=${String(cli)}`);
     else if (p.cli !== undefined) parts.push(`cli=${String(p.cli)}`);
     if (p.runId !== undefined) parts.push(`runId=${String(p.runId)}`);
+    if (p.callId !== undefined) parts.push(`callId=${String(p.callId)}`);
   }
   return parts.join(" ");
 }
@@ -194,6 +196,9 @@ export class CliHostClient implements CliAdapter {
       listModels: (input) => this.send({ kind: "listModels", cli, payload: input }),
       listCommands: (input) => this.send({ kind: "listCommands", cli, payload: input }),
       adoptSession: (input) => this.send({ kind: "adoptSession", cli, payload: input }),
+      // #104：一次性无工具模型调用（需求经验提取的生成桥）；取消经 callId 同门命令
+      completeOnce: (input) => this.send({ kind: "completeOnce", cli, payload: input }),
+      cancelCompleteOnce: (callId) => this.send({ kind: "cancelCompleteOnce", cli, payload: callId }),
     };
   }
 

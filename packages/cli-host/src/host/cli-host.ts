@@ -92,6 +92,15 @@ export class CliHost {
       case "cancelRunOnce":
         this.runOnceRunner.cancel(cmd.payload);
         return;
+      case "completeOnce": {
+        // #104：一次性无工具模型调用（目录级命令，按 cli 分发不路由会话）；无此能力的运行时明确拒绝
+        const directory = this.router.forCli(cmd.cli);
+        if (!directory.completeOnce) throw new AdapterError("E_INTERNAL", `该运行时不支持一次性模型调用：${cmd.cli ?? "fake"}`);
+        return directory.completeOnce(cmd.payload);
+      }
+      case "cancelCompleteOnce":
+        await this.router.forCli(cmd.cli).cancelCompleteOnce?.(cmd.payload);
+        return;
       default: {
         // 穷尽检查（issue #73）：CliAdapter 新增命令方法后 HostCommand 自动扩员，漏 case 时 cmd 不收敛为 never → 编译红
         const exhaustive: never = cmd;

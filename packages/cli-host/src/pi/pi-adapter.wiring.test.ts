@@ -430,7 +430,7 @@ describe("目录与占位语义", () => {
     expect(chatRequests(gw)).toHaveLength(0);
   }, 40_000);
 
-  it("范围外能力的显式占位：listCommands 恒空、summarizeTitle 恒 null；adoptSession 登记断开会话（无历史文件时读回按原因拒绝）", async () => {
+  it("范围外能力的显式占位与无素材语义：listCommands 恒空、summarizeTitle 无素材返回 null；adoptSession 登记断开会话（无历史文件时读回按原因拒绝）", async () => {
     const gw = await gateway();
     const { adapter } = makeAdapter(gw);
     const cwd = tmpDir("cwd");

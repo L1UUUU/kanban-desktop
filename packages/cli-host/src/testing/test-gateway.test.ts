@@ -6,9 +6,14 @@ import {
   hangUntilReleased,
   httpError,
   insufficientMetadataEntry,
+  isTitleSummaryRequest,
+  lastUserText,
+  routeByPrompt,
   routingGroupEntry,
+  scriptSequence,
   streamBreak,
   textStream,
+  titleSummaryUnavailable,
   toolCallThenText,
   usableModelEntry,
 } from "./test-gateway-scripts";
@@ -252,5 +257,37 @@ describe("指定端口启动（#100：模拟网关在同一地址重启）", () 
     expect(again.port).toBe(port);
     expect(again.baseUrl).toBe(first.baseUrl);
     expect(((await (await fetch(`${again.baseUrl}/v1/models`)).json()) as { data: unknown[] }).data).toHaveLength(1);
+  });
+});
+
+describe("按用途分流的脚本（#104：标题摘要在对话请求之外多出的一类请求）", () => {
+  /** 发一条非流式 chat 请求，返回 { status, content } */
+  async function post(gw: TestGateway, userText: string): Promise<{ status: number; content: string }> {
+    const res = await fetch(`${gw.baseUrl}/v1/chat/completions`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ model: DEFAULT_MODEL_ID, messages: [{ role: "user", content: userText }], stream: false }),
+    });
+    if (!res.ok) return { status: res.status, content: "" };
+    const body = (await res.json()) as { choices: Array<{ message: { content: string } }> };
+    return { status: res.status, content: body.choices[0].message.content };
+  }
+  const summaryPrompt = "请根据下面的对话内容生成一个不超过 16 个字的简短中文标题，直接输出标题文字本身";
+
+  it("标题摘要请求走 title 脚本、不占用对话回合的序号（scriptSequence 按对话回合自己计数）；isTitleSummaryRequest 只认摘要 prompt", async () => {
+    const gw = await start({
+      chat: routeByPrompt({ title: titleSummaryUnavailable(), chat: scriptSequence([textStream(["第一回合"]), textStream(["第二回合"])]) }),
+    });
+    // 对话 → 标题摘要 → 对话 → 标题摘要：标题请求插在中间，两次对话仍按各自的序号拿到「第一 / 第二回合」
+    expect(await post(gw, "你好")).toEqual({ status: 200, content: "第一回合" });
+    expect(await post(gw, summaryPrompt)).toEqual({ status: 500, content: "" });
+    expect(await post(gw, "继续")).toEqual({ status: 200, content: "第二回合" });
+    expect(await post(gw, summaryPrompt)).toEqual({ status: 500, content: "" });
+
+    const requests = gw.requests().filter((r) => r.path === "/v1/chat/completions");
+    expect(requests.map((r) => isTitleSummaryRequest(r))).toEqual([false, true, false, true]);
+    expect(requests.map((r) => lastUserText(r))).toEqual(["你好", summaryPrompt, "继续", summaryPrompt]);
+    // 记录里的 model 字段照常可读（标题请求用的也是会话已选模型的完整 ID）
+    expect(requests.every((r) => r.model === DEFAULT_MODEL_ID)).toBe(true);
   });
 });

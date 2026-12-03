@@ -128,10 +128,11 @@ describe("CliHostClient 命令失败与白名单摘要（#54 spec #52 G 节 M5�
     expect(failures[0][1]).toContain("kind=createSession cli=claude");
   });
 
-  it("摘要不含正文：sendTurn 的 text 与 run-once 的 stdin 均不进日志（Q8/M5）", async () => {
+  it("摘要不含正文：sendTurn 的 text、run-once 的 stdin 与一次性调用的消息均不进日志（Q8/M5；#104）", async () => {
     const b = bench();
     const p = b.client.sendTurn({ sessionId: "s9", text: "SECRET-TURN-TEXT" });
     void b.client.runOnce({ runId: "r1", cli: "claude", args: [], cwd: "C:\\w", stdin: "SECRET-RUN-STDIN" });
+    void b.client.forCli("pi").completeOnce!({ callId: "os1", model: "m/x", messages: [{ role: "user", content: "SECRET-ONE-SHOT-PROMPT" }], timeoutMs: 1 });
     const first = b.proc.posted[0] as { id: number };
     b.proc.emitWorkerMessage({ id: first.id, ok: false, error: { code: "E_INTERNAL", message: "x" } });
     await expect(p).rejects.toThrow();
@@ -139,6 +140,7 @@ describe("CliHostClient 命令失败与白名单摘要（#54 spec #52 G 节 M5�
     expect(text).toContain("kind=sendTurn sessionId=s9");
     expect(text).not.toContain("SECRET-TURN-TEXT");
     expect(text).not.toContain("SECRET-RUN-STDIN");
+    expect(text).not.toContain("SECRET-ONE-SHOT-PROMPT");
   });
 
   it("全部命令形状经 command() 单入口后摘要提取不丢字段（白名单键各就各位）", () => {
@@ -148,12 +150,17 @@ describe("CliHostClient 命令失败与白名单摘要（#54 spec #52 G 节 M5�
     b.client.cancelRunOnce("rc").catch(() => {});
     b.client.runOnce({ runId: "rr", cli: "claude", args: ["a"], cwd: "C:\\w", stdin: "S" }).catch(() => {});
     b.client.forCli("codex").adoptSession!({ sessionId: "sa", nativeSessionId: "n1", cwd: "C:\\w" }).catch(() => {});
+    // #104：一次性调用的两个命令——目录级 cli 在顶层、取消命令的字符串 payload 是 callId（不是 sessionId）
+    b.client.forCli("pi").completeOnce!({ callId: "osc", model: "m/x", messages: [], timeoutMs: 1 }).catch(() => {});
+    b.client.forCli("pi").cancelCompleteOnce!("osx").catch(() => {});
     b.proc.emitExit(1);
     const detail = b.logKinds.find(([k]) => k === "worker-exit")?.[1] ?? "";
     expect(detail).toContain("kind=listChildPids");
     expect(detail).toContain("kind=cancelRunOnce runId=rc");
     expect(detail).toContain("kind=runOnce cli=claude runId=rr");
     expect(detail).toContain("kind=adoptSession sessionId=sa cli=codex");
+    expect(detail).toContain("kind=completeOnce cli=pi callId=osc");
+    expect(detail).toContain("kind=cancelCompleteOnce callId=osx");
   });
 });
 

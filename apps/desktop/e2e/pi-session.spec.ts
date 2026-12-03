@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { DEFAULT_MODEL_ID, REPLIES, hangUntilReleased, scriptSequence, startTestGateway, textStream, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
+import { DEFAULT_MODEL_ID, REPLIES, hangUntilReleased, isTitleSummaryRequest, routeByPrompt, scriptSequence, startTestGateway, textStream, titleSummaryUnavailable, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
 import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { snapshotProcesses } from "./helpers/job-object";
 import { closeApp } from "./helpers/close-app";
@@ -88,9 +88,9 @@ function sessionFiles(userData: string): string[] {
   }
 }
 
-/** 网关收到的对话请求数 */
+/** 网关收到的对话回合请求数（#104 起会话回到空闲后还会发标题摘要请求：那是另一类请求，本 spec 的脚本让它一律失败、不计入） */
 function chatRequests(gw: TestGateway): number {
-  return gw.requests().filter((r) => r.path === "/v1/chat/completions").length;
+  return gw.requests().filter((r) => r.path === "/v1/chat/completions" && !isTitleSummaryRequest(r)).length;
 }
 
 /** 夹具：隔离 userData + 伪 git 项目目录 */
@@ -104,7 +104,8 @@ function makeFixture(): { userData: string; repoDir: string; repoRoot: string } 
 
 test("① 会话跑一轮 → 正常退出 → 重开：选中即只读查看历史（网关关闭时也能看、历史字节不变）；网关恢复后「恢复会话」可继续", async () => {
   const { userData, repoDir, repoRoot } = makeFixture();
-  const gw = await startTestGateway({ catalog: [usableModelEntry()], chat: textStream([...REPLIES.streamedReply]) });
+  // 标题摘要请求一律失败：本 spec 按首条消息派生的标题定位会话行，标题不被摘要改写（标题行为见 magpie-one-shot.spec.ts）
+  const gw = await startTestGateway({ catalog: [usableModelEntry()], chat: routeByPrompt({ title: titleSummaryUnavailable(), chat: textStream([...REPLIES.streamedReply]) }) });
   let second: ElectronApplication | null = null;
   try {
     // 第一次运行：建会话、跑一轮、正常退出
@@ -136,8 +137,8 @@ test("① 会话跑一轮 → 正常退出 → 重开：选中即只读查看历
     expect(readFileSync(historyFile).equals(bytesBefore)).toBe(true);
     expect(sessionFiles(userData)).toHaveLength(1);
 
-    // 网关在同一地址恢复 → 「恢复会话」→ 空闲 → 续聊（只有用户发出的这一条产生对话请求）
-    const gw2 = await startTestGateway({ port, catalog: [usableModelEntry()], chat: textStream(["恢复后的回答"]) });
+    // 网关在同一地址恢复 → 「恢复会话」→ 空闲 → 续聊（只有用户发出的这一条产生对话请求；恢复后的空闲也会尝试一次标题摘要，同样让它失败）
+    const gw2 = await startTestGateway({ port, catalog: [usableModelEntry()], chat: routeByPrompt({ title: titleSummaryUnavailable(), chat: textStream(["恢复后的回答"]) }) });
     try {
       await win.getByRole("button", { name: "恢复会话" }).click();
       await expect(win.getByRole("button", { name: "恢复会话" })).toHaveCount(0, { timeout: 60_000 });
@@ -175,8 +176,11 @@ test("① 会话跑一轮 → 正常退出 → 重开：选中即只读查看历
 
 test("② 运行中硬杀 Worker：界面给出明确状态与恢复入口、不自动重发；恢复后可继续", async () => {
   const { userData, repoDir, repoRoot } = makeFixture();
-  // 首个对话请求挂起不放（回合停在流式阶段）；之后的请求回正常文本
-  const chat: ChatScript = scriptSequence([hangUntilReleased(["开始", "输出中"]), textStream(["恢复后的回答"])]);
+  // 首个对话请求挂起不放（回合停在流式阶段）；之后的请求回正常文本。标题摘要请求（#104）一律失败且不占用对话序号
+  const chat: ChatScript = routeByPrompt({
+    title: titleSummaryUnavailable(),
+    chat: scriptSequence([hangUntilReleased(["开始", "输出中"]), textStream(["恢复后的回答"])]),
+  });
   const gw = await startTestGateway({ catalog: [usableModelEntry()], chat });
   const { app, win } = await launch(userData, { KANBAN_TEST_PICK_DIRECTORY: repoDir, KANBAN_TEST_GATEWAY_URL: gw.baseUrl });
   try {

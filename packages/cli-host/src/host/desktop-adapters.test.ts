@@ -42,7 +42,7 @@ describe("pi（#99 隔离入口）在工厂里的可达性", () => {
     const adapter = factory("pi");
     expect(adapter).toBeInstanceOf(PiAdapter);
     expect(adapter.capabilities.approval).toBe(true);
-    expect(adapter.capabilities.summarizeTitle).toBe(false);
+    expect(adapter.capabilities.summarizeTitle).toBe(true); // #104 起接通（一次性无工具模型调用；#99 交付时为占位 false）
     expect(() => createDesktopAdapterFactory()("pi")).toThrow(expect.objectContaining({ code: "E_INTERNAL" }));
   });
 

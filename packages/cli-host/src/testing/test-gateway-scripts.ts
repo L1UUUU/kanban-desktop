@@ -74,6 +74,48 @@ export function scriptSequence(scripts: readonly ChatScript[]): ChatScript {
   return (request, nth) => scripts[Math.min(nth, scripts.length) - 1](request, nth);
 }
 
+/** 请求里最后一条用户消息的文本（string content 或 text 块拼接；没有用户消息为空串） */
+export function lastUserText(request: GatewayRequest): string {
+  const messages = (request.body as { messages?: Array<{ role: string; content: unknown }> } | null)?.messages ?? [];
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role !== "user") continue;
+    const content = messages[i].content;
+    if (typeof content === "string") return content;
+    if (Array.isArray(content)) return content.map((b) => (b && typeof b === "object" && "text" in b ? String(b.text) : "")).join("");
+  }
+  return "";
+}
+
+/** 标题摘要请求的识别字样（出自 title-summarize.ts 的摘要指令「…生成一个不超过 16 个字的简短中文标题…」） */
+const TITLE_SUMMARY_MARKER = "简短中文标题";
+
+/** 是否 Pi 会话的标题摘要请求（#104 起：会话首轮回到空闲后经一次性无工具调用生成标题，对话请求之外多出的一类请求） */
+export function isTitleSummaryRequest(request: GatewayRequest): boolean {
+  return request.path === "/v1/chat/completions" && lastUserText(request).includes(TITLE_SUMMARY_MARKER);
+}
+
+/**
+ * 按用途分流的对话脚本：标题摘要 / 需求经验提取各走各的脚本，其余（普通对话回合）走 chat（缺省固定文本流）。
+ * 传给各脚本的 nth 是同一用途内的序号（从 1 起）——标题摘要这类额外请求不占用对话回合的序号，scriptSequence 等按序脚本不受影响。
+ */
+export function routeByPrompt(parts: { title?: ChatScript; extraction?: ChatScript; chat?: ChatScript }): ChatScript {
+  const counts = { title: 0, extraction: 0, chat: 0 };
+  return (request) => {
+    const text = lastUserText(request);
+    const kind = text.includes(TITLE_SUMMARY_MARKER) ? "title" : text.includes("需求经验提取器") ? "extraction" : "chat";
+    counts[kind] += 1;
+    const nth = counts[kind];
+    if (kind === "title") return (parts.title ?? textStream(["会话标题"]))(request, nth);
+    if (kind === "extraction") return (parts.extraction ?? textStream(["{}"]))(request, nth);
+    return (parts.chat ?? textStream(["默认回复"]))(request, nth);
+  };
+}
+
+/** 让标题摘要请求失败（HTTP 500）：用于只验证其它特性、不希望会话标题被摘要改写的整机用例——标题保持派生标题 */
+export function titleSummaryUnavailable(): ChatScript {
+  return httpError(500, "title summary unavailable in this scenario");
+}
+
 /** 常用应答字面量（测试断言锚点） */
 export const REPLIES = {
   /** 默认流式回复：时间线应拼出这一整句 */

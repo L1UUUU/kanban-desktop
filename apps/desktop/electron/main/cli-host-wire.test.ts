@@ -36,6 +36,8 @@ const allKinds = [
   "listCommands",
   "setModel",
   "summarizeTitle",
+  "completeOnce",
+  "cancelCompleteOnce",
 ] as const satisfies readonly HostCommand["kind"][];
 
 /** 编译期双向相等断言（Equal 惯用法）：清单缺 kind → false 不可赋给 true 字面量 → 编译红 */
@@ -231,5 +233,19 @@ describe("wire 契约 roundtrip（issue #73）", () => {
     await expect(client.summarizeTitle(s.sessionId)).resolves.toBe(FAKE_SUMMARIZED_TITLE);
     expect(cmdOf(proc.posted.at(-1))).toEqual({ kind: "summarizeTitle", payload: s.sessionId });
     await expect(client.summarizeTitle("s-nope")).rejects.toMatchObject({ code: "E_SESSION_NOT_FOUND" });
+  });
+
+  it("completeOnce：目录级报文 {kind,cli,payload}（#104）；无此能力的运行时（fake）按明确错误拒绝；cli 缺省 worker 内兜底 fake 同样拒绝", async () => {
+    const { proc, client } = makeWire();
+    const call = { callId: "os-1", model: "fake/model-a", messages: [{ role: "user" as const, content: "你好" }], timeoutMs: 1_000 };
+    await expect(client.forCli("fake").completeOnce!(call)).rejects.toMatchObject({ code: "E_INTERNAL", message: expect.stringContaining("不支持一次性模型调用") });
+    expect(cmdOf(proc.posted.at(-1))).toEqual({ kind: "completeOnce", cli: "fake", payload: call });
+    await expect(client.forCli().completeOnce!(call)).rejects.toMatchObject({ code: "E_INTERNAL" }); // cli 缺省 → fake（worker 兜底）
+  });
+
+  it("cancelCompleteOnce：payload 为 callId 字符串；未在执行的调用 no-op", async () => {
+    const { proc, client } = makeWire();
+    await expect(client.forCli("fake").cancelCompleteOnce!("os-none")).resolves.toBeUndefined();
+    expect(cmdOf(proc.posted.at(-1))).toEqual({ kind: "cancelCompleteOnce", cli: "fake", payload: "os-none" });
   });
 });

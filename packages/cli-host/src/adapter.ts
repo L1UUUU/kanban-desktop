@@ -11,6 +11,7 @@ import type {
   TranscriptEvent,
 } from "@kanban/ipc-schema";
 import type { RunOnceInput, RunOnceResult } from "./host/run-once";
+import type { OneShotCall, OneShotMessage, OneShotOutcome } from "./pi/one-shot-completion";
 
 /**
  * 能力声明：未实证能力 UI 不暴露控件（spec B capabilities）。
@@ -140,6 +141,15 @@ export interface CliDirectory {
   listCommands(input: ListCommandsInput): Promise<CommandEntry[]>;
   /** 会话收养（可选能力，#13）：登记断开会话供 readHistory/resume 恢复；缺席判定单源 = capabilities.adoptSession（arch C13），未实现时恢复编排落库为断开并报错引导 */
   adoptSession?(input: AdoptSessionInput): Promise<void>;
+  /**
+   * 一次性无工具模型调用（#104 / ID06）：标题摘要与需求经验提取的生成来源——经 Magpie 网关按所选完整模型 ID 发一次无工具请求，
+   * 不启动 CLI 进程、不进会话上下文、不重试、不换模型。调用级结果按终态返回（completed / cancelled / timeout / failed 带原因）；
+   * 发请求前的失败（网关不可用、所选模型不可用）抛 AdapterError（调用未成立）。取消经 cancelCompleteOnce（同门）。
+   * 可选成员：只有内嵌模型运行时（pi）实现，其余运行时缺席。
+   */
+  completeOnce?(input: OneShotCall): Promise<OneShotOutcome>;
+  /** 取消进行中的一次性模型调用（与 completeOnce 同门；未在执行则 no-op） */
+  cancelCompleteOnce?(callId: string): Promise<void>;
 }
 
 /**
@@ -205,4 +215,4 @@ export interface CliAdapter {
   subscribe(handler: (event: AdapterEvent) => void): () => void;
 }
 
-export type { ApprovalDecision, ApprovalSuggestion, AdapterEvent, ChatEvent, CommandEntry, ModelEntry, PermMode, TranscriptEvent };
+export type { ApprovalDecision, ApprovalSuggestion, AdapterEvent, ChatEvent, CommandEntry, ModelEntry, OneShotCall, OneShotMessage, OneShotOutcome, PermMode, TranscriptEvent };

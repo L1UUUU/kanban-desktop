@@ -8,7 +8,7 @@ import { _electron, expect, test, type ElectronApplication, type Page } from "@p
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { insufficientMetadataEntry, startTestGateway, textStream, usableModelEntry, type ChatScript, type GatewayCatalogEntry, type TestGateway } from "@kanban/cli-host/testing";
+import { insufficientMetadataEntry, isTitleSummaryRequest, routeByPrompt, startTestGateway, textStream, titleSummaryUnavailable, usableModelEntry, type ChatScript, type GatewayCatalogEntry, type TestGateway } from "@kanban/cli-host/testing";
 import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
 import { rmBestEffort } from "./helpers/rm-best-effort";
@@ -69,9 +69,9 @@ function focusMarker(win: Page): Promise<string | null> {
   });
 }
 
-/** 网关收到的对话请求里的 model（按到达顺序） */
+/** 网关收到的对话回合请求里的 model（按到达顺序；#104 起的标题摘要请求是另一类，本 spec 让它失败且不计入——标题保持派生标题供定位） */
 function chatModels(gw: TestGateway): Array<string | null> {
-  return gw.requests().filter((r) => r.path === "/v1/chat/completions").map((r) => r.model);
+  return gw.requests().filter((r) => r.path === "/v1/chat/completions" && !isTitleSummaryRequest(r)).map((r) => r.model);
 }
 
 /** 发送一条消息并等到回复出现 */
@@ -83,7 +83,7 @@ async function sendAndWaitReply(win: Page, text: string, reply: string): Promise
 
 test("① 草稿 → 模型面板（ArrowDown 打开聚焦首项 / Esc 回焦）→ 手选后可发送；首条请求用所选完整 ID", async () => {
   const { userData, repoDir, repoRoot } = makeFixture();
-  const chat: ChatScript = textStream(["来自 ", "测试网关的回复。"]);
+  const chat: ChatScript = routeByPrompt({ title: titleSummaryUnavailable(), chat: textStream(["来自 ", "测试网关的回复。"]) });
   const gw = await startTestGateway({ catalog: [LUNA, SONNET], chat });
   const { app, win } = await launch(userData, { KANBAN_TEST_BOOT_DRAFT_CLI: "pi", KANBAN_FAKE_DEMO_CWD: repoDir, KANBAN_TEST_GATEWAY_URL: gw.baseUrl });
   try {
@@ -228,7 +228,8 @@ test("③ 所选模型被移除：chip「（已移除）」、原因行、禁发
 
 test("④ 两条会话各自模型独立，切换后下一轮请求用新的完整 ID；重启后选择原样恢复；所选模型不在目录时断开的会话可重选并恢复", async () => {
   const { userData, repoDir, repoRoot } = makeFixture();
-  const chat: ChatScript = textStream(["收到。"]);
+  // 标题摘要请求一律失败：本 spec 按首条消息派生的标题（甲的第一条 / 乙的第一条）定位会话行，标题不被摘要改写
+  const chat: ChatScript = routeByPrompt({ title: titleSummaryUnavailable(), chat: textStream(["收到。"]) });
   const gw = await startTestGateway({ catalog: [LUNA, SONNET, MODEL_C], chat });
   const first = await launch(userData, { KANBAN_TEST_PICK_DIRECTORY: repoDir, KANBAN_TEST_GATEWAY_URL: gw.baseUrl });
   let second: ElectronApplication | null = null;
