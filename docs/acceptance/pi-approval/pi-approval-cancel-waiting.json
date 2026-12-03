@@ -1,0 +1,16 @@
+{
+  "queuedMessageNotSent": true,
+  "lateApproval": {
+    "ok": false,
+    "error": {
+      "code": "E_APPROVAL_EXPIRED",
+      "message": "审批请求不存在或已终结：call_3"
+    }
+  },
+  "fileExists": false,
+  "terminalOrder": [
+    "turn_interrupted",
+    "session_status:interrupted"
+  ],
+  "chatRequestsAfterContinue": 2
+}
