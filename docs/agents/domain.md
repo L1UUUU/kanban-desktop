@@ -4,7 +4,7 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY.md`** at the repo root
+- **领域术语与 ADR**：`docs/adr/`（术语表 `GLOSSARY.md` 尚未建立，规划中敲定的重要术语经 `/domain-modeling` 落档时再建）
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.

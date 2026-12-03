@@ -1,5 +1,6 @@
 # PoC 总体验证结果（Kanban Desktop V1）
 
+> **历史文档（2026-12-04，spec #98 / #107）**：V1 原生三 CLI 适配代码已随 [ADR 0005](adr/0005-kanban-owned-runtime.md) 与 #107 退出生产，现行运行时为内嵌 Pi SDK + 本机 Magpie；本文与 `poc/` 目录保留作为 T0 / V1 PoC 历史证据供查阅。
 > 日期：2026-11-05 · 环境：Windows 11 (10.0.26200) / Node v24.13.0 / Git Bash
 > 依据：`docs/kanban-desktop-v1-plan.md` §9 六项 PoC；各项详细证据见 `poc/poc-N-*/RESULT.md`，复现命令见各目录 README.md
 > **2026-11-05 更新：** OpenCode 接入 magpie 模型网关后，PoC 3 阻塞矩阵补跑完成（12/12 PASS），PoC 4 场景 3 已换真实 OpenCode 事件源重跑。六项 PoC 全部收口，三 CLI 均为真实事件源。

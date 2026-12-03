@@ -1,6 +1,7 @@
 # ADR 0001 — CliHost 托管形态：Electron utilityProcess
 
 > 状态：已接受（依据 spec C5 决策规则 + T0-01 实测数据）· 日期：2026-11-05
+> 更新（2026-12-04）：utilityProcess 托管边界与 Windows Job Object（`KILL_ON_JOB_CLOSE`）保护机制继续适用；随 [ADR 0005](0005-kanban-owned-runtime.md)（#99 / #106 / #107）原三 CLI 适配退出，受保护对象收敛为 Pi Worker 启动的应用自有工具子进程，决定正文未改。
 > 数据来源：`poc/t0-01-worker/bench/`（Electron 42.11.18 / Node 24.19 / Windows 11 build 26200 / ~1KB JSON 载荷）
 > 关联：`poc/t0-01-worker/RESULT.md`、spec 冻结契约 C5（issue #1）
 

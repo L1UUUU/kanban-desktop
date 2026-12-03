@@ -69,5 +69,5 @@
 
 - 仓库地图（模块入口、契约、隐藏同步点、原型、评审标准源）：`docs/agents/navigation.md`
 - 测试三执行类 / 门禁协议 / 命令矩阵：`docs/testing.md`
-- 领域术语与 ADR：`GLOSSARY.md`、`docs/adr/`
+- 领域术语与 ADR：`docs/adr/`（术语表 `GLOSSARY.md` 尚未建立，规划中敲定的重要术语经 `/domain-modeling` 落档时再建）
 - issue 跟踪与关单惯例：`docs/agents/issue-tracker.md`

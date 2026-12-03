@@ -27,7 +27,7 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
 - **工具与审批（ID05）**：Pi 没有内置 permission 模式，工具是否执行完全由宿主决定——工具执行前的单一拦截点是 `packages/cli-host/src/pi/tool-gate.ts`（挂 SDK 的 `tool_call` 扩展事件；档位判定策略与审批桥是两个注入点，#102 在此挂三档权限）。#99 只有「请求」档语义（每个工具调用都询问）；「总是允许」的有效范围 = 本会话的同一实际操作；取消时拦截点立即 settle，迟到批准无效。启用工具 `read` / `edit` / `write` / `bash`（Windows 另加 `powershell`），不启用会联网下载二进制的 `grep` / `find`。
 - **已接受的实现限制**
   - shortcut: 首版不做上下文压缩；复查触发条件：用户实际遇到上下文溢出失败（长会话上下文超限会以明确失败结束，需开新会话）
-  - shortcut: #107 前不在 Worker 进程级清理凭据 / 代理环境变量（现有三 CLI 路径依赖它们）；Pi 的模型去向由构造保证（显式模型 + 内存凭据 + 不读 ~/.pi），Worker 只覆盖 `PI_CODING_AGENT_DIR` 与 `PI_OFFLINE` 两个 Pi 专属变量兜底；复查触发条件：#107 删除原生适配后改为进程级清理
+  - #99 记下的「#107 前不在 Worker 进程级清理凭据 / 代理环境变量」shortcut 已于 #107 升级为 Worker 进程级清理（见下方 #107 实施记录）
   - shortcut: Pi 会话的 Skill、一次性标题摘要在 #99 为显式占位（`listCommands` 恒空、`summarizeTitle` 恒 null）；跨重启恢复与双视角转录的占位已由 #100 交付（见下节）；复查触发条件：#103 / #104 交付
 - **取代 / 更新关系**：ADR 0001 的隔离 Worker 决定沿用不变；本 ADR 对 ADR 0003（标题摘要来源）与 ADR 0004（命令注册来源）的改写随 #103 / #104 落地时在此记录。
 
@@ -130,4 +130,29 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
   - 原生 CLI 适配代码（codex / claude / opencode adapter、exe `resolve*` 探测链、`AdapterRouter` 分支）与 Fake 演示替身留待 #107；历史验收报告与 PNG（含 stage4 残留报告与截图）不删除，只追加退役头注。
 - **取代 / 更新关系（ADR 0001 / #40 残留治理）**：ADR 0001 确定的 utilityProcess 隔离边界与 Windows 命名 Job Object（`KILL_ON_JOB_CLOSE`）生命周期保护继续沿用（对象由旧原生 CLI 子进程收敛为 Pi Worker 启动的应用自有工具进程）；#40 阶段 4 引入的整机 CLI 进程扫描、关联推测、顶部通知条与确认式清理（`residue:ipc` / `app:event`）以及 #80 引入的 `cli:status` 原生 CLI 安装探测已被本记录与 #105 取代退出。历史 ADR 正文不回改。
 - **外部 CLI 启停隔离与打包产物复验**：在 `pi-default-entry.spec.ts`（用例 ⑤）与打包态 `pi-packaged-switch.spec.ts` 中补齐「运行中停止外部 CLI」的双向启停隔离断言、preload 旧桥已删除断言（`invokeResidue` / `onAppEvent` / `invokeCliStatus` 均不存在）、打包产物上的需求卡「＋」直开 Pi 草稿与独立 PTY 打开/退出验证；C 类规模同步收口为 34 spec / 100 用例。
+
+## 实施记录（#107，2026-12-04）
+
+> 依据 spec #98 的 US02 / US09 / US11–13、ID01–04 / ID06、TD04–05 及 Out of Scope，调度员裁决（§3、§5 P4、§7），并并入 #110（`packaged-smoke.cjs` 退役）与 #111（`docs/testing.md` B 类清单与 `GLOSSARY.md` 指向）。
+
+- **生产装配 Pi-only 与原生适配清理（AC1）**：
+  - `packages/cli-host/src/host/desktop-adapters.ts` 移除 codex / claude / opencode 三个原生分支与 `KANBAN_DISABLE_*` 回落；生产装配只允许 `cli === "pi"` 构造 `PiAdapter`，对已退役三 CLI、`fake` 与未知运行时均抛 `AdapterError("E_INTERNAL")`。`AdapterRouter` 构造预热不再枚举三原生 CLI；`createHostedAdapter` 与 `buildWorkerEnv` 移除三原生 exe / `*_BIN` 传参。
+  - 删除 `packages/cli-host/src/{codex,claude,opencode}/`、`{codex,claude,opencode}-adapter.ts(.test.ts)`、`exe-registry.ts`、`exe-probes.ts`、`exe-chain.ts(.test.ts)`、`skill-conflicts.ts(.test.ts)`、`frontmatter.ts(.test.ts)`、`tool-path-extract.ts(.test.ts)`、`host/run-once.ts(.test.ts)`、`one-shot.ts(.test.ts)` 及废弃 `tests/fixtures/`；保留 Pi 共用的 `session-error.ts`、`turn-kernel.ts`、`title-summarize.ts` 纯函数、`host/{cli-host,wire,port-handler,job-guard,worker}.ts`。移除 `packages/cli-host` 对 `@kanban/tracker` 的独占依赖并同步 `pnpm-lock.yaml`。
+  - 移除 `listChildPids` / `runOnce` / `cancelRunOnce` 能力面与 wire 命令、`packages/tracker` 的 `transformHookEvents`、`composer:expandCommand` 通道（`kanban:ipc` 总表 30 → 29 子通道）、`slash-dispatch.ts` 的 codex 客户端展开分支、Claude `skillConflicts` 提示条，以及 `cli-catalog.ts` 无消费方的 `inNewMenu` / `NEW_MENU_CLIS`。
+- **FakeAdapter 去留与生产不可达性（DECISIONS §7）**：判定**保留** `FakeAdapter`（仍服务于 19 个有效 UI 行为整机 spec 与大量 A 类密封测试），但严格收口至测试专用开关 `KANBAN_TEST_FAKE_ADAPTER=1`（生产装配绝不设置，工厂只在开关下产出 Fake）；同时生产空项目启动保持原型 F0 空态「暂无会话」，不再自动打开「演示会话 · Fake」草稿。「将 19 个 Fake 演示型整机用例迁到 Pi + 可控测试网关」另登记技术债 issue（`[out-of-scope]` + `needs-triage`）。
+- **旧原生 CLI 会话隔离与存量数据读回（AC4，DECISIONS §3）**：
+  - `projects` / `sessions` / `requirements` / `stage_events` / `memory_*` 存量行与全部来源词表枚举（`cliKindSchema`、`CLIS`、`trackerCliSchema`、`evidenceLevel`）保持原样不动。
+  - 经 `isActiveStructuredCli` 单源门控：`adoptRestored` 只收养受支持运行时（生产仅 `pi`），旧 `codex` / `claude` / `opencode` 行绝不被 Fake 收养、不被 `worker-loss` 或 `auto-archive` 改写；`session:list` / `session:archivedList` 过滤掉旧原生 CLI 行（不展示为可恢复会话），`session:unarchive` 对已退役行明确拒绝。既有项目、旧枚举值阶段依据、需求总结、已保存知识及新 Pi 会话历史均经现有业务接口与打包产物复验可读回。
+- **配置与启动横幅收口（DECISIONS §3）**：删除 `appConfigFileSchema.cliExe` 节（旧用户 `config.json` 中遗留的 `cliExe` 键由 zod `z.object` 容错剥离，不影响其余字段）；保留 PTY 自身契约 `terminal:create.command`（`pty-host.ts` 按路径形态或 PATH 探测解析，Main 注入 `cliExeOverride: () => null`）；启动横幅移除 `cliCodex` / `cliClaude` / `cliOpencode` 三个退役字段。
+- **P4 升级为 Worker 进程级环境清理（DECISIONS §5 P4）**：原生适配退役后 Worker 内只运行 Pi（PTY 在 Electron Main 进程不受影响）。`packages/cli-host/src/pi/process-env.ts` 的 `applyPiProcessEnv` 在覆写 `PI_CODING_AGENT_DIR` / `PI_OFFLINE=1` 的同时，按大小写不敏感剥离代理（`HTTP(S)_PROXY` / `ALL_PROXY` / `NO_PROXY`）与 `@earendil-works/pi-ai` 内置各家模型 provider 凭据环境变量。
+  - shortcut: Pi 工具子进程（`bash` / `powershell`）直接继承 Worker 进程的 `process.env`，因此进程级剥离后获批命令也不继承宿主环境中的代理与各家模型 API Key（需要时可在命令内显式设置或走独立 PTY 终端）；复查触发条件：用户反馈 Pi 工具命令依赖宿主全局代理或模型 API 凭据
+- **测试、脚本与文档收口（AC3 / #110 / #111）**：
+  - B 类由 12 文件收口为 3 个零 token 真实进程门禁：`packages/cli-host/tests/e2e/force-kill-job.e2e.test.ts`（改写为 Pi 工具子/孙进程 Job Object 覆盖）、`apps/desktop/tests/e2e/conpty.e2e.test.ts`（仅保留 PowerShell ConPTY）、`apps/desktop/tests/e2e/git-diff.e2e.test.ts`；三者全部实跑通过。
+  - C 类删除 `slash-dispatch.spec.ts`；`kanban-real.spec.ts` 与 `memory-real.spec.ts` 改写为 Pi + 真实本机 Magpie（TD05，`KANBAN_CODEX_MODEL` 白名单完整 ID 解析）门控版本（只写不跑）；`pi-packaged-switch.spec.ts` 增加打包产物旧库读回与生产 Pi-only 验收用例；C 类规模收口为 33 spec / 99 用例。
+  - 退役 `apps/desktop/scripts/packaged-smoke.cjs`（#110），保留 `index.ts` 回退 warn 与 `logger.ts` `console.error` 双写行为；同步 `docs/testing.md`、`docs/agents/navigation.md`、`docs/agents/domain.md`、`AGENTS.md`、`CODING_STANDARDS.md`（含 #111 `GLOSSARY.md` 指向与 B 类实况），为 `docs/cli-compatibility-matrix.md`、`docs/poc-results.md` 加历史头注。
+- **取代 / 更新关系总汇（不回改历史 ADR 正文，在各历史 ADR 顶部加状态说明指向本 ADR）**：
+  - **ADR 0001**（utilityProcess 托管与 Windows Job Object）：托管边界与 `KILL_ON_JOB_CLOSE` 机制沿用不变；受保护子进程对象由三原生 CLI 子/孙进程更新为 Pi Worker 启动的应用自有工具子/孙进程。
+  - **ADR 0002**（三执行类测试体系）：D1/D2/D3 沿用不变；B 类被测真实进程范围更新为 Pi 工具进程 Job Object / 真实 PTY / 真实 git（全部零 token）。
+  - **ADR 0003**（会话标题策略）：决策 1 / 2 / 4 / 5（四态状态机、派生挂 IPC 与单一写者门控、手动重命名权威与迁移）沿用不变；决策 3 的「三 CLI 一次性进程摘要」与 opencode 降级后果被本 ADR（#104 / #107）的 Magpie 无工具一次性调用取代。
+  - **ADR 0004**（命令注册表治理）：第一方零内置、三条判据与未知输入降级沿用不变；决定 1 的「三 CLI 命令源」及 codex 展开派发被本 ADR（#103 / #107）的 Pi `.agents/skills` 目录源取代。
 

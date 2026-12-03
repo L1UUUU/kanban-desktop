@@ -2,10 +2,15 @@
 // 仅在 KANBAN_PACKAGED_EXE 指向 pack:dir 产物时运行；全程使用 Electron 原生 `--user-data-dir=<临时目录>` 隔离数据（不设 KANBAN_USER_DATA、不设 KANBAN_DISABLE_*、不设 KANBAN_TEST_BOOT_DRAFT_CLI），
 // 排除「KANBAN_USER_DATA 让残留扫描短路为空」的假绿，证明打包产物生产装配确实未接线残留扫描/顶部警告/清理入口，且同/异目录、启动前/运行中的外部 CLI 与应用会话严格隔离。
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, normalize, resolve } from "node:path";
 import { isTitleSummaryRequest, routeByPrompt, startTestGateway, textStream, titleSummaryUnavailable, usableModelEntry } from "@kanban/cli-host/testing";
+import { MemoryStore, SummaryStore } from "@kanban/memory";
+import { TrackerEngine, type NormalizedEvent } from "@kanban/tracker";
+import { openDatabase } from "../electron/main/db";
+import { ProjectStore } from "../electron/main/project-store";
+import { SessionStore } from "../electron/main/session-store";
 import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
 import { spawnExternalCli, type ExternalCliHandle } from "./helpers/external-cli";
@@ -234,6 +239,171 @@ test("打包产物（--user-data-dir、无 KANBAN_USER_DATA）：生产装配未
     await gw.close().catch(() => undefined);
     await rmBestEffort(repoRoot);
     await rmBestEffort(otherDir);
+    await rmBestEffort(userDataDir);
+  }
+});
+
+test("打包产物（#107 AC1 / AC4 / AC5）：生产装配拒绝退役 CLI 与 Fake、旧库会话不被收养不展示、既有业务数据与新 Pi 历史完整读回", async () => {
+  const userDataDir = mkdtempSync(join(tmpdir(), "kb-pkg107-user-"));
+  const repoRoot = mkdtempSync(join(tmpdir(), "kb-pkg107-repo-"));
+  const repoDir = join(repoRoot, "kb-legacy-pkg-proj");
+  mkdirSync(join(repoDir, ".git"), { recursive: true });
+
+  // 预置旧版配置（含已退役的 cliExe 节）与旧库数据：既有项目 + 旧 claude/codex/opencode 会话 + 旧枚举值阶段依据 + 总结 + 已保存知识
+  writeFileSync(
+    join(userDataDir, "config.json"),
+    JSON.stringify({ cliExe: { codex: "C:/retired/codex.exe", claude: "C:/retired/claude.exe" } }, null, 2),
+    "utf8",
+  );
+  const dbPath = join(userDataDir, "kanban.db");
+  const memoryRoot = join(userDataDir, "memory");
+  const seedDb = openDatabase(dbPath);
+  let projectId = "";
+  let reqId = "";
+  try {
+    const project = new ProjectStore(seedDb).register(repoDir).project;
+    projectId = project.id;
+    const sess = new SessionStore(seedDb);
+    sess.insert({
+      id: "pkg-legacy-claude",
+      kind: "structured",
+      cli: "claude",
+      nativeSessionId: "old-claude-1",
+      projectId,
+      title: "旧版 Claude 会话（不得展示）",
+      cwd: repoDir,
+      permMode: "auto",
+      status: "idle",
+      lastActiveAt: "2026-11-05T10:00:00.000Z",
+      archivedAt: null,
+    });
+    sess.insert({
+      id: "pkg-legacy-codex-arch",
+      kind: "structured",
+      cli: "codex",
+      nativeSessionId: "old-codex-1",
+      projectId,
+      title: "旧版归档 Codex 会话（不得展示）",
+      cwd: repoDir,
+      permMode: "auto",
+      status: "disconnected",
+      lastActiveAt: "2026-11-05T10:00:00.000Z",
+      archivedAt: "2026-11-06T00:00:00.000Z",
+    });
+    const engine = new TrackerEngine(seedDb);
+    engine.restore();
+    const legacySkillEv: NormalizedEvent = {
+      eventId: "hook:pkg-legacy-claude:design-feature:2026-11-05T10:00:00.000Z",
+      kind: "skill",
+      sessionId: "pkg-legacy-claude",
+      cli: "claude-code",
+      skill: "design-feature",
+      stage: null,
+      requirementId: null,
+      title: null,
+      projectId,
+      occurredAt: "2026-11-05T10:00:00.000Z",
+      receivedAt: "2026-11-05T10:00:00.000Z",
+      seq: null,
+      evidenceLevel: "verified",
+      source: "claude-hook",
+    };
+    engine.process(legacySkillEv);
+    reqId = engine.snapshot()[0]!.id;
+    const memStore = new MemoryStore(seedDb, memoryRoot);
+    const sumStore = new SummaryStore(seedDb, memoryRoot);
+    memStore.createBatch({ id: "B-pkg-legacy", requirementId: reqId, projectId, sourceSessionCount: 1 });
+    const cands = memStore.appendCandidates("B-pkg-legacy", [
+      { claim: "打包产物旧库知识读回锚点", scope: "打包验收", evidence: "旧库预置", sourceSessionIds: ["pkg-legacy-claude"] },
+    ]);
+    memStore.finishBatch("B-pkg-legacy", { status: "completed" });
+    memStore.reviewCandidate(cands[0]!.id, "accept");
+    sumStore.writeSummary({ requirementId: reqId, projectId, batchId: "B-pkg-legacy", content: "# 打包旧库总结\n\n无需旧 CLI 历史即可读回。" });
+  } finally {
+    seedDb.close();
+  }
+
+  const gw = await startTestGateway({
+    catalog: [LUNA],
+    chat: routeByPrompt({ title: titleSummaryUnavailable(), chat: textStream(["打包产物新建 Pi 会话历史可持久化读回。"]) }),
+  });
+  let app: ElectronApplication | null = null;
+  try {
+    // 第一次启动：验证旧库打开、旧会话隐藏不被收养、生产拒绝退役 CLI 与 Fake、旧业务数据完整读回、新建 Pi 会话落盘
+    const first = await launchPackagedAppWithUserDataDir(userDataDir, { KANBAN_TEST_GATEWAY_URL: gw.baseUrl });
+    app = first.app;
+    const win = first.win;
+
+    await expect(win.locator("aside").getByText("kb-legacy-pkg-proj", { exact: true })).toBeVisible({ timeout: 20_000 });
+    await win.locator("aside").getByText("kb-legacy-pkg-proj", { exact: true }).click();
+    // 1) 旧原生 CLI 会话不展示在侧栏与归档列表中，也不触发 Fake 演示草稿
+    await expect(win.getByText("旧版 Claude 会话（不得展示）")).toHaveCount(0);
+    await expect(win.getByText("演示会话 · Fake")).toHaveCount(0);
+    expect(((await invoke(win, { channel: "session:list", projectId })).sessions as unknown[]).length).toBe(0);
+    expect(((await invoke(win, { channel: "session:archivedList" })).sessions as unknown[]).length).toBe(0);
+
+    // 2) 生产装配对已退役三 CLI 与 fake 的 session:create 一律拒绝（E_INTERNAL）
+    for (const retired of ["claude", "codex", "opencode", "fake"] as const) {
+      const res = await invoke(win, { channel: "session:create", cli: retired, cwd: repoDir, projectId });
+      expect(res.ok, `打包生产装配对 cli=${retired} 应拒绝`).toBe(false);
+    }
+
+    // 3) 既有需求阶段、旧 claude-code 证据、总结与已保存知识均可在 UI 与业务存储读回
+    await win.getByTestId("kanban-entry").click();
+    const designCol = win.getByTestId("kanban-col-Design");
+    await expect(designCol.getByText("待命名需求")).toBeVisible({ timeout: 15_000 });
+    await expect(designCol.getByTestId("verified-badge").first()).toBeVisible();
+    await win.getByTestId("memory-entry").click();
+    await expect(win.getByText("打包产物旧库知识读回锚点")).toBeVisible({ timeout: 15_000 });
+    await expect(win.getByTestId("memory-summary-row")).toBeVisible();
+
+    // 4) 切回聊天，通过默认项目「＋」创建一条新 Pi 会话并完成一轮
+    await win.getByTestId("project-new-session").click();
+    const chip = win.getByTestId("pi-model-chip");
+    await expect(chip).toHaveText(/选择模型/, { timeout: 20_000 });
+    await chip.click();
+    await win.getByRole("option", { name: /GPT-6 Luna/ }).click();
+    await win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill("打包验收新 Pi 会话");
+    await win.getByRole("button", { name: "发送 ➤" }).click();
+    await expect(win.getByText("打包产物新建 Pi 会话历史可持久化读回。")).toBeVisible({ timeout: 30_000 });
+    await expect(win.getByText("空闲", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
+
+    await closeApp(app, { requireCleanExit: true });
+    app = null;
+
+    // 启动横幅无退役三 CLI 覆盖字段
+    const logs = readUserLogs(userDataDir);
+    const banner = logs.find((e) => e.message === "启动横幅") as (Record<string, unknown> & { ctx?: Record<string, unknown> }) | undefined;
+    expect(banner?.ctx).toBeTruthy();
+    expect("cliCodex" in (banner?.ctx ?? {})).toBe(false);
+    expect("cliClaude" in (banner?.ctx ?? {})).toBe(false);
+    expect("cliOpencode" in (banner?.ctx ?? {})).toBe(false);
+
+    // 5) 重启打包应用：旧库原行仍在数据库未被删除，侧栏只展示新 Pi 会话且只读历史可正常读回
+    const reopened = await launchPackagedAppWithUserDataDir(userDataDir, { KANBAN_TEST_GATEWAY_URL: gw.baseUrl });
+    app = reopened.app;
+    const win2 = reopened.win;
+    await expect(win2.locator("aside").getByText("打包验收新 Pi 会话")).toBeVisible({ timeout: 20_000 });
+    await expect(win2.getByText("旧版 Claude 会话（不得展示）")).toHaveCount(0);
+    await win2.locator("aside").getByText("打包验收新 Pi 会话").click();
+    await expect(win2.getByText("打包产物新建 Pi 会话历史可持久化读回。")).toBeVisible({ timeout: 20_000 });
+
+    await closeApp(app, { requireCleanExit: true });
+    app = null;
+
+    // 核对旧会话行在 SQLite 中原样保留（未被删除、未被改写）
+    const checkDb = openDatabase(dbPath);
+    try {
+      const store = new SessionStore(checkDb);
+      expect(store.get("pkg-legacy-claude")).toMatchObject({ cli: "claude", status: "idle", archivedAt: null });
+      expect(store.get("pkg-legacy-codex-arch")).toMatchObject({ cli: "codex", archivedAt: "2026-11-06T00:00:00.000Z" });
+    } finally {
+      checkDb.close();
+    }
+  } finally {
+    if (app) await closeApp(app).catch(() => undefined);
+    await gw.close().catch(() => undefined);
+    await rmBestEffort(repoRoot);
     await rmBestEffort(userDataDir);
   }
 });

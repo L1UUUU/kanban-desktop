@@ -1,5 +1,6 @@
 # CLI 兼容性矩阵（Kanban Desktop V1）
 
+> **历史文档（2026-12-04，spec #98 / #107）**：原生 Codex / Claude Code / OpenCode 结构化会话适配代码已随 [ADR 0005](adr/0005-kanban-owned-runtime.md) 与 #107 退出生产；本文保留作为 V1 实测历史证据供查阅。
 > 日期：2026-11-05（首轮 + magpie 接入补跑后全量收口 + T0-02 Agent SDK 弃用决策更新）· 全部条目来自本机真实运行（见 `poc/poc-1..4/`、`poc/t0-02-sdk/`），无「文档声称」混入
 > 字段维度参考 desktop-cc-gui 矩阵 + 计划文档 §5/§8/§10
 

@@ -12,13 +12,13 @@
 
 ### Domain docs
 
-single-context 布局：根目录 `GLOSSARY.md` + `docs/adr/`。`/design-feature` 不产出 ADR/GLOSSARY；规划中敲定的重要决策与术语仍应经 `/domain-modeling` 落档保存。见 `docs/agents/domain.md`。
+single-context 布局：领域术语与 ADR 见 `docs/adr/`（根目录 `GLOSSARY.md` 尚未建立，规划中敲定的重要术语经 `/domain-modeling` 落档时再建）。`/design-feature` 不产出 ADR/GLOSSARY；规划中敲定的重要决策与术语仍应经 `/domain-modeling` 落档保存。见 `docs/agents/domain.md`。
 
 ### Testing
 
-三执行类硬规则：密封测试紧邻被测源码 `*.test.ts(x)`；需真实 CLI/PTY 进程的落所属包 `tests/e2e/*.e2e.test.ts`（`KANBAN_E2E === "1"` 门禁）；整机 E2E 落 `apps/desktop/e2e/*.spec.ts`（Playwright）。注意双 e2e 目录区分：`apps/desktop/tests/e2e/` 是 vitest B 类，`apps/desktop/e2e/` 是 Playwright C 类。见 `docs/testing.md`。
+三执行类硬规则：密封测试紧邻被测源码 `*.test.ts(x)`；需真实外部进程（Pi 工具子进程 Job Object / 真实 PTY / 真实 git）的落所属包 `tests/e2e/*.e2e.test.ts`（`KANBAN_E2E === "1"` 门禁）；整机 E2E 落 `apps/desktop/e2e/*.spec.ts`（Playwright）。注意双 e2e 目录区分：`apps/desktop/tests/e2e/` 是 vitest B 类，`apps/desktop/e2e/` 是 Playwright C 类。见 `docs/testing.md`。
 
-真实调用 codex 的测试（B/C 类）必须设 `KANBAN_CODEX_MODEL=gpt-6-luna,gpt-5.6-luna` 控制模型成本（白名单按序试探，全败报错不回退）。见 `docs/testing.md` 门禁协议表。
+经授权运行真实 Magpie + Codex 模型的门控测试（`KANBAN_REAL_E2E=1`，TD05）必须设 `KANBAN_CODEX_MODEL=gpt-6-luna,gpt-5.6-luna` 控制模型成本（按白名单顺序将短名映射为本机 Magpie 目录中明确来源 `openai/<短名>` 的完整 ID，排除路由组与资料不足条目，全不匹配报错且零请求）。见 `docs/testing.md` 门禁协议表与「真实模型运行门禁」。
 
 ### 门禁与标准
 

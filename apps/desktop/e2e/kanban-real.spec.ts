@@ -1,184 +1,170 @@
-// 用途：真实最小集 E2E（issue #22 / spec #15 Testing 7）—— env-gated（KANBAN_REAL_E2E=1）：真实 Claude 会话 Skill 真调用 → hook verified design-feature 自动建卡（hook 链路端到端）；真实 OpenCode /implement-spec → self_reported → uncertain → UI 手动确认 → 后续 Claude verified implement-spec 转正；截图/hook 日志/CLI 版本留证 docs/acceptance/stage2/real-evidence/
+// 用途：真实运行门控 E2E —— Pi + 真实本机 Magpie 的 Skill 驱动需求阶段最小集（#107 改写；env-gated：KANBAN_REAL_E2E=1；TD05）——
+// 仅在获授权并显式设置 KANBAN_REAL_E2E=1 时运行；全程不依赖任何已退役原生 CLI，
+// 经真实本机 Magpie 目录 + KANBAN_CODEX_MODEL 白名单解析明确来源的完整模型 ID（全不匹配直接失败且零请求），
+// 验证项目级 .agents/skills/{design-feature,implement-spec} 经真实模型触发 verified 建卡、返回发起会话与阶段推进。
 import { test, expect, _electron, type ElectronApplication, type Page } from "@playwright/test";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { execSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { artifactPath, shot, writeArtifact } from "./helpers/acceptance-artifacts";
+import {
+  CODEX_PROVIDER,
+  parseModelWhitelist,
+  resolveCodexWhitelistModel,
+  type GatewayCatalogEntry,
+} from "@kanban/cli-host/testing";
+import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
 import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const REAL = process.env.KANBAN_REAL_E2E === "1";
-test.skip(!REAL, "真实最小集：需 KANBAN_REAL_E2E=1 且本机三 CLI 已装已认证");
+test.skip(!REAL, "真实运行门控（TD05）：需获授权后设 KANBAN_REAL_E2E=1 且本机 Magpie 运行中");
 
-const PROJECT_NAME = "kb-s2-real-proj";
+const PROJECT_NAME = "kb-real-kanban-pi";
 const EVIDENCE_DIR = resolve(__dirname, "../../../docs/acceptance/stage2/real-evidence");
+const PROXY_VARS = ["HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "https_proxy", "http_proxy", "all_proxy"];
 
-/** 探针 skill：保证真实 Claude 会话可通过 Skill 工具调用（回复固定标记，短回复控成本） */
-const PROBE_SKILL_MD = (name: string, marker: string) =>
-  `---\nname: ${name}\ndescription: 验收探针 skill——被调用时只回复固定标记，不执行任何其他操作\n---\n\n被调用时只回复：${marker}\n`;
+/** 探针 Skill：指示模型只回复固定标记、不执行额外工具动作，控成本 */
+const PROBE_SKILL_MD = (name: string, marker: string): string =>
+  `---\nname: ${name}\ndescription: 真实运行门控探针 skill——回复固定标记，不执行额外动作\n---\n\n请只回复这一行，不要执行任何工具：${marker}\n`;
 
-/**
- * 建隔离 fixture：独立 userData + 伪 git 主仓库目录（预置探针 skill/command，全部真实会话数据留在隔离目录，不污染用户真实项目）：
- * .claude/skills/design-feature、.claude/skills/implement-spec（Claude Skill 工具可调用）、
- * .opencode/command/implement-spec.md（OpenCode /command 路由命中，须在 server spawn 前落盘）
- */
-function makeFixture(): { userData: string; repoDir: string; repoRoot: string } {
-  const userData = mkdtempSync(join(tmpdir(), "kb-s2-real-user-"));
-  const repoRoot = mkdtempSync(join(tmpdir(), "kb-s2-real-repo-"));
+/** 按生产同口径发现本机真实 Magpie 地址（gateway.json → 默认 127.0.0.1:3425，经 /api/hello 校验身份） */
+async function discoverLocalMagpie(): Promise<{ baseUrl: string; version: string }> {
+  const candidates: string[] = [];
+  const cfgDir = process.env.XDG_CONFIG_HOME
+    ? join(process.env.XDG_CONFIG_HOME, "magpie")
+    : join(homedir(), ".config", "magpie");
+  const gwJson = join(cfgDir, "gateway.json");
+  if (existsSync(gwJson)) {
+    try {
+      const parsed = JSON.parse(readFileSync(gwJson, "utf8")) as { addr?: unknown };
+      if (typeof parsed.addr === "string" && parsed.addr.trim()) {
+        candidates.push(`http://${parsed.addr.trim().replace(/^0\.0\.0\.0:/, "127.0.0.1:")}`);
+      }
+    } catch {
+      /* 忽略损坏配置，回退默认地址 */
+    }
+  }
+  candidates.push("http://127.0.0.1:3425");
+
+  for (const baseUrl of new Set(candidates)) {
+    try {
+      const res = await fetch(`${baseUrl}/api/hello`, { signal: AbortSignal.timeout(3_000) });
+      if (!res.ok) continue;
+      const body = (await res.json()) as { name?: string; version?: string };
+      if (body.name === "magpie") return { baseUrl, version: body.version ?? "unknown" };
+    } catch {
+      /* 尝试下一候选 */
+    }
+  }
+  throw new Error(`未发现运行中的本机 Magpie 网关（已尝试：${candidates.join("、")}）`);
+}
+
+/** 按 TD05 从真实 Magpie 目录解析 KANBAN_CODEX_MODEL 白名单的完整模型 ID（全不匹配抛错且不发起模型请求） */
+async function resolveRealModelId(baseUrl: string): Promise<string> {
+  const res = await fetch(`${baseUrl}/v1/models`, {
+    headers: { Authorization: "Bearer magpie-kanban-desktop" },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!res.ok) throw new Error(`拉取 Magpie 目录失败：HTTP ${res.status}`);
+  const body = (await res.json()) as { data?: GatewayCatalogEntry[] };
+  const catalog = Array.isArray(body.data) ? body.data : [];
+  const whitelist = parseModelWhitelist(process.env.KANBAN_CODEX_MODEL);
+  const resolved = resolveCodexWhitelistModel(catalog, whitelist, CODEX_PROVIDER);
+  if (!resolved.ok) throw new Error(`TD05 模型白名单解析失败（零请求中止）：${resolved.error}`);
+  return resolved.modelId;
+}
+
+/** 建隔离夹具：独立 userData + 伪 git 主仓库（项目级 .agents/skills 探针）+ 空用户级 Skill 根 */
+function makeFixture(): { userData: string; repoDir: string; repoRoot: string; emptySkillsHome: string } {
+  const userData = mkdtempSync(join(tmpdir(), "kb-real-kanban-user-"));
+  const repoRoot = mkdtempSync(join(tmpdir(), "kb-real-kanban-repo-"));
   const repoDir = join(repoRoot, PROJECT_NAME);
+  const emptySkillsHome = join(repoRoot, "no-user-skills");
   mkdirSync(join(repoDir, ".git"), { recursive: true });
-  for (const [skill, marker] of [["design-feature", "KB-REAL-DESIGN-OK"], ["implement-spec", "KB-REAL-IMPL-OK"]] as const) {
-    const dir = join(repoDir, ".claude", "skills", skill);
+  for (const [skill, marker] of [
+    ["design-feature", "KB-REAL-PI-DESIGN-OK"],
+    ["implement-spec", "KB-REAL-PI-IMPL-OK"],
+  ] as const) {
+    const dir = join(repoDir, ".agents", "skills", skill);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "SKILL.md"), PROBE_SKILL_MD(skill, marker), "utf8");
   }
-  const cmdDir = join(repoDir, ".opencode", "command");
-  mkdirSync(cmdDir, { recursive: true });
-  writeFileSync(
-    join(cmdDir, "implement-spec.md"),
-    "---\ndescription: 验收探针 command，被调用时只回复固定标记\n---\n\n请只回复这一句话：KB-REAL-COMMAND-OK\n",
-    "utf8",
-  );
-  return { userData, repoDir, repoRoot };
+  return { userData, repoDir, repoRoot, emptySkillsHome };
 }
 
-/** 启动真实应用（不打 KANBAN_DISABLE_*：Claude/OpenCode 走真实 Adapter；userData 与 pick 目录隔离） */
-async function launchApp(userData: string, repoDir?: string): Promise<{ app: ElectronApplication; win: Page }> {
+/** 启动生产装配应用（不设测试网关、不设 Fake 开关、剥离本机失效代理） */
+async function launchApp(userData: string, repoDir: string, emptySkillsHome: string): Promise<{ app: ElectronApplication; win: Page }> {
+  const env: Record<string, string> = {};
+  for (const [k, v] of Object.entries(process.env)) {
+    if (v === undefined) continue;
+    if (PROXY_VARS.includes(k)) continue;
+    if (k === "KANBAN_TEST_GATEWAY_URL" || k === "KANBAN_TEST_FAKE_ADAPTER" || k === "KANBAN_TEST_BOOT_DRAFT_CLI") continue;
+    env[k] = v;
+  }
   const app = await _electron.launch({
     args: [resolve(__dirname, "..")],
     env: {
-      ...process.env,
+      ...env,
       KANBAN_USER_DATA: userData,
-      ...(repoDir ? { KANBAN_TEST_PICK_DIRECTORY: repoDir } : {}),
+      KANBAN_TEST_PICK_DIRECTORY: repoDir,
+      KANBAN_TEST_SKILLS_HOME: emptySkillsHome,
     },
   });
   const win = await app.firstWindow();
   return { app, win };
 }
 
+test("真实最小集（Pi + Magpie，TD05）：/design-feature 自动建 verified 卡 → 返回发起会话 → /implement-spec 推进阶段", async () => {
+  test.setTimeout(360_000);
+  const magpie = await discoverLocalMagpie();
+  const modelId = await resolveRealModelId(magpie.baseUrl);
+  writeArtifact(
+    EVIDENCE_DIR,
+    "magpie-runtime-info.txt",
+    `${new Date().toISOString()}\nmagpie=${magpie.baseUrl} version=${magpie.version}\nresolvedModelId=${modelId}\nwhitelist=${process.env.KANBAN_CODEX_MODEL ?? ""}\n`,
+  );
 
-/** 在 composer 输入并发送 */
-async function send(win: Page, text: string): Promise<void> {
-  await win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill(text);
-  await win.getByRole("button", { name: "发送 ➤" }).click();
-}
-
-/** 侧栏指定会话行等待空闲（真实 CLI 轮次耗时不定，宽限超时） */
-async function waitIdle(win: Page, title: string, timeout = 240_000): Promise<void> {
-  const row = win.locator("aside").locator('[data-testid="session-row"]', { hasText: title });
-  await expect(row.getByText("空闲", { exact: true })).toBeVisible({ timeout });
-}
-
-/** CLI 版本留证（写入 real-evidence/cli-versions.txt 并打印） */
-function recordVersions(): void {
-  const lines: string[] = [];
-  for (const cmd of ["claude --version", "codex --version", "opencode --version"]) {
-    try {
-      lines.push(`${cmd} => ${execSync(cmd, { encoding: "utf8", timeout: 30_000 }).trim()}`);
-    } catch (e) {
-      lines.push(`${cmd} => 探测失败：${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  const text = `${new Date().toISOString()}（真实最小集验收）\n${lines.join("\n")}\n`;
-  writeArtifact(EVIDENCE_DIR, "cli-versions.txt", text);
-  console.log(`[real-e2e] CLI 版本：\n${text}`);
-}
-
-/** 拷贝本次运行产生的 Claude hook 捕获日志（tmp/kanban-claude-hooks/<sessionId>/hook-events.jsonl，mtime 晚于 runStart）到留证目录 */
-function collectHookLogs(runStart: number): string[] {
-  const base = join(tmpdir(), "kanban-claude-hooks");
-  const copied: string[] = [];
-  if (!existsSync(base)) return copied;
-  for (const entry of readdirSync(base, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const file = join(base, entry.name, "hook-events.jsonl");
-    if (!existsSync(file)) continue;
-    if (statSync(file).mtimeMs < runStart) continue; // 只取本次运行（旧会话日志不掺入）
-    const dest = artifactPath(EVIDENCE_DIR, `hook-events-${entry.name}.jsonl`);
-    mkdirSync(join(dest, ".."), { recursive: true });
-    copyFileSync(file, dest);
-    copied.push(dest);
-  }
-  return copied;
-}
-
-test("真实最小集全链：Claude hook verified design-feature 自动建卡 → OpenCode self_reported uncertain → 手动确认 → Claude verified 转正", async () => {
-  test.setTimeout(600_000);
-  const runStart = Date.now();
-  recordVersions();
-  const { userData, repoDir, repoRoot } = makeFixture();
+  const { userData, repoDir, repoRoot, emptySkillsHome } = makeFixture();
   try {
-    const { app, win } = await launchApp(userData, repoDir);
+    const { app, win } = await launchApp(userData, repoDir, emptySkillsHome);
 
-    // 注册项目 + 建真实 Claude 会话（cwd=隔离项目目录，项目级探针 skill 可被 Skill 工具调用）
+    // 注册项目 → 点项目行「＋」打开默认 Pi 草稿 → 在选择器按完整 ID 选中解析出的模型
     await win.getByRole("button", { name: "＋ 注册", exact: true }).click();
-    await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 15_000 });
-    await win.locator("aside").getByText(PROJECT_NAME, { exact: true }).hover();
-    await win.getByRole("button", { name: "＋", exact: true }).click();
-    await win.getByRole("button", { name: "Claude", exact: true }).click();
-    // #59 草稿：点 CLI 只开草稿；首条消息（真实 Skill 指令）随「创建+落库+发送」原子发出 → 会话行出现
-    // [A] verified design-feature 自动建卡：真实 Skill 真调用 → PreToolUse(Skill) hook 捕获 → transformHookEvents verified → 建卡
-    await send(win, "请务必通过 Skill 工具（tool_use: Skill）调用 design-feature 这个 skill，不要直接照做，也不要只输出文本。");
-    const claudeRow = win.locator("aside").locator('[data-testid="session-row"]', { hasText: "请务必通过 Skill 工具（tool_use:…" });
-    await expect(claudeRow).toBeVisible({ timeout: 30_000 });
-    await waitIdle(win, "请务必通过 Skill 工具（tool_use:…"); // #94：标题=首条派生截断
+    await expect(win.locator("aside").getByText(PROJECT_NAME, { exact: true })).toBeVisible({ timeout: 20_000 });
+    await win.getByTestId("project-new-session").click();
+    const chip = win.getByTestId("pi-model-chip");
+    await expect(chip).toHaveText(/选择模型/, { timeout: 20_000 });
+    await chip.click();
+    await win.getByRole("option", { name: new RegExp(modelId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }).click();
+
+    // [A] 触发 /design-feature → 运行时确认回执 + 自动建 verified Design 卡
+    const box = win.getByPlaceholder("输入消息，/ 开头触发 Skill…");
+    await box.fill("/design-feature 真实门控探针");
+    await win.getByRole("button", { name: "发送 ➤" }).click();
+    await expect(win.getByText(/运行时已确认使用 design-feature/)).toBeVisible({ timeout: 120_000 });
+    await expect(win.locator("aside").getByText("空闲", { exact: true }).first()).toBeVisible({ timeout: 120_000 });
+
     await win.getByTestId("kanban-entry").click();
     const designCol = win.getByTestId("kanban-col-Design");
-    await expect(designCol.getByText("待命名需求")).toBeVisible({ timeout: 60_000 });
-    await expect(designCol.getByText("◍ 1 会话")).toBeVisible();
+    await expect(designCol.getByText("待命名需求")).toBeVisible({ timeout: 30_000 });
     await expect(designCol.getByTestId("verified-badge").first()).toBeVisible();
-    await expect(designCol.getByText(/design-feature · Claude/).first()).toBeVisible(); // 卡片依据行（verified 驱动）
-    await shot(win, EVIDENCE_DIR, "real-01-claude-verified-card.png");
+    await shot(win, EVIDENCE_DIR, "real-pi-01-design-verified.png");
 
-    // [B1] OpenCode self_reported：详情「＋新建会话」OpenCode（真实 server 拉起，session:create 原子关联）
-    await designCol.getByText("待命名需求").click();
-    await expect(win.getByTestId("detail-panel")).toBeVisible();
-    await win.getByTestId("new-session-menu").click();
-    await win.getByTestId("new-session-item-opencode").click();
-    const openRow = win.getByTestId("detail-panel").locator('[data-testid="related-session"]', { hasText: "新会话 · OpenCode" });
-    await expect(openRow).toBeVisible({ timeout: 60_000 });
-    await expect(designCol.getByText("◍ 2 会话")).toBeVisible({ timeout: 15_000 });
+    // [B] 从需求卡返回发起会话 → 触发 /implement-spec → 推进到 Implement verified
+    await designCol.getByTestId("card-jump-origin").first().click();
+    await expect(box).toBeVisible({ timeout: 15_000 });
+    await box.fill("/implement-spec 推进阶段");
+    await win.getByRole("button", { name: "发送 ➤" }).click();
+    await expect(win.getByText(/运行时已确认使用 implement-spec/)).toBeVisible({ timeout: 120_000 });
+    await expect(win.locator("aside").getByText("空闲", { exact: true }).first()).toBeVisible({ timeout: 120_000 });
 
-    // [B2] /implement-spec（OpenCode /command 路由命中探针 command）→ self_reported → Implement + 待确认
-    await win.getByTestId("kanban-entry").click();
-    const openSideRow = win.locator("aside").locator('[data-testid="session-row"]', { hasText: "新会话 · OpenCode" });
-    await openSideRow.click();
-    await send(win, "/implement-spec");
-    await waitIdle(win, "新会话 · OpenCode");
     await win.getByTestId("kanban-entry").click();
     const implCol = win.getByTestId("kanban-col-Implement");
-    await expect(implCol.getByText("待命名需求")).toBeVisible({ timeout: 60_000 });
-    await expect(implCol.getByTestId("uncertain-badge").first()).toBeVisible();
-    await shot(win, EVIDENCE_DIR, "real-02-self-reported-uncertain.png");
+    await expect(implCol.getByText("待命名需求")).toBeVisible({ timeout: 30_000 });
+    await expect(implCol.getByTestId("verified-badge").first()).toBeVisible();
+    await shot(win, EVIDENCE_DIR, "real-pi-02-implement-verified.png");
 
-    // [B3] UI 手动确认：详情「确认当前阶段」→ 待确认徽标清除、阶段保持 Implement（面板自 B1 起保持打开）
-    await expect(win.getByTestId("detail-panel")).toBeVisible();
-    await expect(win.getByTestId("uncertain-note")).toContainText("implement-spec");
-    await win.getByTestId("confirm-stage-button").click();
-    await expect(implCol.getByTestId("uncertain-badge")).toHaveCount(0, { timeout: 15_000 });
-    await expect(implCol.getByText("待命名需求")).toBeVisible();
-    await shot(win, EVIDENCE_DIR, "real-03-manual-confirmed.png");
-
-    // [B4] 后续 Claude verified 转正：真实 Skill 调用 implement-spec → hook verified（更新发生）→ 依据转 verified、uncertain 保持 false
-    await win.getByTestId("kanban-entry").click();
-    await claudeRow.click();
-    await send(win, "请务必通过 Skill 工具（tool_use: Skill）调用 implement-spec 这个 skill，不要直接照做，也不要只输出文本。");
-    await waitIdle(win, "请务必通过 Skill 工具（tool_use:…"); // #94：标题=首条派生截断
-    await win.getByTestId("kanban-entry").click();
-    await expect(implCol.getByText("待命名需求")).toBeVisible({ timeout: 60_000 });
-    await expect(implCol.getByTestId("uncertain-badge")).toHaveCount(0); // 转正后无待确认
-    await expect(implCol.getByTestId("verified-badge").first()).toBeVisible(); // verified 绿徽标回归
-    await expect(implCol.getByText(/implement-spec · Claude/).first()).toBeVisible();
-    await expect(win.getByTestId("detail-panel")).toBeVisible();
-    await expect(win.getByText(/implement-spec · Claude · verified ·/)).toBeVisible(); // 详情当前依据：证据等级 verified
-    await shot(win, EVIDENCE_DIR, "real-04-verified-promoted.png");
-
-    // hook 捕获日志留证（verified 信号的真实来源：PreToolUse(Skill) JSONL）
-    const logs = collectHookLogs(runStart);
-    console.log(`[real-e2e] hook 日志留证：${logs.length ? logs.join("、") : "（未找到本次运行的 hook-events.jsonl）"}`);
-
-    await closeApp(app);
+    await closeApp(app, { requireCleanExit: true });
   } finally {
     await rmBestEffort(userData);
     await rmBestEffort(repoRoot);

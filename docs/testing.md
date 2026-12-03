@@ -10,7 +10,7 @@
 | 执行类 | 名称 | 判定条件 | 代价 |
 |---|---|---|---|
 | **A** | 密封测试 | 不需要真实外部进程，也不需要完整 Electron 应用（mock / 纯逻辑 / jsdom 组件） | 秒级，默认跑 |
-| **B** | 真实进程门禁测试 | 需要真实外部进程（真实 CLI 会话 / 真实 PTY） | 分钟级，可能花 token，门禁默认关 |
+| **B** | 真实进程门禁测试 | 需要真实外部进程（Pi 工具进程 Job Object / 真实 PTY / 真实 git） | 分钟级，门禁默认关 |
 | **C** | 整机 E2E | 需要完整 Electron 应用（构建产物 + 真窗口 + 真 UI） | 分钟级，独立命令显式触发 |
 
 ### 判定流程
@@ -21,7 +21,7 @@
         ├─ 完整 Electron 应用（真窗口 / 真 UI / 构建产物）──→ C 类
         │     apps/desktop/e2e/*.spec.ts（Playwright，命令 test:e2e）
         │
-        ├─ 真实外部进程（真实 CLI / 真实 PTY）──→ B 类
+        ├─ 真实外部进程（Pi 工具子进程 / 真实 PTY / 真实 git）──→ B 类
         │     所属包 tests/e2e/*.e2e.test.ts（KANBAN_E2E === "1" 门禁）
         │
         └─ 都不需要（密封）──→ A 类
@@ -37,10 +37,10 @@
 | 位置 | 后缀 | runner / vitest project | 环境 | 现有内容 |
 |---|---|---|---|---|
 | 各包 `src/**`（紧邻被测源码） | `*.test.ts` / `*.test.tsx` | vitest | 见下行环境映射 | A 类密封测试 |
-| `packages/cli-host/tests/e2e/` | `*.e2e.test.ts` | vitest（单 project） | node | claude / codex / opencode / lifecycle 四件套 + run-once-claude / run-once-job |
+| `packages/cli-host/tests/e2e/` | `*.e2e.test.ts` | vitest（单 project） | node | `force-kill-job.e2e.test.ts`（#107 改写为 Pi 工具进程版 Job Object 覆盖，零 token；原三 CLI 适配与 run-once / 探针等 8 个退役 B 类文件已随 #107 移除） |
 | `apps/desktop/tests/`（根） | `*.test.ts` | vitest node project | node | memory-ipc.test.ts（IPC 集成，默认跑）+ e2e-background.test.ts（隐藏桌面启动器的判定规则与命令行转义）+ close-app.test.ts / rm-best-effort.test.ts / rm-tmp-dir.test.ts（e2e 与 vitest 共用的关闭、清理辅助）；非测试文件：memory-fixture.ts（共享装配）、pi-ipc-rig.ts（Pi 聊天 IPC 的 Main 侧全真装配夹具：真 store / lifecycle / 事件泵 / CliHostClient + 桥接替身 Worker 里的真 CliHost + 真 PiAdapter + 测试网关，#102 起）、rm-tmp-dir.ts（测试临时目录清理辅助，vitest 单测与 Playwright 侧的同步 helper 共用） |
-| `apps/desktop/tests/e2e/` | `*.e2e.test.ts` | vitest node project | node | conpty.e2e.test.ts + git-diff.e2e.test.ts（真实 git 仓库 diff 采集）+ slash-command-trigger.e2e.test.ts（三 CLI 命令触发，issue #91）；memory 的真实 claude headless 提取预演自 #104 起随提取改走 Magpie 一次性调用而移除（真实模型的提取验证走测试网关的整机 spec `magpie-one-shot` 与单独授权的真实运行门禁） |
-| `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 34 个整机 spec（100 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`；#100 起含 Pi 会话重启恢复与 Worker 中断 `pi-session`；#101 起含 Pi 模型选择器与来源状态 `pi-model-picker`；#102 起含 Pi 三档权限 / 审批 / 取消 `pi-approval`；#103 起含 Pi 会话 Skill 驱动需求阶段 `pi-skill`；#104 起含需求经验提取与标题摘要走 Magpie `magpie-one-shot`；#105 起含默认入口切换与全链路串验 `pi-default-entry` 及打包产物生产装配/外部 CLI 隔离 gated spec `pi-packaged-switch`；#106 移除已停用的 `residue`、`cli-status` 与 stage4 I-4 共 6 用例） |
+| `apps/desktop/tests/e2e/` | `*.e2e.test.ts` | vitest node project | node | `conpty.e2e.test.ts`（PowerShell 真实 ConPTY 冒烟，#107 去掉 claude TUI 用例）+ `git-diff.e2e.test.ts`（真实 git 仓库 diff 采集）；`memory.e2e.test.ts` 已于 #104 移除、`slash-command-trigger.e2e.test.ts` 已于 #107 移除 |
+| `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 33 个整机 spec（99 用例；#99 起含打包产物 gated spec `pi-packaged`；#100 起含 `pi-session`；#101 起含 `pi-model-picker`；#102 起含 `pi-approval`；#103 起含 `pi-skill`；#104 起含 `magpie-one-shot`；#105 起含 `pi-default-entry` 与 `pi-packaged-switch`；#106 移除 `residue`/`cli-status`/stage4 I-4 共 6 用例；#107 移除退役 codex 展开 `slash-dispatch`（-1）、将 `kanban-real`/`memory-real` 改写为 Pi + 真实 Magpie 门控（各 1 例，-1）并在 `pi-packaged-switch` 补旧库读回与生产 Pi-only 验收（+1）） |
 
 环境映射靠目录不靠文件内声明：
 
@@ -60,25 +60,21 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 
 | 变量 | 作用位置 | 语义 | 性质 |
 |---|---|---|---|
-| `KANBAN_E2E` | 全部 B 类文件（cli-host：四件套 + run-once-claude/run-once-job + 探针类；desktop：conpty + git-diff + slash-command-trigger 三 CLI 命令触发） | `=== "1"` 才跑；否则 `describe.skipIf` 整套显示 skipped | **B 类主开关** |
-| `KANBAN_PROTOCOL_PROBE` | `packages/cli-host/tests/e2e/codex-adapter.e2e.test.ts` 内「协议探针」套 | `!== "1"` 时该子套 skip；叠加在 `KANBAN_E2E` 之上的第二道细粒度开关 | 附属（细粒度） |
-| `KANBAN_SESSION_PROBE` | `packages/cli-host/tests/e2e/session-clue-probe.e2e.test.ts`（会话线索探针，issue #48） | `!== "1"` 时整套 skip；叠加在 `KANBAN_E2E` 之上的第二道细粒度开关（真实驱动三 CLI 采集工具事件样本，一次性取证性质，避免随 B 类例行重跑花 token；结论见 `docs/acceptance/stage4/session-clue-probe.md`） | 附属（细粒度） |
-| `KANBAN_REAL_E2E` | `apps/desktop/e2e/kanban-real.spec.ts`、`apps/desktop/e2e/memory-real.spec.ts` | `=== "1"` 才跑真实最小集（需本机 CLI 已装已认证） | C 类门禁 |
-| `KANBAN_PACKAGED_EXE` | `apps/desktop/e2e/pi-packaged.spec.ts`（#99 Pi 运行时打包冒烟）、`apps/desktop/e2e/pi-packaged-switch.spec.ts`（#105 / #106 生产装配与旧桥清理、项目/需求卡直开 Pi 草稿、独立 PTY 启停及外部 CLI 启停隔离，走 `--user-data-dir` 且不设 `KANBAN_USER_DATA`），共享 helper `e2e/helpers/packaged-app.ts` 与进程级查询 `e2e/helpers/job-object.ts` | 指向 electron-builder `pack:dir` 产物 exe（约定 `apps/desktop/dist/win-unpacked/Kanban Desktop.exe`）才运行：Playwright 以它为 `executablePath` 拉起**打包应用**（`isPackaged: true`），未设则整文件 skip；开发态 `out/` 能加载不算打包证据（TD01）。先 `pnpm --filter @kanban/desktop pack:dir` 再设变量跑 | C 类门禁（打包产物） |
-| `KANBAN_TEST_GATEWAY_URL` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts` → 网关发现 `packages/cli-host/src/pi/gateway-discovery.ts`（#99 起；#101 起为发现流程的「测试 env」候选）；`apps/desktop/e2e/pi-packaged.spec.ts`、`apps/desktop/e2e/pi-session.spec.ts`、`apps/desktop/e2e/pi-model-picker.spec.ts`、`apps/desktop/e2e/pi-approval.spec.ts`、`apps/desktop/e2e/pi-skill.spec.ts`、`apps/desktop/e2e/magpie-one-shot.spec.ts`、`apps/desktop/e2e/pi-default-entry.spec.ts`、`apps/desktop/e2e/pi-packaged-switch.spec.ts` 经 launch env 注入 | 指向**可控本机测试网关**的根地址（`http://127.0.0.1:<随机端口>`，由 `@kanban/cli-host/testing` 的 `startTestGateway` 在测试进程内启动，见「可控本机测试网关」）：设了即 Pi 运行时的**唯一**网关候选（不读 Magpie 的 gateway.json、不试配置的默认地址——测试永不触碰真实 Magpie；provider 名 `magpie`、应用 key `magpie-kanban-desktop`），仍经 `GET /api/hello` 校验身份。地址上没有服务 = 「网关未启动」（`E_GATEWAY_UNREACHABLE`，`pi-session` 用它在同一地址关闭 / 重启网关验证只读历史与恢复）；有服务应答但不是 Magpie = 「连到的不是 Magpie」（`E_GATEWAY_MISMATCH`）。生产装配不设，走真实 Magpie 发现流程（见「可控本机测试网关」末段） | launch env（非 skip 门禁） |
-| `KANBAN_TEST_BOOT_DRAFT_CLI` | Main `app:getInfo`（`apps/desktop/electron/main/index.ts`）→ AppInfo `bootDraftCli` → `apps/desktop/src/features/chat/ChatWorkspace.tsx`（项目行 / 需求卡「＋」默认运行时）与 `use-chat.ts` 的 `bootstrap`（无项目无会话时的启动演示草稿）；`pi-model-picker.spec.ts`（`pi`）及既有 Fake 演示型 spec（`claude` / `codex`）经 launch env 注入 | 覆盖新建草稿与启动演示草稿的运行时（取值 = `CliKind`）。**生产不设**：项目行与需求卡「＋」默认打开 **Pi** 草稿（`DEFAULT_NEW_SESSION_CLI = "pi"`，#105 起），无项目无会话的启动演示草稿仍为 Fake。既有 Fake 演示型 spec 通过设 `claude` / `codex` 在切换默认入口后继续验证其 UI 行为（DECISIONS §7）；新验收 spec 不设该开关，直测生产默认 Pi | launch env（非 skip 门禁） |
+| `KANBAN_E2E` | 全部 3 个 B 类文件（cli-host：`force-kill-job.e2e.test.ts` Pi 工具进程 Job Object；desktop：`conpty.e2e.test.ts` PowerShell ConPTY + `git-diff.e2e.test.ts` 真实 git diff，均零 token） | `=== "1"` 才跑；否则 `describe.skipIf` 整套显示 skipped | **B 类主开关** |
+| `KANBAN_REAL_E2E` | `apps/desktop/e2e/kanban-real.spec.ts`（1 例）、`apps/desktop/e2e/memory-real.spec.ts`（1 例） | `=== "1"` 才跑 Pi + 真实本机 Magpie 最小集（需获授权、本机 Magpie 运行中，模型经 `KANBAN_CODEX_MODEL` 按 TD05 解析） | C 类门禁（真模型） |
+| `KANBAN_PACKAGED_EXE` | `apps/desktop/e2e/pi-packaged.spec.ts`（#99 Pi 运行时打包冒烟，5 例）、`apps/desktop/e2e/pi-packaged-switch.spec.ts`（#105 / #106 / #107 生产装配、旧桥清理、项目/需求卡直开 Pi 草稿、独立 PTY、外部 CLI 启停隔离与旧库业务读回，走 `--user-data-dir` 且不设 `KANBAN_USER_DATA`，2 例），共享 helper `e2e/helpers/packaged-app.ts` 与进程级查询 `e2e/helpers/job-object.ts` | 指向 electron-builder `pack:dir` 产物 exe（约定 `apps/desktop/dist/win-unpacked/Kanban Desktop.exe`）才运行：Playwright 以它为 `executablePath` 拉起**打包应用**（`isPackaged: true`），未设则整文件 skip；开发态 `out/` 能加载不算打包证据（TD01）。先 `pnpm --filter @kanban/desktop pack:dir` 再设变量跑 | C 类门禁（打包产物） |
+| `KANBAN_TEST_GATEWAY_URL` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts` → 网关发现 `packages/cli-host/src/pi/gateway-discovery.ts`（#99 起；#101 起为发现流程的「测试 env」候选）；`apps/desktop/e2e/pi-packaged.spec.ts`、`apps/desktop/e2e/pi-session.spec.ts`、`apps/desktop/e2e/pi-model-picker.spec.ts`、`apps/desktop/e2e/pi-approval.spec.ts`、`apps/desktop/e2e/pi-skill.spec.ts`、`apps/desktop/e2e/magpie-one-shot.spec.ts`、`apps/desktop/e2e/pi-default-entry.spec.ts`、`apps/desktop/e2e/pi-packaged-switch.spec.ts`、`apps/desktop/e2e/logging.spec.ts` 经 launch env 注入 | 指向**可控本机测试网关**的根地址（`http://127.0.0.1:<随机端口>`，由 `@kanban/cli-host/testing` 的 `startTestGateway` 在测试进程内启动，见「可控本机测试网关」）：设了即 Pi 运行时的**唯一**网关候选（不读 Magpie 的 gateway.json、不试配置的默认地址——测试永不触碰真实 Magpie；provider 名 `magpie`、应用 key `magpie-kanban-desktop`），仍经 `GET /api/hello` 校验身份。地址上没有服务 = 「网关未启动」（`E_GATEWAY_UNREACHABLE`，`pi-session` 用它在同一地址关闭 / 重启网关验证只读历史与恢复）；有服务应答但不是 Magpie = 「连到的不是 Magpie」（`E_GATEWAY_MISMATCH`）。生产装配不设，走真实 Magpie 发现流程（见「可控本机测试网关」末段） | launch env（非 skip 门禁） |
+| `KANBAN_TEST_FAKE_ADAPTER` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts` 与生命周期 `isActiveStructuredCli`（#107 起，DECISIONS §7）；19 个既有 Fake 演示型整机 spec（`acceptance-screenshots`、`error-cards`、`fake-chat`、`kanban`、`kanban-acceptance-screenshots`、`lifecycle`、`memory`、`model-combobox`、`model-switch`、`overlay-close`、`panel-resize`、`projects`、`pty`、`resume-banner`、`session-lifecycle`、`session-title`、`slash-menu`、`stage4-acceptance-screenshots`、`stage5-acceptance-screenshots`）经 launch env 注入 | `"1"` 时才允许桌面工厂对 `fake` 与 `KANBAN_TEST_BOOT_DRAFT_CLI` 指定的演示运行时产出 `FakeAdapter`；**生产装配绝不设置**——生产下 `FakeAdapter` 完全不可达，旧 `codex`/`claude`/`opencode` 与 `fake` 均被拒绝。取代原 `KANBAN_DISABLE_*` 回落开关（#107 已删） | launch env（测试专用） |
+| `KANBAN_TEST_BOOT_DRAFT_CLI` | Main `app:getInfo`（`apps/desktop/electron/main/index.ts`）→ AppInfo `bootDraftCli` → `apps/desktop/src/features/chat/ChatWorkspace.tsx`（项目行 / 需求卡「＋」默认运行时）与 `use-chat.ts` 的 `bootstrap`（无项目无会话时的启动演示草稿）；`pi-model-picker.spec.ts`（`pi`）及既有 Fake 演示型 spec（`claude` / `fake`）经 launch env 注入 | 覆盖新建草稿与启动演示草稿的运行时（取值 = `CliKind`）。**生产不设**：项目行与需求卡「＋」默认打开 **Pi** 草稿（`DEFAULT_NEW_SESSION_CLI = "pi"`），无项目无会话时保持原型 F0 空态「暂无会话」（不再自动打开 Fake 草稿）。既有 Fake 演示型 spec 须配合 `KANBAN_TEST_FAKE_ADAPTER=1` 才可经 Fake 运行（DECISIONS §7）；新验收 spec 不设该开关，直测生产默认 Pi | launch env（非 skip 门禁） |
 | `KANBAN_TEST_SKILLS_HOME` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts`（`skillHomeFromEnv`，#103 起）；**测试缺省值**由 `scripts/test-skills-env.ts` 的 `ensureTestSkillsEnv` 注入——`apps/desktop/playwright.config.ts`（测试进程；整机用例以它打底启动被测应用，经 launch env 继承）与 `apps/desktop/vitest.config.ts`（node project）加载时调用；`apps/desktop/e2e/pi-skill.spec.ts` 显式注入自己的临时目录 | 作为用户级 Skill 目录的定位根（替代当前用户主目录：只从 `<该目录>/.agents/skills` 加载用户级 Skill）。**测试里缺省指向一个确定不存在的目录**（`<系统临时目录>/kanban-no-user-skills`，不创建）= 不加载用户级 Skill——整机 e2e 与经真实工厂起 Pi 会话的 rig 测试因此读不到测试机真实的 `~/.agents/skills`（内容不受测试控制）；需要用户级 Skill 的用例显式把它指向自己的临时目录（显式值优先，缺省不覆盖）。生产装配不设，用当前用户主目录（US10）；项目级 `.agents/skills` 不受它影响，仍按会话工作目录向上发现。回归测试：`apps/desktop/tests/skills-home-default.test.ts` | launch env（非 skip 门禁；测试运行器设缺省） |
-| `KANBAN_DISABLE_CLAUDE` | 27 个非真实 CLI 整机 spec（20 个 Fake 演示型：`acceptance-screenshots`、`error-cards`、`fake-chat`、`kanban`、`kanban-acceptance-screenshots`、`lifecycle`、`memory`、`model-combobox`、`model-switch`、`overlay-close`、`panel-resize`、`projects`、`pty`、`resume-banner`、`session-lifecycle`、`session-title`、`slash-dispatch`、`slash-menu`、`stage4-acceptance-screenshots`、`stage5-acceptance-screenshots`；2 个仅隔离用的共用 spec：`diff`、`logging`；5 个 Pi 测试网关 spec：`magpie-one-shot`、`pi-approval`、`pi-model-picker`、`pi-session`、`pi-skill`）及打包冒烟辅助 `e2e/helpers/packaged-app.ts`（#106 删除 `residue` / `cli-status` 后并同步 #111 实况） | `"1"` 时禁用真实 claude，回落 Fake 演示模式 | launch env（非 skip 门禁） |
-| `KANBAN_DISABLE_OPENCODE` | 同上（27 个整机 spec + `e2e/helpers/packaged-app.ts`） | `"1"` 时禁用真实 opencode，回落 Fake 演示模式 | launch env（非 skip 门禁） |
-| `KANBAN_FAKE_RESUME_DELAY_MS` | `apps/desktop/e2e/resume-banner.spec.ts`、`apps/desktop/e2e/stage4-acceptance-screenshots.spec.ts` | Fake resume 延迟毫秒数（整机 Playwright 观察「恢复中」态）；经 `packages/cli-host/src/host/desktop-adapters.ts` 消费，env 逐级继承到 utilityProcess worker | launch env（非 skip 门禁） |
+| `KANBAN_FAKE_RESUME_DELAY_MS` | `apps/desktop/e2e/resume-banner.spec.ts`、`apps/desktop/e2e/stage4-acceptance-screenshots.spec.ts` | Fake resume 延迟毫秒数（整机 Playwright 观察「恢复中」态）；经 `packages/cli-host/src/host/desktop-adapters.ts` 消费，env 逐级继承到 worker | launch env（非 skip 门禁） |
 | `KANBAN_FAKE_RESUME_FAIL_FIRST` | `apps/desktop/e2e/resume-banner.spec.ts`、`apps/desktop/e2e/stage4-acceptance-screenshots.spec.ts` | Fake 前 N 次 resume 注入失败（驱动恢复失败态与重试流转）；消费位置同上 | launch env（非 skip 门禁） |
 | `KANBAN_FAKE_CREATE_FAIL_FIRST` | `apps/desktop/e2e/error-cards.spec.ts`、`apps/desktop/e2e/stage4-acceptance-screenshots.spec.ts`、`apps/desktop/e2e/model-combobox.spec.ts` | Fake 前 N 次创建抛 E_SPAWN_NOT_FOUND（驱动侧栏 spawn 失败卡与「重试创建」收敛；注入消息携带实收 model id，作整机「默认选中真实下发」见证）；消费位置同上 | launch env（非 skip 门禁） |
 | `KANBAN_FAKE_MODELS_DELAY_MS` | `apps/desktop/e2e/model-combobox.spec.ts`（#81 combobox 加载阻塞态） | Fake listModels 前置延迟毫秒数（整机 Playwright 观察「模型列表加载中」发送禁用窗口）；消费位置同上 | launch env（非 skip 门禁） |
 | `KANBAN_FAKE_MODELS_FAIL_FIRST` | `apps/desktop/e2e/model-combobox.spec.ts`（#81 combobox 拉取失败态） | Fake 前 N 次 listModels 抛 E_SPAWN_NOT_FOUND（驱动失败原因行 + 手输 id 兜底发送）；消费位置同上 | launch env（非 skip 门禁） |
 | `KANBAN_FAKE_SETMODEL_FAIL_FIRST` | `apps/desktop/e2e/model-switch.spec.ts`（#81 中途切换失败回滚） | Fake 前 N 次 setModel 抛 AdapterError（消息含模型名；驱动 chip 回滚 + 会话错误卡）；消费位置同上 | launch env（非 skip 门禁） |
 | `KANBAN_FAKE_SUMMARIZE_DELAY_MS` | `apps/desktop/e2e/session-title.spec.ts`（#95 摘要竞态用例） | Fake summarizeTitle 前置延迟毫秒数（整机 Playwright 驱动「摘要进行中手动重命名不被覆盖」竞态）；消费位置同上 | launch env（非 skip 门禁） |
-| `KANBAN_E2E_DEBUG` | cli-host 四件套内的调试日志 | 非空时向 stderr 输出调试日志 | 调试开关（非门禁） |
-| `KANBAN_CODEX_MODEL` | cli-host codex 模型解析链（`packages/cli-host/src/codex/model-probe.ts`）；Pi 路径的真实模型门禁用它做 Magpie 目录解析（`resolveCodexWhitelistModel`，见「真实模型运行门禁（TD05，Pi + Magpie）」） | 逗号分隔模型白名单，按序真实试探，首个可用即用；全败报错**不回退**（跳过磁盘缓存/rollout/model/list；命中不落盘缓存）。Pi 路径不做试探：白名单短名按序映射为目录里「明确来源 provider/短名」的完整 ID，全不匹配报错且零请求 | 成本开关（非门禁） |
+| `KANBAN_CODEX_MODEL` | Pi 真实运行门禁的 TD05 模型解析器（`packages/cli-host/src/pi/codex-model-resolve.ts`，`resolveCodexWhitelistModel`；原原生 codex `model-probe.ts` 已于 #107 退役）；由 `scripts/test-model-env.ts` → `playwright.config.ts` / CI 默认注入 | 逗号分隔模型白名单：按序把短名映射为 Magpie 目录里「明确来源 `openai/<短名>`」的完整 ID（排除路由组与资料不足条目），全不匹配直接报错且**零请求**（见「真实模型运行门禁（TD05，Pi + Magpie）」） | 成本开关（非门禁） |
 | `KANBAN_UPDATE_SCREENSHOTS` | `apps/desktop/e2e/helpers/acceptance-artifacts.ts`（14 个验收 spec 的截图与 real-evidence 制品） | `=== "1"` 才把截图/JSON/TXT 写回 `docs/acceptance/`；默认写 `test-results/acceptance/`（.gitignore 已忽略），避免每次跑 e2e 污染共享工作树；提交归档时另需 `KANBAN_ALLOW_ARCHIVE_PNG=1` 过 `check:gates` | 制品写入开关（非门禁） |
 | `KANBAN_E2E_NO_FOCUS` | `apps/desktop/playwright.config.ts`（默认设 1）→ `electron/main/index.ts` ready-to-show 消费 | `"1"` 时被测主窗口 `showInactive()` 显示但不激活（不抢前台输入焦点；截图与 DOM 合成事件不受影响）；设 `0` 恢复正常 `show()`。本机默认经隐藏桌面运行（见「整机 e2e 后台运行」），窗口本就不会出现在用户桌面上，该开关只在前台运行时（关闭隐藏桌面 / CI / 非 Windows）可观察 | launch env（非门禁，E2E 免打扰开关） |
 | `KANBAN_E2E_BACKGROUND` | `scripts/e2e-background.mjs`（`test:e2e` / `test:e2e:no-build` 的唯一入口） | `="0"` 时关闭隐藏桌面：命令直接在当前桌面前台运行并打印一行原因；未设或其它值时本机 Windows 默认经隐藏桌面运行（CI 与非 Windows 恒为直接运行；已在非输入桌面时不嵌套） | launch env（非 skip 门禁，E2E 免打扰开关） |
@@ -88,7 +84,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 
 命令中的环境变量写法以 bash 形式为准（`KANBAN_E2E=1 pnpm ...`）；PowerShell 等价写法：`$env:KANBAN_E2E="1"; pnpm ...`。
 
-**真实测试模型成本约束**：任何会真实调用 codex 模型的测试（B 类 codex 相关、C 类 `kanban-real` / `memory-real` 真实集）**必须**设 `KANBAN_CODEX_MODEL=gpt-6-luna,gpt-5.6-luna`（优先 gpt-6-luna，回退 gpt-5.6-luna）。不设时解析链沿用「磁盘缓存 → 最近 rollout」，会跟着日常交互最后用的模型走（如 sol/terra），造成成本浪费。该变量经 Playwright → Electron → utilityProcess worker 逐级继承 env 生效；会话内显式选定的模型仍最优先；白名单全败直接报错而非回退，宁可测试失败也不烧昂贵模型。
+**真实测试模型成本约束（TD05）**：任何经授权后发起真实模型的门控验证（`KANBAN_REAL_E2E=1` 下的 `kanban-real` / `memory-real`）**必须**设 `KANBAN_CODEX_MODEL=gpt-6-luna,gpt-5.6-luna`（由 `scripts/test-model-env.ts` → Playwright 配置 / CI 默认注入）。测试经 `resolveCodexWhitelistModel` 按顺序把白名单短名映射为本机 Magpie 目录中明确来源（`openai/<短名>`）且能力完整的模型 ID，排除路由组与资料不足条目；名单全不匹配直接报错且**零请求**，宁可测试失败也不回退到其它来源或昂贵模型。
 
 ## 可控本机测试网关（Pi 相关验证共用，#99 起）
 
@@ -122,16 +118,16 @@ A 类密封验证在 `packages/cli-host/src/pi/codex-model-resolve.test.ts`（�
 | 级别 | 命令 | 实际展开 | 跑什么 |
 |---|---|---|---|
 | 根 | `pnpm test` | `pnpm -r test` | 5 包 vitest 全量：A 类执行，B 类显示 skipped |
-| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 34 spec / 100 用例（先 electron-vite build，再经隐藏桌面启动器跑 playwright test，见「整机 e2e 后台运行」；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
+| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 33 spec / 99 用例（先 electron-vite build，再经隐藏桌面启动器跑 playwright test，见「整机 e2e 后台运行」；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
 | 根 | `pnpm test:e2e:no-build` | `pnpm --filter @kanban/desktop test:e2e:no-build` | **C 类增量**：跳过 build 跑上次构建产物（同样经隐藏桌面启动器），支持 spec 文件名/`-g` 用例名过滤（日常迭代跑子集，收尾验收再全量） |
 | 根 | `pnpm typecheck` | `pnpm -r typecheck` | 各包 `tsc --noEmit`（含 tests/ 目录） |
 | 根 | `pnpm lint` | `oxlint apps packages` | oxlint（范围含新 tests/ 目录） |
 | 包（cli-host） | `pnpm --filter @kanban/cli-host test` | 包内 `vitest run` | cli-host A 类 + B 类 skipped |
-| 包（cli-host） | `KANBAN_E2E=1 pnpm --filter @kanban/cli-host exec vitest run tests/e2e` | vitest run tests/e2e | **B 类**：三 CLI 真实集成 + run-once（claude headless 冒烟 / Job Object 覆盖；花 token，可选细粒度 `KANBAN_PROTOCOL_PROBE=1`） |
+| 包（cli-host） | `KANBAN_E2E=1 pnpm --filter @kanban/cli-host exec vitest run tests/e2e` | vitest run tests/e2e | **B 类**：`force-kill-job.e2e.test.ts`（Pi 工具进程 Job Object 强杀无孤儿门禁；零 token，使用可控本机测试网关） |
 | desktop | `pnpm --filter @kanban/desktop test` | 包内 `vitest run` | renderer（jsdom）+ node 双 project；B 类 skipped |
 | desktop | `pnpm --filter @kanban/desktop test:e2e` | `electron-vite build && node ../../scripts/e2e-background.mjs -- playwright test` | **C 类**：整机 Playwright（经隐藏桌面启动器） |
 | desktop | `pnpm --filter @kanban/desktop test:e2e:no-build` | `node ../../scripts/e2e-background.mjs -- playwright test` | **C 类增量**：跳过 build，直接跑 `out/` 上次构建产物（改 renderer/main 代码后须先 `pnpm build` 或走 `test:e2e`）；`--` 之后的参数经启动器原样透传给 playwright，支持 `pnpm test:e2e:no-build kanban -g "用例名"` 过滤跑法 |
-| desktop | `KANBAN_E2E=1 pnpm --filter @kanban/desktop exec vitest run tests/e2e` | vitest run tests/e2e | **B 类**：conpty 真实 ConPTY 冒烟（零 token）+ git-diff 真实 git 仓库 diff 采集（零 token）+ slash-command-trigger 三 CLI 命令触发（claude 透传 skill / codex 展开送达 wire / opencode 原生 /command；花少量 token，codex 须 luna 白名单） |
+| desktop | `KANBAN_E2E=1 pnpm --filter @kanban/desktop exec vitest run tests/e2e` | vitest run tests/e2e | **B 类**：`conpty.e2e.test.ts`（PowerShell 真实 ConPTY 冒烟，零 token）+ `git-diff.e2e.test.ts`（真实 git 仓库 diff 采集，零 token） |
 
 双 e2e 目录对照（`apps/desktop` 下两个 e2e 目录，不要混淆）：
 
@@ -178,7 +174,7 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 1. 文件放所属包 `tests/e2e/`（cli-host → `packages/cli-host/tests/e2e/`，desktop → `apps/desktop/tests/e2e/`）；
 2. 命名 `*.e2e.test.ts`；
 3. 文件头门禁：`const E2E = process.env.KANBAN_E2E === "1";` + `describe.skipIf(!E2E)("套名", ...)`；
-4. 导入走包内相对路径：cli-host 侧 `../../src/...`，desktop 侧 `../../electron/main/...`（现有 12 个文件均为此形态）；
+4. 导入走包内相对路径：cli-host 侧 `../../src/...`，desktop 侧 `../../electron/main/...`（现有 3 个 B 类文件均为此形态：`packages/cli-host/tests/e2e/force-kill-job.e2e.test.ts`、`apps/desktop/tests/e2e/conpty.e2e.test.ts`、`apps/desktop/tests/e2e/git-diff.e2e.test.ts`）；
 5. 完成后 `pnpm test` 应看到该文件以 skipped 列出（验证被 include 收到）。
 
 ## poc/ 出界声明
@@ -190,7 +186,7 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 
 ## `apps/desktop/scripts/` 手动 smoke 脚本归属
 
-`apps/desktop/scripts/` 下的 4 个 `.cjs`（`smoke-node-sqlite.cjs`、`packaged-smoke.cjs`、`offline-electron-dist.cjs`、`registry-fallback-proxy.cjs`）是**运维脚本**：由 package.json script（如 `pnpm --filter @kanban/desktop smoke:sqlite`）或手动调用，用于特定环境的人工核验，**不入测试目录体系、不参与 pnpm test**。这与「不预建 smoke 测试层」（ADR 0002 D3）不冲突——前者是运维工具，后者是测试层级。
+`apps/desktop/scripts/` 下的 3 个 `.cjs`（`smoke-node-sqlite.cjs`、`offline-electron-dist.cjs`、`registry-fallback-proxy.cjs`）是**运维脚本**：由 package.json script（如 `pnpm --filter @kanban/desktop smoke:sqlite`）或手动调用，用于特定环境的人工核验，**不入测试目录体系、不参与 pnpm test**。这与「不预建 smoke 测试层」（ADR 0002 D3）不冲突——前者是运维工具，后者是测试层级。Windows 打包产物验证见 `apps/desktop/e2e/pi-packaged.spec.ts` 与 `apps/desktop/e2e/pi-packaged-switch.spec.ts`。
 
 ## 验收门禁命令（pre-commit / CI 强制）
 
@@ -222,11 +218,10 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 | `magpie-one-shot.spec.ts:269`「② 新会话首轮后标题摘要生效」（2026-12-04，#106 全量隐藏桌面 e2e 首遇） | 异步时序竞态：`waitSessionRow(win, failed, row => row.status === "idle")` 刚观测到会话进入 `idle` 后，同步断言 `expect(titleRequests(gw)).toHaveLength(2)` 抢在异步经 Worker 发往网关的第 2 次标题摘要 HTTP 请求抵达之前（复现条件 = 高负载窗口；同用例第 277 行等待第 3 次请求已使用 `expect.poll`） | 已修复（`7836078`）：将 `:269` 改为 `await expect.poll(() => titleRequests(gw).length, { timeout: 30_000 }).toBe(2)`（核对 `:347` 已由 `:331` 轮询兜底）；修前隔离复跑 3/3 通过（15.1s），修后复跑 3/3 通过（15.4s） |
 新发现时追加一行并注明复现条件；连续全绿才标记「已收敛」，仍要保留根因记录。
 
-## 环境探测清单（POC / 真实 CLI 类任务开工前）
+## 环境探测清单（真模型门控 / 真实进程类任务开工前）
 
-先探测再派单，避免凭据/版本滞后导致整波补跑或 spec 漂移：
+先探测再派单，避免网关/版本滞后导致整波补跑或 spec 漂移：
 
-1. **CLI 版本**：`claude --version` / `codex --version` / `opencode --version`，记入 spec 的 Environment 节（带复查触发条件）。
-2. **凭据有效性**：OpenAI oauth / provider 配置是否过期；失效时上报用户并明确标注"数据为合成"，不静默降级。
-3. **基线版本**：Electron / node / pnpm 版本与 EOL 状态；pnpm 10 需声明 `onlyBuiltDependencies`。
-4. **模型白名单**：真实 codex 测试由测试脚本/CI 默认注入 `KANBAN_CODEX_MODEL=gpt-6-luna,gpt-5.6-luna`，不依赖「记得带」。
+1. **本机 Magpie 网关**：只读 `GET http://127.0.0.1:3425/api/hello`（或 `~/.config/magpie/gateway.json` 中的 `addr`）确认 `name === "magpie"` 与版本号，并核对 `GET /v1/models` 目录可用（**不读 `settings.json`**、不发起未授权推理请求）。
+2. **模型白名单**：获授权运行 `KANBAN_REAL_E2E=1` 真模型门控时，由测试脚本/CI 默认注入 `KANBAN_CODEX_MODEL=gpt-6-luna,gpt-5.6-luna`，经 `resolveCodexWhitelistModel` 校验目录中存在匹配的完整 `openai/<短名>` 可用条目（全不匹配报错且零请求）。
+3. **基线版本**：Electron / node / pnpm / `@earendil-works/pi-coding-agent` 精确版本；pnpm 10 需声明 `onlyBuiltDependencies`。
