@@ -38,6 +38,31 @@ export async function launchPackagedApp(userData: string, extra: Record<string, 
   return { app, win };
 }
 
+/**
+ * 以 Electron 原生 `--user-data-dir` 隔离拉起打包应用（不设 KANBAN_USER_DATA、不设 KANBAN_DISABLE_*、不设 KANBAN_TEST_BOOT_DRAFT_CLI）：
+ * 用于生产装配验收（#105 AC2/AC3），避免任何测试隔离短路掩盖生产路径，同时不触碰本机用户真实 userData。
+ */
+export async function launchPackagedAppWithUserDataDir(
+  userDataDir: string,
+  extra: Record<string, string> = {},
+): Promise<{ app: ElectronApplication; win: Page }> {
+  if (!PACKAGED_EXE) throw new Error(PACKAGED_SKIP_REASON);
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value === undefined) continue;
+    if (PROXY_VARS.includes(name)) continue;
+    if (name === "KANBAN_USER_DATA" || name === "KANBAN_TEST_BOOT_DRAFT_CLI") continue;
+    env[name] = value;
+  }
+  const app = await _electron.launch({
+    executablePath: PACKAGED_EXE,
+    args: [`--user-data-dir=${userDataDir}`],
+    env: { ...env, ...extra },
+  });
+  const win = await app.firstWindow();
+  return { app, win };
+}
+
 /** 打包应用的运行信息（AC5 证据：app / electron / node 版本与打包态） */
 export async function packagedAppInfo(app: ElectronApplication): Promise<{ app: string; version: string; isPackaged: boolean; electron: string; node: string; chrome: string }> {
   return app.evaluate(({ app }) => ({

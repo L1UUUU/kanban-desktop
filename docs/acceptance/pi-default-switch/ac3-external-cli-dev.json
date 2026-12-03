@@ -1,0 +1,37 @@
+{
+  "mode": "dev",
+  "externals": [
+    {
+      "label": "dev-before-same",
+      "kind": "real-codex",
+      "pid": 23560,
+      "cwd": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-sw-ext-repo-ZhG1ZY\\kb-switch-repo",
+      "aliveAfterKanbanExit": true
+    },
+    {
+      "label": "dev-before-other",
+      "kind": "real-codex",
+      "pid": 49108,
+      "cwd": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-sw-other-S0rS3n",
+      "aliveAfterKanbanExit": true
+    },
+    {
+      "label": "dev-during-same",
+      "kind": "real-codex",
+      "pid": 2968,
+      "cwd": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-sw-ext-repo-ZhG1ZY\\kb-switch-repo",
+      "aliveAfterKanbanExit": true
+    },
+    {
+      "label": "dev-during-other",
+      "kind": "real-codex",
+      "pid": 28832,
+      "cwd": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-sw-other-S0rS3n",
+      "aliveAfterKanbanExit": true
+    }
+  ],
+  "gatewayAliveAfterExit": true,
+  "residueBannerCount": 0,
+  "sessionsAfter": 1,
+  "requirementsAfter": 0
+}

@@ -1,0 +1,18 @@
+{
+  "projectSession": {
+    "id": "s-927666e3",
+    "cli": "pi",
+    "model": "openai/gpt-6-luna"
+  },
+  "cardSession": {
+    "id": "s-613ebd18",
+    "cli": "pi",
+    "model": "anthropic/claude-sonnet-4-6"
+  },
+  "linkedSessionsCount": 2,
+  "chatModels": [
+    "openai/gpt-6-luna",
+    "anthropic/claude-sonnet-4-6"
+  ],
+  "ptyVerified": true
+}

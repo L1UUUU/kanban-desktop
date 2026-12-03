@@ -1,0 +1,19 @@
+{
+  "cancelAndRecovery": {
+    "requestsBeforeRestart": 3,
+    "autoResent": false,
+    "toolRedone": false
+  },
+  "skillCard": {
+    "requirementId": "REQ-001",
+    "originSessionId": "s-9693a7ed"
+  },
+  "memoryReview": {
+    "statuses": [
+      "accepted",
+      "edited",
+      "ignored"
+    ],
+    "knowledgeCount": 2
+  }
+}

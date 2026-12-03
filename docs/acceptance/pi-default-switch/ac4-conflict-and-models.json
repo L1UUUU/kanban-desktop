@@ -1,0 +1,13 @@
+{
+  "requests": [
+    {
+      "model": "openai/gpt-6-luna",
+      "prompt": "会话甲慢响应甲"
+    },
+    {
+      "model": "anthropic/claude-sonnet-4-6",
+      "prompt": "会话乙慢响应乙"
+    }
+  ],
+  "conflictShownAndCleared": true
+}

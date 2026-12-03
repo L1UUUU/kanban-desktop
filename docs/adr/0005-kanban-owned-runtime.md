@@ -108,3 +108,13 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
 - **已接受的实现限制**
   - shortcut: 一次性调用的模型输出因达到最大输出长度被截断时直接按失败处理（原因可定位），不做续写；复查触发条件：用户实际遇到长段提取被截断的失败
   - shortcut: 一次性调用不设独立的并发上限（需求内提取本就串行；标题摘要每会话至多一次）；复查触发条件：出现多需求并行提取压垮网关的反馈
+
+## 实施记录（#105，2026-12-04）
+
+> 依据 spec #98 的 US01–05 / US08 / US10–13、ID01–02、TD04–05 与「UI 原型验收」，调度员裁决（§2 的 I / J / K / R、§3、§7、§8）；证据见 `docs/acceptance/pi-default-switch/ACCEPTANCE.md`。
+
+- **默认入口切换与独立 PTY（US01 / US03，裁决 I / J / K）**：`apps/desktop/src/lib/cli-catalog.ts` 声明单源默认运行时 `DEFAULT_NEW_SESSION_CLI = "pi"`。侧栏项目行「＋」（`Sidebar.tsx`，`data-testid="project-new-session"`、`aria-label="新建会话"`）改为常驻且键盘可达，点击或 Enter 直接打开 Pi 聊天草稿（不再弹 `NewSessionCliMenu`）；需求详情关联区「＋ 新建会话（自动关联）」（`RelatedSessionsArea.tsx`，`data-testid="card-new-session"`）直接切回聊天并打开携带 `requirementId` 的 Pi 草稿（首条消息被接受后完成关联；项目入口会话仍可经 `kanban:link` 稍后关联）。侧栏「PTY 终端（本应用创建）」分组下常驻独立入口「＋ 打开终端」（`data-testid="open-pty-button"`，无当前项目时禁用），走现有 `openSessionDraft({ kind: "pty", projectId })` 并在非聊天视图发起时同步切回聊天区。无会话空态（`ChatPane.tsx`）隐藏禁用输入框占位，与原型 F0 对齐。
+- **既有 Fake 演示型整机用例的过渡（裁决 §7）**：扩展 #101 引入的测试专用开关 `KANBAN_TEST_BOOT_DRAFT_CLI` 覆盖 `ChatWorkspace` 的新建草稿默认运行时（生产装配不设该变量 → 项目与需求卡「＋」默认 Pi）；16 个依赖 Fake 演示的既有 C 类 spec 通过该开关维持原有 Fake 覆盖面并机械切换建会话/开终端步骤；仅服务已停用路径的 6 个用例（`residue` 3、`cli-status` 2、`stage4` I-4 1）标记 `test.skip` 并保留至 #106 随停用代码一并删除。
+- **生产装配停止整机 CLI 残留扫描（ID02，裁决 §8）**：主进程入口 `apps/desktop/electron/main/index.ts` 不再接线 `createResidueController`、`residue:ipc` 处理器、`app:event` 推送、`ready-to-show` 扫描与 `KANBAN_TEST_RESIDUE_JSON`；renderer 根组件 `apps/desktop/src/App.tsx` 不再渲染 `ResidueBanner`、不订阅 `onAppEvent`、不拉取 `residue:detect`。底层模块（`residue-service.ts`、`residue-controller.ts`、`ResidueBanner.tsx`、`NewSessionCliMenu.tsx`、`cli-status-service.ts` 等）与单测按两步退出方案保留至 #106 删除，但生产路径不可达（`production-assembly.test.ts` 与打包产物 `pi-packaged-switch.spec.ts` 双层验证）。
+- **外部 CLI 隔离与打包产物证据（US02 / TD04）**：打包验收 `pi-packaged-switch.spec.ts` 使用 Electron 原生 `--user-data-dir=<临时目录>` 隔离数据且显式移除 `KANBAN_USER_DATA`（避免 `e2eIsolated` 短路假绿，同时不触碰用户真实数据），实证 `app.getPath("userData")` 严格落在临时目录、`residue:ipc` 无已注册处理器；在本机真实 `codex.exe`（`app-server` 零提示 + 死代理封锁出网，不产生任何模型请求）于同目录和异目录、启动前和运行中并存的情况下，无顶部残留警告、不增应用会话、已有 Pi 会话状态不变、无需求事件，正常退出 Kanban 后 4 个外部 CLI 与 Magpie 均继续运行。
+
