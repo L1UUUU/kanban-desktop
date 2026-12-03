@@ -592,7 +592,7 @@ test("④ 整机串验（AC5 + AC6）：取消与重启恢复（不自动重发/
   }
 });
 
-test("⑤ 外部 CLI 隔离（AC3，开发态）：同目录与异目录、启动前与运行中开启外部 CLI → 不增会话/不改状态/无需求事件/无残留警告；退出后外部 CLI 与网关继续运行", async () => {
+test("⑤ 外部 CLI 启停隔离（AC3 / #106，开发态）：同目录与异目录、启动前与运行中启停外部 CLI → 不增会话/不改状态/无需求事件/无残留警告；退出后其余外部 CLI 与网关继续运行", async () => {
   const { userData, repoDir, repoRoot } = makeFixture("kb-sw-ext");
   const otherDir = mkdtempSync(join(tmpdir(), "kb-sw-other-"));
   const gw = await startTestGateway({
@@ -631,22 +631,35 @@ test("⑤ 外部 CLI 隔离（AC3，开发态）：同目录与异目录、启�
     await expect(win.getByText("空闲", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 
     // 运行中：同目录 + 异目录再各起一个外部 CLI
-    externals.push(await spawnExternalCli(repoDir, "dev-during-same"));
-    externals.push(await spawnExternalCli(otherDir, "dev-during-other"));
+    const duringSame = await spawnExternalCli(repoDir, "dev-during-same");
+    const duringOther = await spawnExternalCli(otherDir, "dev-during-other");
+    externals.push(duringSame, duringOther);
     await win.waitForTimeout(1_000);
 
-    // 核对：无残留警告、会话数仍为 1、已有会话状态仍为 idle、需求数仍为 0
+    // 核对启动期间：无残留警告、会话数仍为 1、已有会话状态仍为 idle、需求数仍为 0
     await expect(win.getByTestId("residue-banner")).toHaveCount(0);
-    const sessionsAfter = await invoke(win, { channel: "session:list" });
-    expect(sessionsAfter.sessions).toHaveLength(1);
-    expect((sessionsAfter.sessions as Array<Record<string, unknown>>)[0]).toMatchObject({ cli: "pi", status: "idle" });
-    const boardAfter = await invoke(win, { channel: "kanban:list" });
-    expect((boardAfter.requirements as unknown[]).length).toBe(0);
+    const sessionsAfterStart = await invoke(win, { channel: "session:list" });
+    expect(sessionsAfterStart.sessions).toHaveLength(1);
+    expect((sessionsAfterStart.sessions as Array<Record<string, unknown>>)[0]).toMatchObject({ cli: "pi", status: "idle" });
+    const boardAfterStart = await invoke(win, { channel: "kanban:list" });
+    expect((boardAfterStart.requirements as unknown[]).length).toBe(0);
 
-    // 正常退出 Kanban → 4 个外部 CLI 进程全部继续存活，测试网关继续应答 /api/hello
+    // 运行中停止同目录外部 CLI（验证启停双向隔离）：应用会话状态与数量不变、无警告、无需求事件
+    duringSame.stop();
+    await expect.poll(() => duringSame.isAlive(), { timeout: 10_000 }).toBe(false);
+    await win.waitForTimeout(500);
+    await expect(win.getByTestId("residue-banner")).toHaveCount(0);
+    const sessionsAfterStop = await invoke(win, { channel: "session:list" });
+    expect(sessionsAfterStop.sessions).toHaveLength(1);
+    expect((sessionsAfterStop.sessions as Array<Record<string, unknown>>)[0]).toMatchObject({ cli: "pi", status: "idle" });
+    const boardAfterStop = await invoke(win, { channel: "kanban:list" });
+    expect((boardAfterStop.requirements as unknown[]).length).toBe(0);
+
+    // 正常退出 Kanban → 其余 3 个外部 CLI 进程全部继续存活，测试网关继续应答 /api/hello
     await closeApp(app, { requireCleanExit: true });
     app = null;
-    for (const h of externals) expect(h.isAlive(), `退出 Kanban 后外部 CLI ${h.label}（pid=${h.pid}）应继续运行`).toBe(true);
+    const stillRunning = externals.filter((h) => h !== duringSame);
+    for (const h of stillRunning) expect(h.isAlive(), `退出 Kanban 后外部 CLI ${h.label}（pid=${h.pid}）应继续运行`).toBe(true);
     const hello = await fetch(`${gw.baseUrl}/api/hello`);
     expect(hello.ok).toBe(true);
     expect(((await hello.json()) as { name?: string }).name).toBe("magpie");
@@ -657,7 +670,14 @@ test("⑤ 外部 CLI 隔离（AC3，开发态）：同目录与异目录、启�
       JSON.stringify(
         {
           mode: "dev",
-          externals: externals.map((h) => ({ label: h.label, kind: h.kind, pid: h.pid, cwd: h.cwd, aliveAfterKanbanExit: h.isAlive() })),
+          externals: externals.map((h) => ({
+            label: h.label,
+            kind: h.kind,
+            pid: h.pid,
+            cwd: h.cwd,
+            stoppedDuringRun: h === duringSame,
+            aliveAfterKanbanExit: h.isAlive(),
+          })),
           gatewayAliveAfterExit: true,
           residueBannerCount: 0,
           sessionsAfter: 1,

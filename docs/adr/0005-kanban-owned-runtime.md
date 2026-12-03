@@ -118,3 +118,16 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
 - **生产装配停止整机 CLI 残留扫描（ID02，裁决 §8）**：主进程入口 `apps/desktop/electron/main/index.ts` 不再接线 `createResidueController`、`residue:ipc` 处理器、`app:event` 推送、`ready-to-show` 扫描与 `KANBAN_TEST_RESIDUE_JSON`；renderer 根组件 `apps/desktop/src/App.tsx` 不再渲染 `ResidueBanner`、不订阅 `onAppEvent`、不拉取 `residue:detect`。底层模块（`residue-service.ts`、`residue-controller.ts`、`ResidueBanner.tsx`、`NewSessionCliMenu.tsx`、`cli-status-service.ts` 等）与单测按两步退出方案保留至 #106 删除，但生产路径不可达（`production-assembly.test.ts` 与打包产物 `pi-packaged-switch.spec.ts` 双层验证）。
 - **外部 CLI 隔离与打包产物证据（US02 / TD04）**：打包验收 `pi-packaged-switch.spec.ts` 使用 Electron 原生 `--user-data-dir=<临时目录>` 隔离数据且显式移除 `KANBAN_USER_DATA`（避免 `e2eIsolated` 短路假绿，同时不触碰用户真实数据），实证 `app.getPath("userData")` 严格落在临时目录、`residue:ipc` 无已注册处理器；在本机真实 `codex.exe`（`app-server` 零提示 + 死代理封锁出网，不产生任何模型请求）于同目录和异目录、启动前和运行中并存的情况下，无顶部残留警告、不增应用会话、已有 Pi 会话状态不变、无需求事件，正常退出 Kanban 后 4 个外部 CLI 与 Magpie 均继续运行。
 
+## 实施记录（#106，2026-12-04）
+
+> 依据 spec #98 的 US01–03 / US13、ID02、TD04–05 与调度员裁决（§3、§7、§8）；证据见 `docs/acceptance/cli-cleanup/ACCEPTANCE.md`（并复验 `docs/acceptance/pi-default-switch/` 同版原型截图）。
+
+- **残留治理全链删除（ID02，裁决 §8）**：彻底移除 #105 已在生产装配中卸线的残留扫描、关联推测、横幅和清理入口——包括 Main 侧 `residue-service.ts`、`residue-controller.ts`、`ipc.ts` 的 `handleResidueIpc`、`KANBAN_TEST_RESIDUE_JSON` 种子、ipc-schema 的 `residue.ts` / `IPC_CHANNELS.residue` / `appEventSchema`、preload 的 `invokeResidue` / `onAppEvent`、renderer 的 `ResidueBanner.tsx`、cli-host 仅服务残留检测的候选并集（`listExeChainCandidates` / `list*ExeCandidates` / `dedupePaths`）以及 `e2e/residue.spec.ts` 与 stage4 I-4 用例。
+- **安装探测全链删除**：彻底移除旧原生 CLI 安装探测与菜单灰置入口——包括 Main 侧 `cli-status-service.ts`、`ipc.ts` 的 `handleCliStatusIpc`、`index.ts` 的 `cli:status` 装配与 `KANBAN_TEST_CLI_STATUS_JSON` 种子、ipc-schema 的 `cli-status.ts` / `IPC_CHANNELS.cliStatus`、preload 的 `invokeCliStatus`、renderer 的 `ChatTransport.invokeCliStatus` / `use-cli-status.ts` 与无消费方的 `NewSessionCliMenu.tsx` 以及 `e2e/cli-status.spec.ts`。原生适配暂留的 `RealCliKind` 收拢至 `packages/cli-host/src/exe-registry.ts` 本地，留待 #107 随原生适配一起删除。
+- **保留边界（裁决 §3）**：
+  - `listChildPids` 能力面跨 cli-host 契约、wire 与合同测试，本票只消除其在 Main 侧的全部消费，能力面本身留待 #107 删除；
+  - `packages/cli-host/src/turn-kernel.ts` 与各 adapter 的 `onResidue` / `onApprovalResidue` 是回合终态收口钩子（同名不同义），原样保留并由 `production-assembly.test.ts` 反面护栏守住；
+  - 原生 CLI 适配代码（codex / claude / opencode adapter、exe `resolve*` 探测链、`AdapterRouter` 分支）与 Fake 演示替身留待 #107；历史验收报告与 PNG（含 stage4 残留报告与截图）不删除，只追加退役头注。
+- **取代 / 更新关系（ADR 0001 / #40 残留治理）**：ADR 0001 确定的 utilityProcess 隔离边界与 Windows 命名 Job Object（`KILL_ON_JOB_CLOSE`）生命周期保护继续沿用（对象由旧原生 CLI 子进程收敛为 Pi Worker 启动的应用自有工具进程）；#40 阶段 4 引入的整机 CLI 进程扫描、关联推测、顶部通知条与确认式清理（`residue:ipc` / `app:event`）以及 #80 引入的 `cli:status` 原生 CLI 安装探测已被本记录与 #105 取代退出。历史 ADR 正文不回改。
+- **外部 CLI 启停隔离与打包产物复验**：在 `pi-default-entry.spec.ts`（用例 ⑤）与打包态 `pi-packaged-switch.spec.ts` 中补齐「运行中停止外部 CLI」的双向启停隔离断言、preload 旧桥已删除断言（`invokeResidue` / `onAppEvent` / `invokeCliStatus` 均不存在）、打包产物上的需求卡「＋」直开 Pi 草稿与独立 PTY 打开/退出验证；C 类规模同步收口为 34 spec / 100 用例。
+

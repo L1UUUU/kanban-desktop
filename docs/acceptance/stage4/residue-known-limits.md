@@ -1,5 +1,6 @@
 # 残留进程治理已知限制（#49，spec #40 阶段 4）
 
+> **已随 #106 退役（2026-12-04）**：整机残留扫描、关联推测、顶部警告横幅与清理入口已按 spec #98（ID02）和 ADR 0005 彻底移除；本文作为历史验收证据保留可查。
 > 状态：随 #49 交付 · 日期：2026-11-09
 > 范围：`apps/desktop/electron/main/residue-service.ts`（detectResidue / killResidue）的漏检面、误检面与明确非目标；判定规则见 spec #40 F 节。
 

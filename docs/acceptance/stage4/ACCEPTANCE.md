@@ -1,5 +1,6 @@
 # 阶段 4 验收报告（S4-10 / issue #50）
 
+> **历史证据标注（#106，2026-12-04）**：本报告中「I-4 残留通知条 + 进程表」及引用的 `residue.spec.ts` 已随 spec #98 / #106 退役删除；本报告正文与归档截图（含 `screenshots/14-residue-banner-table.png`）作为历史证据保留可查。
 > 日期：2026-11-09 · 验收人：acceptance subagent（issue #50）· 规范依据：spec issue #40（I 节「原型验收依据」+ Testing 验证要求）+ 工单 #50 四条验收标准
 > 环境：Windows 11（10.0.26200）· Node v24.13.0 · pnpm 10.32.1 · Electron 44.10.2（electron-vite 构建产物）· 基线 s4-polish tip `0ade35d`（阶段 4 功能票 #41–#49 全部合并）
 > 验收驱动形态：Fake 驱动 Playwright 截图 spec `apps/desktop/e2e/stage4-acceptance-screenshots.spec.ts`（6 用例 / 14 张截图直写 `docs/acceptance/stage4/screenshots/`，断言随截图进行兼作交互实测记录），深度交互断言引用既有 `diff.spec.ts` / `error-cards.spec.ts` / `resume-banner.spec.ts` / `residue.spec.ts` 四 spec 用例结果。

@@ -128,8 +128,9 @@ test("打包产物（--user-data-dir、无 KANBAN_USER_DATA）：生产装配未
     await expect(win.getByText("空闲", { exact: true }).first()).toBeVisible({ timeout: 20_000 });
 
     // 运行中：同目录 + 异目录再各起一个外部 CLI
-    externals.push(await spawnExternalCli(repoDir, "pkg-during-same"));
-    externals.push(await spawnExternalCli(otherDir, "pkg-during-other"));
+    const duringSame = await spawnExternalCli(repoDir, "pkg-during-same");
+    const duringOther = await spawnExternalCli(otherDir, "pkg-during-other");
+    externals.push(duringSame, duringOther);
     await win.waitForTimeout(1_000);
 
     // 核对：无顶部残留警告、不增会话、已有会话仍为 idle、无需求事件
@@ -140,18 +141,45 @@ test("打包产物（--user-data-dir、无 KANBAN_USER_DATA）：生产装配未
     expect(((await invoke(win, { channel: "kanban:list" })).requirements as unknown[]).length).toBe(0);
     await shot(win, ARCHIVE_DIR, "16-packaged-external-cli-isolated.png");
 
-    // 独立 PTY 入口在打包产物同样可用
+    // 运行中停止同目录外部 CLI（#106 启停双向隔离）：不触发警告、不改变已有 Pi 会话状态
+    duringSame.stop();
+    await expect.poll(() => duringSame.isAlive(), { timeout: 10_000 }).toBe(false);
+    await win.waitForTimeout(500);
+    await expect(win.getByTestId("residue-banner")).toHaveCount(0);
+    const sessionsAfterExtStop = (await invoke(win, { channel: "session:list" })).sessions as Array<Record<string, unknown>>;
+    expect(sessionsAfterExtStop).toHaveLength(1);
+    expect(sessionsAfterExtStop[0]).toMatchObject({ cli: "pi", status: "idle", model: LUNA_ID });
+
+    // 需求卡入口直开 Pi 草稿（#106 AC2 / AC4：看板新建需求卡 → 详情点「＋ 新建会话（自动关联）」直开 Pi 草稿）
+    await win.getByTestId("kanban-entry").click();
+    const noneCol = win.getByTestId("kanban-col-none");
+    await noneCol.getByTitle("手动新建需求（归属当前项目）").click();
+    const cardTitleInput = noneCol.getByTestId("card-title-input");
+    await cardTitleInput.fill("打包产物需求草稿核对");
+    await cardTitleInput.press("Enter");
+    const reqCard = noneCol.getByText("打包产物需求草稿核对");
+    await expect(reqCard).toBeVisible({ timeout: 15_000 });
+    await reqCard.click();
+    await win.getByTestId("card-new-session").click();
+    await expect(win.getByTestId("draft-pane")).toBeVisible({ timeout: 15_000 });
+    await expect(win.getByTestId("pi-model-chip")).toHaveText(/选择模型/, { timeout: 20_000 });
+    await expect(win.getByTestId("residue-banner")).toHaveCount(0);
+
+    // 独立 PTY 入口在打包产物可正常打开、回显并显式停止退出（#106 AC2 / AC4）
     await win.getByTestId("open-pty-button").click();
     await expect(win.locator(".xterm").first()).toBeVisible({ timeout: 15_000 });
     await win.locator(".xterm").first().click();
-    await win.keyboard.type("echo kb105-pkg-pty");
+    await win.keyboard.type("echo kb106-pkg-pty");
     await win.keyboard.press("Enter");
-    await expect(win.getByText(/kb105-pkg-pty/).first()).toBeVisible({ timeout: 20_000 });
+    await expect(win.getByText(/kb106-pkg-pty/).first()).toBeVisible({ timeout: 20_000 });
+    await win.getByRole("button", { name: "⏹ 停止终端" }).click();
+    await expect(win.getByText("已断开").first()).toBeVisible({ timeout: 15_000 });
 
-    // 正常退出打包应用 → 核对 4 个外部 CLI 与网关均继续运行，日志无任何 residue 条目
+    // 正常退出打包应用 → 核对未手动停止的 3 个外部 CLI 与网关均继续运行，日志无任何 residue 条目
     await closeApp(app, { requireCleanExit: true });
     app = null;
-    for (const h of externals) expect(h.isAlive(), `退出打包应用后外部 CLI ${h.label}（pid=${h.pid}）应继续运行`).toBe(true);
+    const stillRunning = externals.filter((h) => h !== duringSame);
+    for (const h of stillRunning) expect(h.isAlive(), `退出打包应用后外部 CLI ${h.label}（pid=${h.pid}）应继续运行`).toBe(true);
     const hello = await fetch(`${gw.baseUrl}/api/hello`);
     expect(hello.ok).toBe(true);
     const realMagpieAfter = realMagpieBefore.running ? await probeRealMagpieHello() : { running: false };
@@ -181,11 +209,20 @@ test("打包产物（--user-data-dir、无 KANBAN_USER_DATA）：生产装配未
             residueBannerCount: 0,
             residueLogCount: residueLogs.length,
           },
-          externals: externals.map((h) => ({ label: h.label, kind: h.kind, exePath: h.exePath, pid: h.pid, cwd: h.cwd, aliveAfterKanbanExit: h.isAlive() })),
+          externals: externals.map((h) => ({
+            label: h.label,
+            kind: h.kind,
+            exePath: h.exePath,
+            pid: h.pid,
+            cwd: h.cwd,
+            stoppedDuringRun: h === duringSame,
+            aliveAfterKanbanExit: h.isAlive(),
+          })),
           gatewayAliveAfterExit: true,
           realMagpieReadOnlyCheck: { before: realMagpieBefore, after: realMagpieAfter },
           piSession: { model: LUNA_ID, chatRequests: chatReqs.length, statusUnchanged: "idle" },
-          ptyVerified: true,
+          requirementCardDraftVerified: true,
+          ptyVerified: { opened: true, echoed: true, stoppedCleanly: true },
         },
         null,
         2,
