@@ -369,15 +369,15 @@ export class CliHostClient implements CliAdapter {
   }
 
   /**
-   * worker 退出处置（#54 spec #52 F 节）：pending 批量 reject 并汇总一条（不刷屏）；仅「非预期停机且退出码非零或由信号终止」记 worker-exit error。
-   * #100：意外退出时先通知 Main 失联（onWorkerExit：受影响会话置断开、给出恢复入口），再 reject 在途命令——
+   * worker 退出处置（#54 spec #52 F 节；US08 / ID02）：pending 批量 reject 并汇总一条（不刷屏）；非预期停机的任何退出（含 code=0）
+   * 均视为失联，记 worker-exit error 并先通知 Main（onWorkerExit：受影响会话置断开、给出恢复入口），再 reject 在途命令——
    * 编排拿到「回执丢失」时会话已是断开态；被旧代次取代的退出不再处理。
    */
   private onWorkerExit(generation: number, code: number, signal?: string | null): void {
     if (generation !== this.generation) return;
     this.live = false;
     const summaries = [...this.pending.values()].map((p) => p.summary);
-    const crashed = !this.expectingShutdown && (code !== 0 || (signal != null && signal !== ""));
+    const crashed = !this.expectingShutdown;
     if (crashed) {
       const tail = summaries.length > 0 ? `；中止 ${summaries.length} 条进行中命令：${summaries.join("；")}` : "";
       this.log("worker-exit", `CliHost worker 意外退出（code=${code}${signal ? `，signal=${signal}` : ""}）${tail}`);
@@ -389,9 +389,9 @@ export class CliHostClient implements CliAdapter {
     const exited = workerExitedError(`code=${code}`);
     for (const [, p] of this.pending) p.reject(exited);
     this.pending.clear();
-    // #99：Worker 单独死亡（崩溃 / 被外杀）时它留下的工具子进程不会随它退出——Job 句柄由 guard 持到宿主死亡才关；
+    // #99：Worker 单独意外退出时它留下的工具子进程不会随它退出——Job 句柄由 guard 持到宿主死亡才关；
     // 这里主动终止该 Job 的残留成员，不让命令进程活到应用退出（预期停机走 dispose 的受控终止，不在此列）
-    if (!this.expectingShutdown && this.jobName) {
+    if (crashed && this.jobName) {
       const jobName = this.jobName;
       this.terminating = this.jobTerminator(jobName).then(
         (terminated) => this.log("job-guard", `Worker 已退出，${terminated ? "已终止其 Job 内残留进程" : "其 Job 内无残留进程"}（${jobName}）`),

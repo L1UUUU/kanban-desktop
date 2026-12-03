@@ -14,7 +14,7 @@ vi.mock("electron", () => ({
 vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
 
 import { AdapterError } from "@kanban/cli-host";
-import type { AdapterEvent } from "@kanban/ipc-schema";
+import type { AdapterEvent, SessionEventWire } from "@kanban/ipc-schema";
 import { TrackerEngine } from "@kanban/tracker";
 import { spawn } from "node:child_process";
 import { createAdapterEventHandler } from "./adapter-events";
@@ -23,6 +23,7 @@ import { createShutdownOrchestrator } from "./shutdown";
 import { SessionStore } from "./session-store";
 import { createAdapterSessionProcesses } from "./session-lifecycle";
 import { buildWorkerEnv, CliHostClient, type UtilityProcessLike } from "./cli-host-client";
+import { createWorkerLossHandler } from "./worker-loss";
 
 /** 记录型替身 proc：捕获 postMessage/kill 与 message/exit/spawn 监听器，供测试按消息协议驱动 */
 class FakeProc implements UtilityProcessLike {
@@ -316,6 +317,42 @@ describe("CliHostClient Worker 失联与代次（#100 / ID02）", () => {
     await b2.client.dispose();
     b2.proc().emitExit(0);
     expect(b2.exits).toEqual([]);
+  });
+
+  it("非停机期以 code=0 退出同样触发失联处理：调 onWorkerExit、记 worker-exit、受影响会话经 worker-loss 置 disconnected", () => {
+    const db = openDatabase(":memory:");
+    const sessions = new SessionStore(db);
+    sessions.insert({ id: "s-run", kind: "structured", cli: "pi", nativeSessionId: "s-run", projectId: null, title: "t1", cwd: "C:\\repo", permMode: "auto", lastActiveAt: null, archivedAt: null, status: "running" });
+    sessions.insert({ id: "s-wait", kind: "structured", cli: "pi", nativeSessionId: "s-wait", projectId: null, title: "t2", cwd: "C:\\repo", permMode: "auto", lastActiveAt: null, archivedAt: null, status: "waiting" });
+    const notifications: SessionEventWire[] = [];
+    const onWorkerLoss = createWorkerLossHandler({
+      sessions,
+      notify: (ev) => notifications.push(ev),
+      isSupportedCli: (cli) => cli === "pi",
+    });
+    const proc = new FakeProc();
+    const exits: Array<{ code: number; signal: string | null; generation: number }> = [];
+    const logs: Array<[string, string]> = [];
+    new CliHostClient({
+      workerPath: "unused-with-fake-fork",
+      dataDir: "unused",
+      fork: () => proc,
+      log: (kind, detail) => logs.push([kind, detail]),
+      onWorkerExit: (info) => {
+        exits.push(info);
+        onWorkerLoss(info);
+      },
+    });
+    proc.emitExit(0, null);
+    expect(exits).toEqual([{ code: 0, signal: null, generation: 1 }]);
+    expect(logs.some(([k, d]) => k === "worker-exit" && d.includes("code=0"))).toBe(true);
+    expect(sessions.get("s-run")?.status).toBe("disconnected");
+    expect(sessions.get("s-wait")?.status).toBe("disconnected");
+    expect(notifications.map((n) => [n.type, n.sessionId])).toEqual([
+      ["disconnected", "s-run"],
+      ["disconnected", "s-wait"],
+    ]);
+    db.close();
   });
 
   it("失联后旧代次迟到的消息一律丢弃：事件不进订阅者、日志不进 onWorkerLog（失联前的消息照常）", () => {
