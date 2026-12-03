@@ -114,6 +114,19 @@ describe("CliHostClient {log} 分派（#54 spec #52 B 节）", () => {
     bench();
     expect(vi.mocked(spawn)).not.toHaveBeenCalled();
   });
+
+  it("静态能力面与 Worker 内 PiAdapter 对齐：skillSignal / summarizeTitle / adoptSession 均为 true", () => {
+    const b = bench();
+    expect(b.client.capabilities).toEqual({
+      approval: true,
+      interrupt: true,
+      resume: true,
+      readHistory: true,
+      skillSignal: true,
+      adoptSession: true,
+      summarizeTitle: true,
+    });
+  });
 });
 
 describe("CliHostClient 命令失败与白名单摘要（#54 spec #52 G 节 M5）", () => {

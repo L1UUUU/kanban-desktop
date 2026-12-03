@@ -134,7 +134,7 @@ export class CliHostClient implements CliAdapter {
     interrupt: true,
     resume: true,
     readHistory: true,
-    skillSignal: false,
+    skillSignal: true,
     adoptSession: true,
     summarizeTitle: true,
   };
