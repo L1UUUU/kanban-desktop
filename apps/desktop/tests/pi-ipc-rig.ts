@@ -21,7 +21,10 @@ import { rmTmpDir } from "./rm-tmp-dir";
 
 /** 桥接替身进程：client.postMessage → worker 侧 port 监听器；worker postMessage → client 的 message 监听器；exit 由测试触发 */
 export class WorkerProc implements UtilityProcessLike {
+  /** Main 发到这个 Worker 的报文（client→worker：{id,cmd} 命令、{shutdown} 停机等） */
   readonly posted: unknown[] = [];
+  /** Worker 回给 Main 的报文（worker→main：{id,ok,result} 命令结果、{event} 事件、{log} 日志） */
+  readonly replies: unknown[] = [];
   private readonly messageListeners: Array<(msg: unknown) => void> = [];
   private readonly exitListeners: Array<(code: number, signal?: string | null) => void> = [];
   private readonly portListeners = new Set<(e: { data: unknown }) => void>();
@@ -37,12 +40,13 @@ export class WorkerProc implements UtilityProcessLike {
   kill(): void {}
   /** worker→main 方向回发 */
   postToMain(msg: unknown): void {
+    this.replies.push(msg);
     for (const l of this.messageListeners) l(msg);
   }
   emitExit(code: number): void {
     for (const l of this.exitListeners) l(code, null);
   }
-  /** worker 侧端口视图（createPortHandler 注册目标） */
+  /** worker 侧端口视图（createPortHandler 注册目标；port.postMessage 即 worker→main 回发） */
   asPort(): ParentPortLike {
     return {
       on: (_event, listener) => {
@@ -51,9 +55,12 @@ export class WorkerProc implements UtilityProcessLike {
       postMessage: (msg) => this.postToMain(msg),
     };
   }
-  /** Main 发到这个 Worker 的命令种类 */
+  /** Main 发到这个 Worker 的命令种类（按序；非命令报文按形状标注） */
   kinds(): string[] {
-    return this.posted.map((m) => (m as { cmd?: HostCommand }).cmd?.kind ?? "(shutdown)");
+    return this.posted.map((m) => {
+      const msg = m as { cmd?: HostCommand; shutdown?: unknown };
+      return msg?.cmd?.kind ?? (msg?.shutdown ? "(shutdown)" : "(other)");
+    });
   }
 }
 
@@ -113,7 +120,9 @@ export interface PiIpcRig {
   chatRequests(): number;
 }
 
-const SAVED_ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL"] as const;
+// 测试会改写、afterEach 须还原的 env：网关地址（交给 Worker 侧工厂）与用户级 Skill 目录定位根（需要用户级 Skill 的用例显式指向临时目录）
+const SAVED_ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_TEST_SKILLS_HOME"] as const;
+// 加载时即保存：vitest 按文件隔离模块，运行器配置（scripts/test-skills-env.ts）注入的缺省值在任何用例改写之前就固化在这里
 const savedEnv = Object.fromEntries(SAVED_ENV_KEYS.map((k) => [k, process.env[k]]));
 const roots: string[] = [];
 const dbs: SqliteDb[] = [];
@@ -130,14 +139,30 @@ export async function cleanupPiIpcRigs(): Promise<void> {
   }
 }
 
-/** 轮询等待条件成立（真实 SDK / HTTP / 子进程为异步流） */
-export async function waitForRig<T>(probe: () => T | undefined | false, what: string, timeoutMs = 30_000): Promise<T> {
+/**
+ * 登记自建装配的资源（供保留私有 makeRig、但复用桥接替身与清理的测试文件使用）：库连接 / 测试网关 / 临时根目录
+ * 交给 cleanupPiIpcRigs 统一释放。env 的保存与还原由本文件的 savedEnv 单点持有。
+ */
+export function trackPiIpcRigResources(resources: { db?: SqliteDb; gateway?: TestGateway; root?: string }): void {
+  if (resources.db) dbs.push(resources.db);
+  if (resources.gateway) gateways.push(resources.gateway);
+  if (resources.root) roots.push(resources.root);
+}
+
+/** 把已在用例内关闭的网关移出清理清单（如「同一地址上关闭网关 = Magpie 未运行」的用例），避免清理时二次关闭 */
+export function untrackPiIpcRigGateway(gateway: TestGateway): void {
+  const ix = gateways.indexOf(gateway);
+  if (ix >= 0) gateways.splice(ix, 1);
+}
+
+/** 轮询等待条件成立（真实 SDK / HTTP / 子进程为异步流；intervalMs 供需要更密采样的用例调整） */
+export async function waitForRig<T>(probe: () => T | undefined | false, what: string, timeoutMs = 30_000, intervalMs = 25): Promise<T> {
   const start = Date.now();
   for (;;) {
     const value = probe();
     if (value !== undefined && value !== false) return value;
     if (Date.now() - start > timeoutMs) throw new Error(`等待超时（${timeoutMs}ms）：${what}`);
-    await new Promise((r) => setTimeout(r, 25));
+    await new Promise((r) => setTimeout(r, intervalMs));
   }
 }
 

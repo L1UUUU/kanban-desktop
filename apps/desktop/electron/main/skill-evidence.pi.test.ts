@@ -1,6 +1,6 @@
 // 用途：Pi 会话 Skill 观察经真实事件处理器 + Tracker + 业务存储读回的集成测试（#103 / US11 / TD03；A 类「真实业务读回」）——
 // 真 SessionStore（SQLite）+ 真 createSessionLifecycle + 真事件泵（登记守卫 + TrackerEngine）+ 真 IPC 路由（session:create/send、kanban:*）
-// + 真 CliHostClient（注入 fork 替身）+ 真 CliHost + 真 PiAdapter（真实 SDK）+ 进程内测试网关。
+// + 真 CliHostClient（注入 fork 替身）+ 真 CliHost + 真 PiAdapter（真实 SDK）+ 进程内测试网关。Worker 桥接替身与清理复用 tests/pi-ipc-rig。
 // 覆盖：正例建卡与证据落库、草稿首条即命令、后续有效调用与关联后同步（现有阶段规则）、未登记会话 / 两次重复事件的负例、新旧证据并存与重启重放读回。
 // 夹具全部建在临时目录（用户级 Skill 目录经 KANBAN_TEST_SKILLS_HOME 指向临时目录）；不碰真实模型。
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
@@ -19,83 +19,19 @@ vi.mock("electron", () => ({
 
 import { adapterEventSchema, trackerChangeSchema, type AdapterEvent, type IpcRequest, type IpcResult, type SkillObservation } from "@kanban/ipc-schema";
 import { TrackerEngine, type NormalizedEvent, type TrackerChange } from "@kanban/tracker";
-import { CliHost, createDesktopAdapterFactory, createPortHandler, isActiveStructuredCli, type ParentPortLike } from "@kanban/cli-host";
-import { DEFAULT_MODEL_ID, startTestGateway, textStream, usableModelEntry, type TestGateway } from "@kanban/cli-host/testing";
-import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
+import { isActiveStructuredCli } from "@kanban/cli-host";
+import { DEFAULT_MODEL_ID, startTestGateway, textStream, usableModelEntry } from "@kanban/cli-host/testing";
+import { CliHostClient } from "./cli-host-client";
 import { createAdapterEventHandler } from "./adapter-events";
-import { openDatabase, type SqliteDb } from "./db";
+import { openDatabase } from "./db";
 import { handleIpc, type IpcDeps } from "./ipc";
 import { ProjectStore } from "./project-store";
 import { SessionStore } from "./session-store";
-import type { PtyHost } from "./pty-host";
 import { createHostedSessionProcesses, createSessionLifecycle, type SessionLifecycle } from "./session-lifecycle";
 import { createWorkerLossHandler } from "./worker-loss";
-import { rmTmpDir } from "../../tests/rm-tmp-dir";
+import { PTY_STUB, PiWorker, cleanupPiIpcRigs, trackPiIpcRigResources, waitForRig } from "../../tests/pi-ipc-rig";
 
-const ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_TEST_SKILLS_HOME"] as const;
-const savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-const roots: string[] = [];
-const dbs: SqliteDb[] = [];
-const gateways: TestGateway[] = [];
-
-afterEach(async () => {
-  for (const db of dbs.splice(0)) db.close();
-  await Promise.all(gateways.splice(0).map((g) => g.close()));
-  for (const root of roots.splice(0)) rmTmpDir(root);
-  for (const k of ENV_KEYS) {
-    if (savedEnv[k] === undefined) delete process.env[k];
-    else process.env[k] = savedEnv[k];
-  }
-});
-
-/** 桥接替身进程：client.postMessage → worker 侧 port 监听器；worker postMessage → client 的 message 监听器；exit 由测试触发 */
-class WorkerProc implements UtilityProcessLike {
-  private readonly messageListeners: Array<(msg: unknown) => void> = [];
-  private readonly exitListeners: Array<(code: number, signal?: string | null) => void> = [];
-  private readonly portListeners = new Set<(e: { data: unknown }) => void>();
-  readonly pid = 7000 + Math.floor(Math.random() * 1000);
-  postMessage(message: unknown): void {
-    for (const l of this.portListeners) l({ data: message });
-  }
-  on(event: "message" | "exit" | "spawn", listener: (...args: never[]) => void): void {
-    if (event === "message") this.messageListeners.push(listener as unknown as (msg: unknown) => void);
-    else if (event === "exit") this.exitListeners.push(listener as unknown as (code: number, signal?: string | null) => void);
-  }
-  kill(): void {}
-  /** worker→main 方向回发 */
-  postToMain(msg: unknown): void {
-    for (const l of this.messageListeners) l(msg);
-  }
-  /** worker 侧端口视图（createPortHandler 注册目标） */
-  asPort(): ParentPortLike {
-    return {
-      on: (_event, listener) => {
-        this.portListeners.add(listener);
-      },
-      postMessage: (msg) => this.postToMain(msg),
-    };
-  }
-}
-
-/** 一代 Worker：真实 CliHost + 真实 Pi 适配器（真实 SDK，动态加载），经桥接替身接到 Main 的 CliHostClient */
-class PiWorker {
-  readonly proc = new WorkerProc();
-  constructor(dataDir: string) {
-    const host = new CliHost(createDesktopAdapterFactory({ cacheDir: dataDir }));
-    host.subscribe((event) => this.proc.postToMain({ event }));
-    createPortHandler(host, this.proc.asPort());
-  }
-}
-
-/** PTY 宿主替身（本套不触终端，只补齐 IpcDeps 形状） */
-const PTY_STUB: PtyHost = {
-  spawn: () => ({ ok: true as const, label: "pwsh", shell: "pwsh.exe", cwd: "C:\\" }),
-  write: () => ({ ok: true as const }),
-  resize: () => undefined,
-  kill: () => undefined,
-  isRunning: () => false,
-  killAll: () => undefined,
-};
+afterEach(cleanupPiIpcRigs);
 
 /** 写一份 SKILL.md */
 function skill(dir: string, name: string): void {
@@ -126,7 +62,6 @@ interface Rig {
 /** 一套整机接线（Main 侧全部真实装配，仅 Worker 进程用桥接替身）：项目 p-1 = <root>/repo（带 .git 与项目级 design-feature / pr），假 home 带用户级 retro */
 async function makeRig(): Promise<Rig> {
   const root = mkdtempSync(join(tmpdir(), "kb-skill-evidence-"));
-  roots.push(root);
   const dataDir = join(root, "userData");
   const cwd = join(root, "repo");
   const home = join(root, "home");
@@ -138,14 +73,13 @@ async function makeRig(): Promise<Rig> {
   skill(join(home, ".agents", "skills", "retro"), "retro");
   const dbPath = join(root, "kanban.db");
   const db = openDatabase(dbPath);
-  dbs.push(db);
   db.prepare("INSERT INTO projects (id, name, canonical_path, status, created_at) VALUES ('p-1', 'p-1', ?, 'ok', '2026-12-03T00:00:00.000Z')").run(cwd);
   const sessions = new SessionStore(db);
   const engine = new TrackerEngine(db);
   engine.restore();
 
   const gw = await startTestGateway({ catalog: [usableModelEntry()], chat: textStream(["好"]) });
-  gateways.push(gw);
+  trackPiIpcRigResources({ db, gateway: gw, root });
   process.env.KANBAN_TEST_GATEWAY_URL = gw.baseUrl;
   process.env.KANBAN_TEST_SKILLS_HOME = home;
 
@@ -187,15 +121,6 @@ async function makeRig(): Promise<Rig> {
     getCurrentProjectId: () => "p-1",
     setCurrentProjectId: () => undefined,
   };
-  const waitFor = async <T>(probe: () => T | undefined | false, what: string): Promise<T> => {
-    const start = Date.now();
-    for (;;) {
-      const value = probe();
-      if (value !== undefined && value !== false) return value;
-      if (Date.now() - start > 30_000) throw new Error(`等待超时：${what}`);
-      await new Promise((r) => setTimeout(r, 25));
-    }
-  };
   return {
     ipc: (req) => handleIpc(deps, req),
     dbPath,
@@ -214,7 +139,7 @@ async function makeRig(): Promise<Rig> {
         source: string | null;
         session_id: string | null;
       }>,
-    waitFor,
+    waitFor: waitForRig,
   };
 }
 
@@ -271,7 +196,7 @@ describe("Pi 会话的可信 Skill 观察 → 真实事件处理器 → Tracker 
     await rig.waitFor(() => rig.sessions.get(sessionId)?.status === "idle", "会话空闲");
     // 重启重放：新连接读同一库 → 同一张卡、同一条依据
     const reopened = openDatabase(rig.dbPath);
-    dbs.push(reopened);
+    trackPiIpcRigResources({ db: reopened });
     const engine2 = new TrackerEngine(reopened);
     engine2.restore();
     expect(engine2.snapshot()).toEqual([card]);
@@ -403,7 +328,7 @@ describe("Pi 会话的可信 Skill 观察 → 真实事件处理器 → Tracker 
     ]);
     // 重启重放：新旧证据一起读回
     const reopened = openDatabase(rig.dbPath);
-    dbs.push(reopened);
+    trackPiIpcRigResources({ db: reopened });
     const engine2 = new TrackerEngine(reopened);
     engine2.restore();
     expect(engine2.snapshot()).toEqual(rig.engine.snapshot());

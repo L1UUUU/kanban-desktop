@@ -1,6 +1,6 @@
 // 用途：Pi 会话三种时序的集成测试（#100 / ID01 / ID02；A 类「经真实生命周期、SQLite、事件回流」）——
 // 真 SessionStore（SQLite）+ 真 createSessionLifecycle + 真事件泵 + 真 CliHostClient（注入 fork 替身）+ 真 CliHost + 真 PiAdapter（真实 SDK）
-// + 进程内测试网关。Worker 由桥接替身承载：worker→main 的消息经桥转发，可随时「硬杀」（停止转发并触发 exit），
+// + 进程内测试网关。Worker 由桥接替身承载（复用 tests/pi-ipc-rig）：worker→main 的消息经桥转发，可随时「硬杀」（停止转发并触发 exit），
 // 用来精确落在「首条尚未写入」「首条已写入但回执丢失」「已收到回执后 Worker 退出」三种时序的边界上。不碰真实模型。
 import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,119 +18,35 @@ vi.mock("electron", () => ({
 
 import type { AdapterEvent, ChatEvent, IpcRequest, IpcResult, SessionEventWire } from "@kanban/ipc-schema";
 import { TrackerEngine } from "@kanban/tracker";
-import { CliHost, createDesktopAdapterFactory, createPortHandler, findPiSessionFile, isActiveStructuredCli, resolvePiPaths, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
-import { DEFAULT_MODEL_ID, hangUntilReleased, scriptSequence, startTestGateway, textStream, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
-import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
+import { findPiSessionFile, isActiveStructuredCli, resolvePiPaths } from "@kanban/cli-host";
+import { DEFAULT_MODEL_ID, hangUntilReleased, scriptSequence, startTestGateway, textStream, usableModelEntry, type ChatScript } from "@kanban/cli-host/testing";
+import { CliHostClient } from "./cli-host-client";
 import { createAdapterEventHandler } from "./adapter-events";
-import { openDatabase, type SqliteDb } from "./db";
+import { openDatabase } from "./db";
 import { handleIpc, type IpcDeps } from "./ipc";
 import { ProjectStore } from "./project-store";
 import { SessionStore } from "./session-store";
-import type { PtyHost } from "./pty-host";
 import { createHostedSessionProcesses, createSessionLifecycle, type SessionLifecycle } from "./session-lifecycle";
 import { createWorkerLossHandler } from "./worker-loss";
-import { rmTmpDir } from "../../tests/rm-tmp-dir";
+import { PTY_STUB, PiWorker, cleanupPiIpcRigs, trackPiIpcRigResources, waitForRig } from "../../tests/pi-ipc-rig";
 
-const SAVED_ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL"] as const;
-const savedEnv = Object.fromEntries(SAVED_ENV_KEYS.map((k) => [k, process.env[k]]));
-const roots: string[] = [];
-const dbs: SqliteDb[] = [];
-const gateways: TestGateway[] = [];
+afterEach(cleanupPiIpcRigs);
 
-afterEach(async () => {
-  for (const db of dbs.splice(0)) db.close();
-  await Promise.all(gateways.splice(0).map((g) => g.close()));
-  for (const root of roots.splice(0)) rmTmpDir(root);
-  for (const k of SAVED_ENV_KEYS) {
-    if (savedEnv[k] === undefined) delete process.env[k];
-    else process.env[k] = savedEnv[k];
-  }
-});
-
-/** 桥接替身进程：client.postMessage → worker 侧 port 监听器；worker postMessage → client 的 message 监听器；exit 由测试触发 */
-class WorkerProc implements UtilityProcessLike {
-  readonly posted: unknown[] = [];
-  private readonly messageListeners: Array<(msg: unknown) => void> = [];
-  private readonly exitListeners: Array<(code: number, signal?: string | null) => void> = [];
-  private readonly portListeners = new Set<(e: { data: unknown }) => void>();
-  readonly pid = 7000 + Math.floor(Math.random() * 1000);
-  postMessage(message: unknown): void {
-    this.posted.push(message);
-    for (const l of this.portListeners) l({ data: message });
-  }
-  on(event: "message" | "exit" | "spawn", listener: (...args: never[]) => void): void {
-    if (event === "message") this.messageListeners.push(listener as unknown as (msg: unknown) => void);
-    else if (event === "exit") this.exitListeners.push(listener as unknown as (code: number, signal?: string | null) => void);
-  }
-  kill(): void {}
-  /** worker→main 方向回发 */
-  postToMain(msg: unknown): void {
-    for (const l of this.messageListeners) l(msg);
-  }
-  emitExit(code: number): void {
-    for (const l of this.exitListeners) l(code, null);
-  }
-  /** worker 侧端口视图（createPortHandler 注册目标） */
-  asPort(): ParentPortLike {
-    return {
-      on: (_event, listener) => {
-        this.portListeners.add(listener);
-      },
-      postMessage: (msg) => this.postToMain(msg),
-    };
-  }
-  /** Main 发到这个 Worker 的命令种类 */
-  kinds(): string[] {
-    return this.posted.map((m) => (m as { cmd?: HostCommand }).cmd?.kind ?? "(shutdown)");
-  }
-}
-
-/** 一代 Worker：真实 CliHost + 真实 Pi 适配器（真实 SDK，动态加载），经桥接替身接到 Main 的 CliHostClient */
-class PiWorker {
-  readonly proc = new WorkerProc();
-  private alive = true;
-  constructor(dataDir: string) {
-    const host = new CliHost(createDesktopAdapterFactory({ cacheDir: dataDir }));
-    host.subscribe((event) => this.deliver({ event }));
-    createPortHandler(host, this.proc.asPort());
-  }
-  private deliver(msg: unknown): void {
-    if (this.alive) this.proc.postToMain(msg);
-  }
-  /** 硬杀：worker→main 的消息就此停止（在途回执丢失），Main 观察到意外退出 */
-  kill(): void {
-    this.alive = false;
-    this.proc.emitExit(1);
-  }
-}
-
-/** PTY 宿主替身（本套不触终端，只补齐 IpcDeps 形状） */
-const PTY_STUB: PtyHost = {
-  spawn: () => ({ ok: true as const, label: "pwsh", shell: "pwsh.exe", cwd: "C:\\" }),
-  write: () => ({ ok: true as const }),
-  resize: () => undefined,
-  kill: () => undefined,
-  isRunning: () => false,
-  killAll: () => undefined,
-};
-
-/** 一套整机接线（Main 侧全部真实装配，仅 Worker 进程用桥接替身） */
+/** 一套整机接线（Main 侧全部真实装配，仅 Worker 进程用桥接替身——桥接替身与清理复用 tests/pi-ipc-rig） */
 async function makeRig(chat: ChatScript, options: { gatewayUrl?: string } = {}) {
   const root = mkdtempSync(join(tmpdir(), "kb-pi-lifecycle-"));
-  roots.push(root);
   const dataDir = join(root, "userData");
   const cwd = join(root, "repo");
   mkdirSync(dataDir);
   mkdirSync(cwd);
   const db = openDatabase(join(root, "kanban.db"));
-  dbs.push(db);
   db.prepare("INSERT INTO projects (id, name, canonical_path, status, created_at) VALUES ('p-1', 'p-1', ?, 'ok', '2026-12-02T00:00:00.000Z')").run(cwd);
   const sessions = new SessionStore(db);
   const engine = new TrackerEngine(db);
   engine.restore();
 
   const gw = await startTestGateway({ catalog: [usableModelEntry()], chat });
-  gateways.push(gw);
+  trackPiIpcRigResources({ db, gateway: gw, root });
   // 网关地址经 env 交给 Worker 侧工厂
   process.env.KANBAN_TEST_GATEWAY_URL = options.gatewayUrl ?? gw.baseUrl;
 
@@ -197,17 +113,6 @@ async function makeRig(chat: ChatScript, options: { gatewayUrl?: string } = {}) 
   };
 }
 
-/** 轮询等待条件成立 */
-async function waitFor<T>(probe: () => T | undefined | false, what: string, timeoutMs = 30_000): Promise<T> {
-  const start = Date.now();
-  for (;;) {
-    const value = probe();
-    if (value !== undefined && value !== false) return value;
-    if (Date.now() - start > timeoutMs) throw new Error(`等待超时（${timeoutMs}ms）：${what}`);
-    await new Promise((r) => setTimeout(r, 25));
-  }
-}
-
 const createInput = (cwd: string) => ({ cli: "pi" as const, cwd, projectId: "p-1", model: DEFAULT_MODEL_ID, firstMessage: "你好，首条消息" });
 
 describe("Pi 会话三种时序（#100 / ID01、ID02；真实生命周期 + SQLite + 事件回流 + 真实 SDK）", () => {
@@ -227,7 +132,7 @@ describe("Pi 会话三种时序（#100 / ID01、ID02；真实生命周期 + SQLi
     const rig = await makeRig(hangUntilReleased(["开始"]));
     const creating = rig.lifecycle.createStructuredSession(createInput(rig.cwd));
     // 等 Pi 把首条用户消息落盘（会话文件出现 = 已落盘；此刻 sendTurn 的回执尚未回到 Main——回合还挂着）
-    await waitFor(() => rig.sessionFiles().length === 1, "首条消息落盘");
+    await waitForRig(() => rig.sessionFiles().length === 1, "首条消息落盘");
     expect(rig.sessions.list()).toHaveLength(1); // 已登记（登记先于发送生效）
     const registered = rig.sessions.list()[0];
 
@@ -263,7 +168,7 @@ describe("Pi 会话三种时序（#100 / ID01、ID02；真实生命周期 + SQLi
     expect(a.ok && b.ok).toBe(true);
     if (!a.ok || !b.ok) return;
     // 两条会话都在流式阶段（已登记、回执已到、回合在跑）
-    await waitFor(() => rig.chatRequests() === 2 && rig.forwarded.some((e) => "type" in e && e.type === "message_delta"), "两条会话进入流式阶段");
+    await waitForRig(() => rig.chatRequests() === 2 && rig.forwarded.some((e) => "type" in e && e.type === "message_delta"), "两条会话进入流式阶段");
     expect(rig.sessions.get(a.sessionId)?.status).toBe("running");
     expect(rig.sessions.get(b.sessionId)?.status).toBe("running");
 
@@ -284,15 +189,15 @@ describe("Pi 会话三种时序（#100 / ID01、ID02；真实生命周期 + SQLi
     const historyA = await rig.client.readHistory(a.sessionId);
     expect(historyA.some((e) => e.type === "turn_interrupted")).toBe(true);
     await rig.client.resume(a.sessionId);
-    const settled = await waitFor(() => {
+    const settled = await waitForRig(() => {
       const last = rig.forwarded.filter((e): e is ChatEvent => "type" in e && e.sessionId === a.sessionId).at(-1);
       return last?.type === "session_status" && last.status === "idle" ? last : false;
     }, "恢复后回到空闲");
     expect(settled).toBeDefined();
     expect(rig.chatRequests()).toBe(2); // 恢复本身不发消息
     await rig.client.sendTurn({ sessionId: a.sessionId, text: "恢复后继续" });
-    await waitFor(() => rig.chatRequests() === 3, "用户显式发送产生一次新请求");
-    await waitFor(() => rig.sessions.get(a.sessionId)?.status === "idle", "续聊回合结束");
+    await waitForRig(() => rig.chatRequests() === 3, "用户显式发送产生一次新请求");
+    await waitForRig(() => rig.sessions.get(a.sessionId)?.status === "idle", "续聊回合结束");
     // 另一条会话保持断开（各自独立的恢复入口），没有被顺带恢复
     expect(rig.sessions.get(b.sessionId)?.status).toBe("disconnected");
   }, 120_000);
@@ -309,7 +214,7 @@ describe("需求卡入口创建 Pi 会话（AC1：真实回读会话列表与需
 
     // 需求卡入口 = 现有草稿提交接口（session:create + requirementId + firstMessage）
     const creating = rig.ipc({ channel: "session:create", cli: "pi", cwd: rig.cwd, projectId: "p-1", requirementId, model: DEFAULT_MODEL_ID, permMode: "ask", firstMessage: "首条" });
-    await waitFor(() => rig.sessionFiles().length === 1, "首条消息落盘");
+    await waitForRig(() => rig.sessionFiles().length === 1, "首条消息落盘");
     rig.workers[0].kill(); // 首条回执丢失（已落盘）
 
     const r = await creating;

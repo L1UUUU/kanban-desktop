@@ -1,7 +1,7 @@
 // 用途：需求经验提取与标题摘要走 Magpie 的集成测试（#104 / ID06 / US12 / ADR 0003；A 类「真实转录入口 + 业务存储读回」）——
 // Main 侧全部真实装配（SessionStore / TrackerEngine / CliHostClient / createAdapterEventHandler / createLinkedSessionQueries /
 // createExtractionBridges / openMemoryService / handleIpc / handleMemoryIpc），Worker 由桥接替身承载真实 CliHost + 真实 PiAdapter（真实 SDK）
-// + 进程内测试网关。
+// + 进程内测试网关。Worker 桥接替身与清理复用 tests/pi-ipc-rig。
 // 需求经验链覆盖：正常生成与审核、部分历史读取失败列缺项、连接错误、取消后的迟到结果、Magpie 不可用、提取用模型不回退；
 // 标题摘要链覆盖：摘要成功更新派生标题、手动标题优先、摘要失败沿用派生标题、取消不触发摘要。
 // 并核对：提取前后来源历史与项目文件字节一致、摘要不改写会话历史、网关只收到无工具的一次性请求、Worker 没有收到任何原生 CLI 一次性执行命令。不碰真实模型。
@@ -22,97 +22,22 @@ vi.mock("electron", () => ({
 
 import type { IpcRequest, IpcResult, MemoryEventWire, MemoryOk, MemoryResult, SessionEventWire } from "@kanban/ipc-schema";
 import { TrackerEngine } from "@kanban/tracker";
-import { CliHost, createDesktopAdapterFactory, createPortHandler, findPiSessionFile, resolvePiPaths, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
+import { findPiSessionFile, resolvePiPaths } from "@kanban/cli-host";
 import { DEFAULT_MODEL_ID, hangUntilReleased, httpError, isTitleSummaryRequest, lastUserText, routeByPrompt, scriptSequence, startTestGateway, textStream, usableModelEntry, type ChatScript, type GatewayRequest, type TestGateway } from "@kanban/cli-host/testing";
-import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
+import { CliHostClient } from "./cli-host-client";
 import { createAdapterEventHandler } from "./adapter-events";
 import { createExtractionBridges } from "./extraction-bridges";
-import { openDatabase, type SqliteDb } from "./db";
+import { openDatabase } from "./db";
 import { handleIpc, handleMemoryIpc, type IpcDeps } from "./ipc";
 import { createLinkedSessionQueries } from "./linked-sessions";
 import { openMemoryService } from "./memory-service";
 import { ProjectStore } from "./project-store";
-import type { PtyHost } from "./pty-host";
 import { createHostedSessionProcesses, createSessionLifecycle, type SessionLifecycle } from "./session-lifecycle";
 import { SessionStore, type SessionRecord } from "./session-store";
 import { deriveTitle } from "./title-derive";
-import { rmTmpDir } from "../../tests/rm-tmp-dir";
+import { PTY_STUB, PiWorker, cleanupPiIpcRigs, trackPiIpcRigResources, untrackPiIpcRigGateway, waitForRig } from "../../tests/pi-ipc-rig";
 
-const ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_TEST_SKILLS_HOME"] as const;
-const savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-const roots: string[] = [];
-const dbs: SqliteDb[] = [];
-const gateways: TestGateway[] = [];
-
-afterEach(async () => {
-  for (const db of dbs.splice(0)) db.close();
-  await Promise.all(gateways.splice(0).map((g) => g.close()));
-  for (const root of roots.splice(0)) rmTmpDir(root);
-  for (const k of ENV_KEYS) {
-    if (savedEnv[k] === undefined) delete process.env[k];
-    else process.env[k] = savedEnv[k];
-  }
-});
-
-/** 桥接替身进程：client.postMessage → worker 侧 port 监听器；worker 的回发 → client 的 message 监听器 */
-class WorkerProc implements UtilityProcessLike {
-  /** Main 发到 Worker 的报文（client→worker：{id,cmd} 命令等） */
-  readonly posted: unknown[] = [];
-  /** Worker 回给 Main 的报文（worker→main：{id,ok,result} 命令结果、{event} 事件、{log} 日志） */
-  readonly replies: unknown[] = [];
-  private readonly messageListeners: Array<(msg: unknown) => void> = [];
-  private readonly portListeners = new Set<(e: { data: unknown }) => void>();
-  readonly pid = 7400 + Math.floor(Math.random() * 500);
-  postMessage(message: unknown): void {
-    this.posted.push(message);
-    for (const l of this.portListeners) l({ data: message });
-  }
-  on(event: "message" | "exit" | "spawn", listener: (...args: never[]) => void): void {
-    if (event === "message") this.messageListeners.push(listener as unknown as (msg: unknown) => void);
-  }
-  kill(): void {}
-  /** worker→main 方向回发 */
-  postToMain(msg: unknown): void {
-    this.replies.push(msg);
-    for (const l of this.messageListeners) l(msg);
-  }
-  /** worker 侧端口视图（createPortHandler 注册目标；port.postMessage 即 worker→main 回发） */
-  asPort(): ParentPortLike {
-    return {
-      on: (_event, listener) => {
-        this.portListeners.add(listener);
-      },
-      postMessage: (msg) => this.postToMain(msg),
-    };
-  }
-  /** Main 发到这个 Worker 的命令种类（按序；非命令报文按形状标注） */
-  kinds(): string[] {
-    return this.posted.map((m) => {
-      const msg = m as { cmd?: HostCommand; shutdown?: unknown };
-      return msg?.cmd?.kind ?? (msg?.shutdown ? "(shutdown)" : "(other)");
-    });
-  }
-}
-
-/** 一代 Worker：真实 CliHost + 真实 Pi 适配器（真实 SDK），经桥接替身接到 Main 的 CliHostClient；网关经 env 交给 Worker 侧工厂 */
-class PiWorker {
-  readonly proc = new WorkerProc();
-  constructor(dataDir: string) {
-    const host = new CliHost(createDesktopAdapterFactory({ cacheDir: dataDir }));
-    host.subscribe((event) => this.proc.postToMain({ event }));
-    createPortHandler(host, this.proc.asPort());
-  }
-}
-
-/** PTY 宿主替身（本套不触终端，只补齐 IpcDeps 形状） */
-const PTY_STUB: PtyHost = {
-  spawn: () => ({ ok: true as const, label: "pwsh", shell: "pwsh.exe", cwd: "C:\\" }),
-  write: () => ({ ok: true as const }),
-  resize: () => undefined,
-  kill: () => undefined,
-  isRunning: () => false,
-  killAll: () => undefined,
-};
+afterEach(cleanupPiIpcRigs);
 
 /** 普通对话回合里网关回给 Pi 的助手文本（标题素材的一部分） */
 const CHAT_REPLY = "助手回答：构建脚本已改为 pnpm --filter，验证通过。";
@@ -151,28 +76,20 @@ function snapshotDir(root: string): Record<string, string> {
   return out;
 }
 
-/** 轮询等待条件成立 */
-async function waitFor<T>(probe: () => T | undefined | false, what: string, timeoutMs = 60_000, intervalMs = 25): Promise<T> {
-  const start = Date.now();
-  for (;;) {
-    const value = probe();
-    if (value !== undefined && value !== false) return value;
-    if (Date.now() - start > timeoutMs) throw new Error(`等待超时（${timeoutMs}ms）：${what}`);
-    await new Promise((r) => setTimeout(r, intervalMs));
-  }
+/** 轮询等待条件成立（本套含真实提取管线与网关重启，缺省上限放宽到 60s；等待实现复用共享夹具，intervalMs 供个别用例放慢采样） */
+function waitFor<T>(probe: () => T | undefined | false, what: string, timeoutMs = 60_000, intervalMs = 25): Promise<T> {
+  return waitForRig(probe, what, timeoutMs, intervalMs);
 }
 
 /** 一套整机接线（Main 侧全部真实装配，仅 Worker 进程用桥接替身；提取桥与 index.ts 同一入口） */
 async function makeRig(chat: ChatScript, options: { port?: number } = {}) {
   const root = mkdtempSync(join(tmpdir(), "kb-pi-memory-"));
-  roots.push(root);
   const dataDir = join(root, "userData");
   const repo = join(root, "repo");
   mkdirSync(dataDir);
   mkdirSync(repo);
   writeFileSync(join(repo, "README.md"), "# 项目说明\n\n提取不得改写项目文件。\n", "utf8");
   const db = openDatabase(join(root, "kanban.db"));
-  dbs.push(db);
   db.prepare("INSERT INTO projects (id, name, canonical_path, status, created_at) VALUES ('p-1', 'p-1', ?, 'ok', '2026-12-02T00:00:00.000Z')").run(repo);
   const sessions = new SessionStore(db);
   const engine = new TrackerEngine(db);
@@ -180,7 +97,7 @@ async function makeRig(chat: ChatScript, options: { port?: number } = {}) {
   const projects = new ProjectStore(db);
 
   const gw = await startTestGateway({ catalog: [usableModelEntry()], chat, port: options.port });
-  gateways.push(gw);
+  trackPiIpcRigResources({ db, gateway: gw, root });
   // 网关地址经 env 交给 Worker 侧工厂；用户级 Skill 目录指向不存在的路径（不加载本机 ~/.agents/skills）
   process.env.KANBAN_TEST_GATEWAY_URL = gw.baseUrl;
   process.env.KANBAN_TEST_SKILLS_HOME = join(root, "no-skills-home");
@@ -552,7 +469,7 @@ describe("需求经验提取走 Magpie（#104 / US12：真实转录入口 + 业�
     expect(rig.service.reviewCandidate(knowledgeId, "accept").ok).toBe(true);
 
     await rig.gw.close(); // 同一地址上不再有服务 = Magpie 未运行
-    gateways.splice(gateways.indexOf(rig.gw), 1);
+    untrackPiIpcRigGateway(rig.gw);
     const chatBefore = rig.gw.requests().filter((r) => r.path === "/v1/chat/completions").length;
 
     const second = await rig.service.extract(requirementId);
