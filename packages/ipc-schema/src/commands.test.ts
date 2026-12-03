@@ -1,6 +1,6 @@
 // 用途：命令条目 schema 往返测试（issue #89 / spec #82 E 块）—— 斜杠命令统一形状：名称/描述/参数提示/来源/所属 CLI/来源文件路径/仅用户调用标记
 import { describe, expect, it } from "vitest";
-import { commandEntrySchema } from "./commands";
+import { commandEntrySchema, parseCommandInvocation } from "./commands";
 
 describe("commandEntry（#89 统一命令条目）", () => {
   it("claude skill 条目往返：项目级来源 + 来源文件路径 + 仅用户调用标记", () => {
@@ -40,5 +40,16 @@ describe("commandEntry（#89 统一命令条目）", () => {
     expect(() => commandEntrySchema.parse({ ...base, source: "global" })).toThrow();
     expect(() => commandEntrySchema.parse({ ...base, cli: "not-a-cli" })).toThrow();
     expect(() => commandEntrySchema.parse({ ...base, userOnly: undefined })).toThrow();
+  });
+});
+
+describe("parseCommandInvocation（斜杠首词切分单源）", () => {
+  it("切分首 token 与实参；非斜杠开头、前导空白或仅 / 返回 null", () => {
+    expect(parseCommandInvocation("/design-feature 做登录页")).toEqual({ name: "design-feature", args: "做登录页" });
+    expect(parseCommandInvocation("/design-feature")).toEqual({ name: "design-feature", args: "" });
+    expect(parseCommandInvocation("/a\nb")).toEqual({ name: "a", args: "b" });
+    expect(parseCommandInvocation("普通文本 /x")).toBeNull();
+    expect(parseCommandInvocation(" /design-feature")).toBeNull();
+    expect(parseCommandInvocation("/")).toBeNull();
   });
 });

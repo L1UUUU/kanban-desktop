@@ -1,12 +1,11 @@
-// 用途：消息旅程编排密封测试（arch C7；原 slash-dispatch-exec 直测 + use-chat 的 submitDraftChain 直测合并至此）——
-// 真 ChatStore + 内存 fake transport 直测：会话态发送（透传/展开/fail-closed、session:send 派生标题回写）、
-// 草稿态提交（派发判定 + session:create+firstMessage 原子链：展开文本覆盖草稿原文、守卫、回滚撤销、参数下发），
+// 用途：消息旅程编排密封测试（arch C7）—— 真 ChatStore + 内存 fake transport 直测：
+// 会话态发送（原文透传、未匹配斜杠输入原样发送、session:send 派生标题回写）、
+// 草稿态提交（session:create+firstMessage 原子链：原样下发、守卫、回滚撤销、参数下发），
 // 错误回流断言经 store 错误槽（会话 lastError / 草稿 submitError）（无 React 树、无 fs/db/进程）
 import { describe, expect, it } from "vitest";
 import type { IpcRequest, IpcResult } from "@kanban/ipc-schema";
 import type { ChatTransport } from "../../lib/kanban-api";
 import { ChatStore, type ChatStoreDeps } from "./chat-store";
-import { ComposerCommandSource } from "./composer-command-source";
 import { sendSessionText, submitDraftFirstMessage, type SendEnv } from "./send-chain";
 
 /** 最小构造依赖（本套不驱动 PTY 草稿 IPC 链路） */
@@ -44,11 +43,6 @@ function makeTransport(results: Partial<Record<string, IpcResult>> = {}): ChatTr
   };
 }
 
-/** 空目录命令源 */
-function emptySource(): ComposerCommandSource {
-  return new ComposerCommandSource(async () => ({ ok: true, commands: [] }));
-}
-
 interface EnvHarness {
   env: SendEnv;
   store: ChatStore;
@@ -56,16 +50,23 @@ interface EnvHarness {
 }
 
 describe("sendSessionText（会话态发送编排）", () => {
-  it("透传原文：用户气泡与 session:send 载荷均为原文；返回已消费", async () => {
+  it("透传原文（含未匹配斜杠输入，ADR 0004 零内置）：用户气泡与 session:send 载荷均为原文，返回已消费", async () => {
     const store = new ChatStore(MIN_DEPS);
     store.registerSession({ sessionId: "s1", cli: "pi", title: "会话", permMode: "auto", cwd: "C:\\proj", projectId: "p1" });
     store.setActive("s1");
     const transport = makeTransport();
-    const env: SendEnv = { store, transport, commands: emptySource() };
-    expect(await sendSessionText(env, "s1", "/design-feature 拆分")).toBe("consumed");
+    const env: SendEnv = { store, transport };
+    for (const text of ["/design-feature 拆分", "/nope hi", "/pty foo", "/kanban"]) {
+      expect(await sendSessionText(env, "s1", text)).toBe("consumed");
+    }
     const s = structured(store, "s1");
-    expect(s.items.at(-1)).toMatchObject({ kind: "user", text: "/design-feature 拆分" });
-    expect(transport.calls).toEqual([{ channel: "session:send", sessionId: "s1", text: "/design-feature 拆分" }]);
+    expect(s.items.map((i) => (i.kind === "user" ? i.text : null))).toEqual(["/design-feature 拆分", "/nope hi", "/pty foo", "/kanban"]);
+    expect(transport.calls).toEqual([
+      { channel: "session:send", sessionId: "s1", text: "/design-feature 拆分" },
+      { channel: "session:send", sessionId: "s1", text: "/nope hi" },
+      { channel: "session:send", sessionId: "s1", text: "/pty foo" },
+      { channel: "session:send", sessionId: "s1", text: "/kanban" },
+    ]);
   });
 });
 
@@ -75,7 +76,7 @@ describe("session:send 响应 title 消费（#94：派生标题即时刷新侧�
     store.registerSession({ sessionId: "s1", cli: "claude", title: "新会话 · Claude", permMode: "auto", cwd: "C:\\proj", projectId: "p1" });
     store.setActive("s1");
     const transport = makeTransport({ "session:send": { ok: true, title: "第一条正经消息" } });
-    const env: SendEnv = { store, transport, commands: emptySource() };
+    const env: SendEnv = { store, transport };
     await sendSessionText(env, "s1", "第一条正经消息");
     expect(store.getSession("s1")?.title).toBe("第一条正经消息");
   });
@@ -85,7 +86,7 @@ describe("session:send 响应 title 消费（#94：派生标题即时刷新侧�
     store.registerSession({ sessionId: "s1", cli: "claude", title: "我起的名字", permMode: "auto", cwd: "C:\\proj", projectId: "p1" });
     store.setActive("s1");
     const transport = makeTransport({ "session:send": { ok: true } });
-    const env: SendEnv = { store, transport, commands: emptySource() };
+    const env: SendEnv = { store, transport };
     await sendSessionText(env, "s1", "第二条消息");
     expect(store.getSession("s1")?.title).toBe("我起的名字");
   });
@@ -98,7 +99,7 @@ describe("submitDraftFirstMessage（草稿态提交编排：session:create+first
     store.openDraft({ cli: "pi", cwd: "C:\\repo", title: "草稿会话", model: "openai/gpt-6-luna" });
     store.updateDraft({ input: "首条消息" });
     const transport = makeTransport({ "session:create": create });
-    const env: SendEnv = { store, transport, commands: emptySource() };
+    const env: SendEnv = { store, transport };
     return { env, store, transport };
   }
 
@@ -147,7 +148,7 @@ describe("submitDraftFirstMessage（草稿态提交编排：session:create+first
   it("守卫：无草稿/空输入/未选模型直接 handled，不发任何请求", async () => {
     const empty = new ChatStore(MIN_DEPS);
     const transport = makeTransport();
-    const env: SendEnv = { store: empty, transport, commands: emptySource() };
+    const env: SendEnv = { store: empty, transport };
     expect(await submitDraftFirstMessage(env)).toBe("handled"); // 无草稿
     empty.openDraft({ cli: "fake", cwd: "C:\\demo", model: "fake-standard" });
     expect(await submitDraftFirstMessage(env)).toBe("handled"); // 空输入

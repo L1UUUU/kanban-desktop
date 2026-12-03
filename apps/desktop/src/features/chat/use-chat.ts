@@ -384,7 +384,7 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
         const id = activeId();
         // arch C7：发送编排（派发判定+链路执行）收口 send-chain；transport 缺席/无会话/空文本按已消费处理
         if (!transport || !id || text.trim().length === 0) return true;
-        return (await sendSessionText({ store, transport, commands }, id, text)) === "consumed";
+        return (await sendSessionText({ store, transport }, id, text)) === "consumed";
       },
       interrupt: () => {
         const id = activeId();
@@ -413,8 +413,8 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       openSessionDraft: (input) => openSessionDraftAction({ store, resolveCwd, onNotice }, input),
       submitDraft: async () => {
         if (!transport) return false;
-        // arch C7：草稿提交编排（派发判定+原子链）收口 send-chain，无回调注入
-        return (await submitDraftFirstMessage({ store, transport, commands })) === "consumed";
+        // arch C7：草稿提交编排（原子链）收口 send-chain，无回调注入
+        return (await submitDraftFirstMessage({ store, transport })) === "consumed";
       },
       updateDraft: (patch) => store.updateDraft(patch),
       clearDraftSubmitError: () => store.clearDraftSubmitError(),
@@ -464,7 +464,7 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       renameSession: (sessionId, title): Promise<ChatActionError | null> =>
         transport ? renameSessionChain(store, transport, sessionId, title) : Promise.resolve(transportUnavailable()),
     };
-  }, [transport, store, models, resolveCwd, onNotice, commands]);
+  }, [transport, store, models, resolveCwd, onNotice]);
 
   const activeSession = snap.activeId ? (store.getSession(snap.activeId) ?? null) : null;
   // 草稿判别联合（arch C8）：store 单属主快照直出，中央区路由两分支的数据源
