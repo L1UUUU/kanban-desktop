@@ -1,0 +1,2921 @@
+{
+  "timestamp": "2026-12-03T09:38:04.271Z",
+  "testWorkerPid": 47520,
+  "rounds": 40,
+  "slowMs": 3000,
+  "chromiumLog": false,
+  "hooks": true,
+  "results": [
+    {
+      "round": 1,
+      "pids": {
+        "main": 37920,
+        "launcher": 12640,
+        "guard": 37928,
+        "gpu": 48124,
+        "network": 26692,
+        "worker": 24064,
+        "tab": 42968
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 277
+      },
+      "settled": true,
+      "elapsedMs": 277,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 250,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 251,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +76ms exit=0x00000000",
+        "dead tab +100ms exit=0x00000000",
+        "dead network +140ms exit=0x00000000",
+        "dead gpu +202ms exit=0x00000000",
+        "dead main +248ms exit=0x00000000",
+        "dead guard +252ms exit=0x00000000",
+        "dead launcher +277ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-13302",
+        "before-quit@+10",
+        "before-quit@+19",
+        "window-closed@+36",
+        "will-quit@+38",
+        "process-exit(code=0)@+40",
+        "quit(exitCode=0)@+44"
+      ],
+      "lastHeartbeat": {
+        "rel": -63,
+        "metrics": "Browser:37920,GPU:48124,Utility(network.mojom.NetworkService):26692,Utility(node.mojom.NodeService):24064,Tab:42968"
+      },
+      "stderrTail": [
+        {
+          "t": 17,
+          "line": "[err] Debugger ending on ws://127.0.0.1:49810/067812b1-67db-4efa-ae5e-ea91835a219b"
+        },
+        {
+          "t": 17,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 19,
+          "line": "[out] [2026-12-03T17:38:18.585+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=8ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 2,
+      "pids": {
+        "main": 39272,
+        "launcher": 41076,
+        "guard": 16712,
+        "gpu": 44680,
+        "network": 40864,
+        "worker": 18080,
+        "tab": 6988
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 232
+      },
+      "settled": true,
+      "elapsedMs": 232,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 205,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 205,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +42ms exit=0x00000000",
+        "dead tab +79ms exit=0x00000000",
+        "dead network +109ms exit=0x00000000",
+        "dead gpu +155ms exit=0x00000000",
+        "dead main +202ms exit=0x00000000",
+        "dead guard +205ms exit=0x00000000",
+        "dead launcher +232ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-8939",
+        "before-quit@+5",
+        "before-quit@+13",
+        "window-closed@+24",
+        "will-quit@+26",
+        "process-exit(code=0)@+29",
+        "quit(exitCode=0)@+32"
+      ],
+      "lastHeartbeat": {
+        "rel": -77,
+        "metrics": "Browser:39272,GPU:44680,Utility(network.mojom.NetworkService):40864,Utility(node.mojom.NodeService):18080,Tab:6988"
+      },
+      "stderrTail": [
+        {
+          "t": 10,
+          "line": "[err] Debugger ending on ws://127.0.0.1:54775/4c997046-cf65-46a0-afb4-266f4326675f"
+        },
+        {
+          "t": 10,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 11,
+          "line": "[out] [2026-12-03T17:38:31.902+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=7ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 3,
+      "pids": {
+        "main": 47484,
+        "launcher": 38856,
+        "guard": 42504,
+        "gpu": 29520,
+        "network": 37844,
+        "worker": 37816,
+        "tab": 42092
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 364
+      },
+      "settled": true,
+      "elapsedMs": 364,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 362,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 363,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +76ms exit=0x00000000",
+        "dead tab +139ms exit=0x00000000",
+        "dead network +185ms exit=0x00000000",
+        "dead gpu +264ms exit=0x00000000",
+        "dead main +343ms exit=0x00000000",
+        "dead guard +351ms exit=0x00000000",
+        "dead launcher +372ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-10512",
+        "before-quit@+9",
+        "before-quit@+22",
+        "window-closed@+49",
+        "will-quit@+52",
+        "process-exit(code=0)@+54",
+        "quit(exitCode=0)@+58"
+      ],
+      "lastHeartbeat": {
+        "rel": -48,
+        "metrics": "Browser:47484,GPU:29520,Utility(network.mojom.NetworkService):37844,Utility(node.mojom.NodeService):37816,Tab:42092"
+      },
+      "stderrTail": [
+        {
+          "t": 18,
+          "line": "[err] Debugger ending on ws://127.0.0.1:54896/ef039c3c-42be-4c23-bde0-0b5022785aa1"
+        },
+        {
+          "t": 18,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 18,
+          "line": "[out] [2026-12-03T17:38:46.677+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 4,
+      "pids": {
+        "main": 43324,
+        "launcher": 30504,
+        "guard": 37248,
+        "gpu": 45048,
+        "network": 44364,
+        "worker": 33988,
+        "tab": 37488
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 297
+      },
+      "settled": true,
+      "elapsedMs": 297,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 263,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 264,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +76ms exit=0x00000000",
+        "dead tab +127ms exit=0x00000000",
+        "dead network +158ms exit=0x00000000",
+        "dead gpu +204ms exit=0x00000000",
+        "dead main +250ms exit=0x00000000",
+        "dead guard +255ms exit=0x00000000",
+        "dead launcher +280ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-12685",
+        "before-quit@+7",
+        "before-quit@+15",
+        "window-closed@+34",
+        "will-quit@+36",
+        "process-exit(code=0)@+37",
+        "quit(exitCode=0)@+40"
+      ],
+      "lastHeartbeat": {
+        "rel": -63,
+        "metrics": "Browser:43324,GPU:45048,Utility(network.mojom.NetworkService):44364,Utility(node.mojom.NodeService):33988,Tab:37488"
+      },
+      "stderrTail": [
+        {
+          "t": 12,
+          "line": "[err] Debugger ending on ws://127.0.0.1:62039/cea8d5d2-e26b-40c4-9d3a-21c868066a95"
+        },
+        {
+          "t": 12,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 12,
+          "line": "[out] [2026-12-03T17:39:04.119+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=6ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 5,
+      "pids": {
+        "main": 12056,
+        "launcher": 43384,
+        "guard": 44820,
+        "gpu": 45156,
+        "network": 43860,
+        "worker": 40024,
+        "tab": 47852
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 183
+      },
+      "settled": true,
+      "elapsedMs": 183,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 155,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 155,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +41ms exit=0x00000000",
+        "dead tab +59ms exit=0x00000000",
+        "dead network +77ms exit=0x00000000",
+        "dead gpu +110ms exit=0x00000000",
+        "dead main +153ms exit=0x00000000",
+        "dead guard +157ms exit=0x00000000",
+        "dead launcher +183ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-8759",
+        "before-quit@+4",
+        "before-quit@+10",
+        "window-closed@+19",
+        "will-quit@+20",
+        "process-exit(code=0)@+21",
+        "quit(exitCode=0)@+23"
+      ],
+      "lastHeartbeat": {
+        "rel": -63,
+        "metrics": "Browser:12056,GPU:45156,Utility(network.mojom.NetworkService):43860,Utility(node.mojom.NodeService):40024,Tab:47852"
+      },
+      "stderrTail": [
+        {
+          "t": 9,
+          "line": "[err] Debugger ending on ws://127.0.0.1:54906/fa62ff13-83ce-4e2f-ae1a-9cfc9d3cc2e3"
+        },
+        {
+          "t": 9,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 9,
+          "line": "[out] [2026-12-03T17:39:17.156+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=5ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 6,
+      "pids": {
+        "main": 39524,
+        "launcher": 25016,
+        "guard": 47720,
+        "gpu": 30860,
+        "network": 1132,
+        "worker": 38832,
+        "tab": 42400
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 137
+      },
+      "settled": true,
+      "elapsedMs": 137,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 135,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 135,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +38ms exit=0x00000000",
+        "dead tab +52ms exit=0x00000000",
+        "dead network +78ms exit=0x00000000",
+        "dead gpu +109ms exit=0x00000000",
+        "dead main +124ms exit=0x00000000",
+        "dead guard +127ms exit=0x00000000",
+        "dead launcher +139ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-7581",
+        "before-quit@+3",
+        "before-quit@+7",
+        "window-closed@+14",
+        "will-quit@+15",
+        "process-exit(code=0)@+15",
+        "quit(exitCode=0)@+17"
+      ],
+      "lastHeartbeat": {
+        "rel": -76,
+        "metrics": "Browser:39524,GPU:30860,Utility(network.mojom.NetworkService):1132,Utility(node.mojom.NodeService):38832,Tab:42400"
+      },
+      "stderrTail": [
+        {
+          "t": 6,
+          "line": "[err] Debugger ending on ws://127.0.0.1:53362/a6eecc77-54bd-420e-9295-febf8a2948ae"
+        },
+        {
+          "t": 6,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 6,
+          "line": "[out] [2026-12-03T17:39:28.548+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=3ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 7,
+      "pids": {
+        "main": 46968,
+        "launcher": 41128,
+        "guard": 43912,
+        "gpu": 43180,
+        "network": 47180,
+        "worker": 47704,
+        "tab": 37076
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 493
+      },
+      "settled": true,
+      "elapsedMs": 493,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 474,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 475,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +258ms exit=0x00000000",
+        "dead network +288ms exit=0x00000000",
+        "dead tab +311ms exit=0x00000000",
+        "dead gpu +371ms exit=0x00000000",
+        "dead main +447ms exit=0x00000000",
+        "dead guard +454ms exit=0x00000000",
+        "dead launcher +477ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-11658",
+        "before-quit@+10",
+        "before-quit@+25",
+        "window-closed@+49",
+        "will-quit@+53",
+        "process-exit(code=0)@+56",
+        "quit(exitCode=0)@+61"
+      ],
+      "lastHeartbeat": {
+        "rel": 28,
+        "metrics": "Browser:46968,GPU:43180,Utility(network.mojom.NetworkService):47180,Utility(node.mojom.NodeService):47704,Tab:37076"
+      },
+      "stderrTail": [
+        {
+          "t": 18,
+          "line": "[err] Debugger ending on ws://127.0.0.1:54307/30d810bd-9bd5-459b-9894-0fc62304f210"
+        },
+        {
+          "t": 18,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 22,
+          "line": "[out] [2026-12-03T17:39:44.014+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=13ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 8,
+      "pids": {
+        "main": 48108,
+        "launcher": 44292,
+        "guard": 36904,
+        "gpu": 44000,
+        "network": 42172,
+        "worker": 37368,
+        "tab": 37676
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 1210
+      },
+      "settled": true,
+      "elapsedMs": 1210,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 1190,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 1191,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +601ms exit=0x00000000",
+        "dead tab +930ms exit=0x00000000",
+        "dead network +935ms exit=0x00000000",
+        "dead gpu +1070ms exit=0x00000000",
+        "dead main +1166ms exit=0x00000000",
+        "dead guard +1174ms exit=0x00000000",
+        "dead launcher +1196ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-13140",
+        "before-quit@+11",
+        "before-quit@+23",
+        "window-closed@+50",
+        "will-quit@+52",
+        "process-exit(code=0)@+54",
+        "quit(exitCode=0)@+59"
+      ],
+      "lastHeartbeat": {
+        "rel": 26,
+        "metrics": "Browser:48108,GPU:44000,Utility(network.mojom.NetworkService):42172,Utility(node.mojom.NodeService):37368,Tab:37676"
+      },
+      "stderrTail": [
+        {
+          "t": 18,
+          "line": "[err] Debugger ending on ws://127.0.0.1:63466/fed4ca7e-b167-40a3-b862-16187c7773b6"
+        },
+        {
+          "t": 18,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 19,
+          "line": "[out] [2026-12-03T17:40:01.524+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=10ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 9,
+      "pids": {
+        "main": 46932,
+        "launcher": 43748,
+        "guard": 40388,
+        "gpu": 42088,
+        "network": 1296,
+        "worker": 2608,
+        "tab": 43516
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 600
+      },
+      "settled": true,
+      "elapsedMs": 600,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 571,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 572,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +290ms exit=0x00000000",
+        "dead network +387ms exit=0x00000000",
+        "dead tab +416ms exit=0x00000000",
+        "dead gpu +479ms exit=0x00000000",
+        "dead main +554ms exit=0x00000000",
+        "dead guard +561ms exit=0x00000000",
+        "dead launcher +585ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-12055",
+        "before-quit@+15",
+        "before-quit@+35",
+        "window-closed@+58",
+        "will-quit@+61",
+        "process-exit(code=0)@+63",
+        "quit(exitCode=0)@+66"
+      ],
+      "lastHeartbeat": {
+        "rel": 21,
+        "metrics": "Browser:46932,GPU:42088,Utility(network.mojom.NetworkService):1296,Utility(node.mojom.NodeService):2608,Tab:43516"
+      },
+      "stderrTail": [
+        {
+          "t": 25,
+          "line": "[err] Debugger ending on ws://127.0.0.1:57817/b042d03a-8021-4669-9ada-5ba4e2343b5c"
+        },
+        {
+          "t": 25,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 30,
+          "line": "[out] [2026-12-03T17:40:19.287+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=16ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 10,
+      "pids": {
+        "main": 16372,
+        "launcher": 22748,
+        "guard": 40392,
+        "gpu": 38208,
+        "network": 33804,
+        "worker": 47336,
+        "tab": 28284
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 332
+      },
+      "settled": true,
+      "elapsedMs": 332,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 324,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 325,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +77ms exit=0x00000000",
+        "dead tab +125ms exit=0x00000000",
+        "dead network +174ms exit=0x00000000",
+        "dead gpu +247ms exit=0x00000000",
+        "dead main +312ms exit=0x00000000",
+        "dead guard +318ms exit=0x00000000",
+        "dead launcher +347ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-12988",
+        "before-quit@+12",
+        "before-quit@+26",
+        "window-closed@+45",
+        "will-quit@+48",
+        "process-exit(code=0)@+49",
+        "quit(exitCode=0)@+52"
+      ],
+      "lastHeartbeat": {
+        "rel": -63,
+        "metrics": "Browser:16372,GPU:38208,Utility(network.mojom.NetworkService):33804,Utility(node.mojom.NodeService):47336,Tab:28284"
+      },
+      "stderrTail": [
+        {
+          "t": 20,
+          "line": "[err] Debugger ending on ws://127.0.0.1:50259/aebc23f7-9413-4fe6-ad6d-de8425a16714"
+        },
+        {
+          "t": 20,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 23,
+          "line": "[out] [2026-12-03T17:40:37.468+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=12ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 11,
+      "pids": {
+        "main": 28864,
+        "launcher": 35336,
+        "guard": 44912,
+        "gpu": 7772,
+        "network": 48068,
+        "worker": 38044,
+        "tab": 47624
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 444
+      },
+      "settled": true,
+      "elapsedMs": 444,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 424,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 425,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +87ms exit=0x00000000",
+        "dead tab +169ms exit=0x00000000",
+        "dead network +228ms exit=0x00000000",
+        "dead gpu +306ms exit=0x00000000",
+        "dead main +399ms exit=0x00000000",
+        "dead guard +404ms exit=0x00000000",
+        "dead launcher +429ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-11639",
+        "before-quit@+8",
+        "before-quit@+24",
+        "window-closed@+71",
+        "will-quit@+75",
+        "process-exit(code=0)@+80",
+        "quit(exitCode=0)@+86"
+      ],
+      "lastHeartbeat": {
+        "rel": 13,
+        "metrics": "Browser:28864,GPU:7772,Utility(network.mojom.NetworkService):48068,Utility(node.mojom.NodeService):38044,Tab:47624"
+      },
+      "stderrTail": [
+        {
+          "t": 16,
+          "line": "[err] Debugger ending on ws://127.0.0.1:63042/55f9e721-f4f1-4525-a426-8b671ed4b8d7"
+        },
+        {
+          "t": 16,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 21,
+          "line": "[out] [2026-12-03T17:40:53.799+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=14ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 12,
+      "pids": {
+        "main": 21876,
+        "launcher": 45756,
+        "guard": 44320,
+        "gpu": 41608,
+        "network": 40936,
+        "worker": 35904,
+        "tab": 40236
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 1337
+      },
+      "settled": true,
+      "elapsedMs": 1337,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 1333,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 1334,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead network +1161ms exit=0x00000000",
+        "dead worker +1211ms exit=0x00000000",
+        "dead tab +1216ms exit=0x00000000",
+        "dead gpu +1243ms exit=0x00000000",
+        "dead main +1318ms exit=0x00000000",
+        "dead guard +1324ms exit=0x00000000",
+        "dead launcher +1348ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-16562",
+        "before-quit@+56",
+        "before-quit@+111",
+        "window-closed@+133",
+        "will-quit@+135",
+        "process-exit(code=0)@+138",
+        "quit(exitCode=0)@+141"
+      ],
+      "lastHeartbeat": {
+        "rel": 114,
+        "metrics": "Browser:21876,GPU:41608,Utility(network.mojom.NetworkService):40936,Utility(node.mojom.NodeService):35904,Tab:40236"
+      },
+      "stderrTail": [
+        {
+          "t": 81,
+          "line": "[out] [2026-12-03T17:41:16.212+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=7ms"
+        },
+        {
+          "t": 82,
+          "line": "[err] Debugger ending on ws://127.0.0.1:61111/e16f37fa-ad65-4a57-992e-b3c740854855"
+        },
+        {
+          "t": 82,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 13,
+      "pids": {
+        "main": 47384,
+        "launcher": 8876,
+        "guard": 28172,
+        "gpu": 37364,
+        "network": 26060,
+        "worker": 27384,
+        "tab": 44560
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 202
+      },
+      "settled": true,
+      "elapsedMs": 202,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 174,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 174,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +41ms exit=0x00000000",
+        "dead tab +65ms exit=0x00000000",
+        "dead network +94ms exit=0x00000000",
+        "dead gpu +124ms exit=0x00000000",
+        "dead main +170ms exit=0x00000000",
+        "dead guard +173ms exit=0x00000000",
+        "dead launcher +186ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-9942",
+        "before-quit@+4",
+        "before-quit@+9",
+        "window-closed@+19",
+        "will-quit@+22",
+        "process-exit(code=0)@+23",
+        "quit(exitCode=0)@+25"
+      ],
+      "lastHeartbeat": {
+        "rel": -77,
+        "metrics": "Browser:47384,GPU:37364,Utility(network.mojom.NetworkService):26060,Utility(node.mojom.NodeService):27384,Tab:44560"
+      },
+      "stderrTail": [
+        {
+          "t": 7,
+          "line": "[err] Debugger ending on ws://127.0.0.1:58280/fc4eaa76-707d-4a49-b727-fe6148a5deea"
+        },
+        {
+          "t": 7,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 7,
+          "line": "[out] [2026-12-03T17:41:31.472+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=4ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 14,
+      "pids": {
+        "main": 42048,
+        "launcher": 46824,
+        "guard": 35956,
+        "gpu": 41616,
+        "network": 48000,
+        "worker": 42972,
+        "tab": 35016
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 326
+      },
+      "settled": true,
+      "elapsedMs": 326,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 304,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 305,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +71ms exit=0x00000000",
+        "dead tab +102ms exit=0x00000000",
+        "dead network +158ms exit=0x00000000",
+        "dead gpu +219ms exit=0x00000000",
+        "dead main +295ms exit=0x00000000",
+        "dead guard +300ms exit=0x00000000",
+        "dead launcher +326ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-12513",
+        "before-quit@+7",
+        "before-quit@+18",
+        "window-closed@+34",
+        "will-quit@+36",
+        "process-exit(code=0)@+38",
+        "quit(exitCode=0)@+41"
+      ],
+      "lastHeartbeat": {
+        "rel": 0,
+        "metrics": "Browser:42048,GPU:41616,Utility(network.mojom.NetworkService):48000,Utility(node.mojom.NodeService):42972,Tab:35016"
+      },
+      "stderrTail": [
+        {
+          "t": 13,
+          "line": "[err] Debugger ending on ws://127.0.0.1:61560/67f47e99-ea8b-445c-b160-71cfad3a5793"
+        },
+        {
+          "t": 13,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 13,
+          "line": "[out] [2026-12-03T17:41:48.831+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=7ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 15,
+      "pids": {
+        "main": 6476,
+        "launcher": 40588,
+        "guard": 40328,
+        "gpu": 46352,
+        "network": 39244,
+        "worker": 46924,
+        "tab": 45116
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 308
+      },
+      "settled": true,
+      "elapsedMs": 308,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 290,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 290,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +73ms exit=0x00000000",
+        "dead tab +100ms exit=0x00000000",
+        "dead network +139ms exit=0x00000000",
+        "dead gpu +200ms exit=0x00000000",
+        "dead main +277ms exit=0x00000000",
+        "dead guard +283ms exit=0x00000000",
+        "dead launcher +313ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-12057",
+        "before-quit@+7",
+        "before-quit@+19",
+        "window-closed@+34",
+        "will-quit@+37",
+        "process-exit(code=0)@+38",
+        "quit(exitCode=0)@+42"
+      ],
+      "lastHeartbeat": {
+        "rel": 12,
+        "metrics": "Browser:6476,GPU:46352,Utility(network.mojom.NetworkService):39244,Utility(node.mojom.NodeService):46924,Tab:45116"
+      },
+      "stderrTail": [
+        {
+          "t": 14,
+          "line": "[err] Debugger ending on ws://127.0.0.1:61725/99b017ee-bec5-4d83-a84a-ae1ef0bc0cca"
+        },
+        {
+          "t": 14,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 17,
+          "line": "[out] [2026-12-03T17:42:06.310+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 16,
+      "pids": {
+        "main": 15580,
+        "launcher": 12972,
+        "guard": 39676,
+        "gpu": 39540,
+        "network": 2940,
+        "worker": 34332,
+        "tab": 47372
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 362
+      },
+      "settled": true,
+      "elapsedMs": 362,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 360,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 361,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +90ms exit=0x00000000",
+        "dead tab +168ms exit=0x00000000",
+        "dead network +174ms exit=0x00000000",
+        "dead gpu +261ms exit=0x00000000",
+        "dead main +340ms exit=0x00000000",
+        "dead guard +348ms exit=0x00000000",
+        "dead launcher +369ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-12186",
+        "before-quit@+8",
+        "before-quit@+20",
+        "window-closed@+53",
+        "will-quit@+55",
+        "process-exit(code=0)@+57",
+        "quit(exitCode=0)@+62"
+      ],
+      "lastHeartbeat": {
+        "rel": -1,
+        "metrics": "Browser:15580,GPU:39540,Utility(network.mojom.NetworkService):2940,Utility(node.mojom.NodeService):34332,Tab:47372"
+      },
+      "stderrTail": [
+        {
+          "t": 18,
+          "line": "[err] Debugger ending on ws://127.0.0.1:51329/08e2b96b-2e91-4d3c-9b19-7340d2dfe9e9"
+        },
+        {
+          "t": 18,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 19,
+          "line": "[out] [2026-12-03T17:42:23.021+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 17,
+      "pids": {
+        "main": 35672,
+        "launcher": 36032,
+        "guard": 21080,
+        "gpu": 46380,
+        "network": 46244,
+        "worker": 41132,
+        "tab": 34232
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 334
+      },
+      "settled": true,
+      "elapsedMs": 334,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 331,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 333,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +87ms exit=0x00000000",
+        "dead tab +115ms exit=0x00000000",
+        "dead network +168ms exit=0x00000000",
+        "dead gpu +233ms exit=0x00000000",
+        "dead main +307ms exit=0x00000000",
+        "dead guard +313ms exit=0x00000000",
+        "dead launcher +339ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-10035",
+        "before-quit@+10",
+        "before-quit@+26",
+        "window-closed@+42",
+        "will-quit@+44",
+        "process-exit(code=0)@+46",
+        "quit(exitCode=0)@+51"
+      ],
+      "lastHeartbeat": {
+        "rel": -35,
+        "metrics": "Browser:35672,GPU:46380,Utility(network.mojom.NetworkService):46244,Utility(node.mojom.NodeService):41132,Tab:34232"
+      },
+      "stderrTail": [
+        {
+          "t": 18,
+          "line": "[err] Debugger ending on ws://127.0.0.1:63838/e92f87e6-85ae-4d65-813d-b06f6eee2e0b"
+        },
+        {
+          "t": 18,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 24,
+          "line": "[out] [2026-12-03T17:42:37.901+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=15ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 18,
+      "pids": {
+        "main": 27136,
+        "launcher": 40792,
+        "guard": 41348,
+        "gpu": 45464,
+        "network": 20452,
+        "worker": 26044,
+        "tab": 41132
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 622
+      },
+      "settled": true,
+      "elapsedMs": 622,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 620,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 621,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead tab +194ms exit=0x00000000",
+        "dead network +258ms exit=0x00000000",
+        "dead worker +296ms exit=0x00000000",
+        "dead gpu +374ms exit=0x00000000",
+        "dead guard +554ms exit=0x00000000",
+        "dead main +585ms exit=0x00000000",
+        "dead launcher +620ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-15524",
+        "before-quit@+14",
+        "before-quit@+28",
+        "window-closed@+43",
+        "will-quit@+46",
+        "process-exit(code=0)@+48",
+        "quit(exitCode=0)@+52"
+      ],
+      "lastHeartbeat": {
+        "rel": 19,
+        "metrics": "Browser:27136,GPU:45464,Utility(network.mojom.NetworkService):20452,Utility(node.mojom.NodeService):26044,Tab:41132"
+      },
+      "stderrTail": [
+        {
+          "t": 27,
+          "line": "[out] [2026-12-03T17:42:58.701+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=13ms"
+        },
+        {
+          "t": 31,
+          "line": "[err] Debugger ending on ws://127.0.0.1:55199/3c84eda3-9518-4c5f-92a0-28811f43b918"
+        },
+        {
+          "t": 31,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 19,
+      "pids": {
+        "main": 46276,
+        "launcher": 44436,
+        "guard": 48080,
+        "gpu": 44808,
+        "network": 48032,
+        "worker": 36212,
+        "tab": 19916
+      },
+      "firstPhase": {
+        "settled": false,
+        "at": 3028
+      },
+      "stuckMain": [
+        "pid=46276 not-running: [Get-Process cannot find the process id]"
+      ],
+      "stuckChildren": [],
+      "stuckAlive": {
+        "guard": false,
+        "gpu": false,
+        "network": true,
+        "tab": false,
+        "worker": false
+      },
+      "unblock": [
+        {
+          "step": "kill guard",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill GPU",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill network(pid=48032)",
+          "mainGoneAt": 11590,
+          "afterKillMs": 0
+        }
+      ],
+      "settled": true,
+      "elapsedMs": 11599,
+      "launcherEvents": [
+        {
+          "t": 11592,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 11593,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +3725ms exit=0x00000000",
+        "dead network +3760ms exit=0x00000000",
+        "dead tab +3857ms exit=0x00000000",
+        "dead gpu +3903ms exit=0x00000000",
+        "dead main +3993ms exit=0x00000000",
+        "dead guard +4000ms exit=0x00000000",
+        "dead launcher +4022ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-16796",
+        "before-quit@+17",
+        "before-quit@+33",
+        "window-closed@+72",
+        "will-quit@+75",
+        "process-exit(code=0)@+79",
+        "quit(exitCode=0)@+83"
+      ],
+      "lastHeartbeat": {
+        "rel": 23,
+        "metrics": "Browser:46276,GPU:44808,Utility(network.mojom.NetworkService):48032,Utility(node.mojom.NodeService):36212,Tab:19916"
+      },
+      "stderrTail": [
+        {
+          "t": 26,
+          "line": "[err] Debugger ending on ws://127.0.0.1:63923/daf9771e-3c39-4135-8746-ce8c8a2dae86"
+        },
+        {
+          "t": 26,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 28,
+          "line": "[out] [2026-12-03T17:43:22.201+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=12ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 20,
+      "pids": {
+        "main": 2760,
+        "launcher": 548,
+        "guard": 47072,
+        "gpu": 13300,
+        "network": 40640,
+        "worker": 43380,
+        "tab": 45028
+      },
+      "firstPhase": {
+        "settled": false,
+        "at": 3012
+      },
+      "stuckMain": [
+        "pid=2760 threads=53 handles=1065 cpuDeltaMsIn1s=0",
+        "group: Wait, UserRequest x38",
+        "group: Wait, EventPairLow x13",
+        "group: Wait, Unknown x1",
+        "group: Wait, LpcReceive x1"
+      ],
+      "stuckChildren": [
+        "13300|electron.exe|gpu-process",
+        "40640|electron.exe|utility/network.mojom.NetworkService",
+        "47072|powershell.exe|job-guard"
+      ],
+      "stuckAlive": {
+        "guard": false,
+        "gpu": false,
+        "network": false,
+        "tab": false,
+        "worker": false
+      },
+      "settled": true,
+      "elapsedMs": 11266,
+      "unblock": [
+        {
+          "step": "kill guard",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill GPU",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill network",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill worker(cli-host utility)",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill Tab",
+          "skipped": "not alive"
+        }
+      ],
+      "launcherEvents": [
+        {
+          "t": 11248,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 11265,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +155ms exit=0x00000000",
+        "dead tab +196ms exit=0x00000000",
+        "dead gpu +10841ms exit=0x00000000",
+        "dead main +11045ms exit=0x00000000",
+        "dead guard +11117ms exit=0x00000000",
+        "dead launcher +11151ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-23884",
+        "before-quit@+14",
+        "before-quit@+33",
+        "window-closed@+49",
+        "will-quit@+51",
+        "process-exit(code=0)@+53",
+        "quit(exitCode=0)@+55"
+      ],
+      "lastHeartbeat": {
+        "rel": 0,
+        "metrics": "Browser:2760,GPU:13300,Utility(network.mojom.NetworkService):40640,Utility(node.mojom.NodeService):43380,Tab:45028"
+      },
+      "stderrTail": [
+        {
+          "t": 52,
+          "line": "[err] Debugger ending on ws://127.0.0.1:60007/5d478b4c-e20a-4450-bba0-c6c41882d11d"
+        },
+        {
+          "t": 52,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 52,
+          "line": "[out] [2026-12-03T17:44:10.960+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=17ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 21,
+      "pids": {
+        "main": 27064,
+        "launcher": 42432,
+        "guard": 40016,
+        "gpu": 27244,
+        "network": 25912,
+        "worker": 42920,
+        "tab": 46472
+      },
+      "firstPhase": {
+        "settled": false,
+        "at": 3006
+      },
+      "stuckMain": [
+        "pid=27064 threads=52 handles=1063 cpuDeltaMsIn1s=0",
+        "group: Wait, UserRequest x37",
+        "group: Wait, EventPairLow x13",
+        "group: Wait, Unknown x1",
+        "group: Wait, LpcReceive x1"
+      ],
+      "stuckChildren": [
+        "25912|electron.exe|utility/network.mojom.NetworkService",
+        "27244|electron.exe|",
+        "40016|powershell.exe|"
+      ],
+      "stuckAlive": {
+        "guard": false,
+        "gpu": false,
+        "network": false,
+        "tab": false,
+        "worker": false
+      },
+      "settled": true,
+      "elapsedMs": 11059,
+      "unblock": [
+        {
+          "step": "kill guard",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill GPU",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill network",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill worker(cli-host utility)",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill Tab",
+          "skipped": "not alive"
+        }
+      ],
+      "launcherEvents": [
+        {
+          "t": 11054,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 11055,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +122ms exit=0x00000000",
+        "dead tab +181ms exit=0x00000000",
+        "dead gpu +10611ms exit=0x00000000",
+        "dead main +10682ms exit=0x00000000",
+        "dead guard +10736ms exit=0x00000000",
+        "dead launcher +10761ms exit=0x00000000",
+        "dead network +15380ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-18978",
+        "before-quit@+23",
+        "before-quit@+37",
+        "window-closed@+52",
+        "will-quit@+54",
+        "process-exit(code=0)@+57",
+        "quit(exitCode=0)@+60"
+      ],
+      "lastHeartbeat": {
+        "rel": 28,
+        "metrics": "Browser:27064,GPU:27244,Utility(network.mojom.NetworkService):25912,Utility(node.mojom.NodeService):42920,Tab:46472"
+      },
+      "stderrTail": [
+        {
+          "t": 58,
+          "line": "[out] [2026-12-03T17:44:51.538+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=12ms"
+        },
+        {
+          "t": 62,
+          "line": "[err] Debugger ending on ws://127.0.0.1:58742/296cb2d5-1774-4738-8599-1809fd840e61"
+        },
+        {
+          "t": 62,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 22,
+      "pids": {
+        "main": 45404,
+        "launcher": 47744,
+        "guard": 44120,
+        "gpu": 46340,
+        "network": 6476,
+        "worker": 47620,
+        "tab": 45356
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 315
+      },
+      "settled": true,
+      "elapsedMs": 315,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 311,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 312,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +91ms exit=0x00000000",
+        "dead tab +154ms exit=0x00000000",
+        "dead network +158ms exit=0x00000000",
+        "dead gpu +217ms exit=0x00000000",
+        "dead main +295ms exit=0x00000000",
+        "dead guard +299ms exit=0x00000000",
+        "dead launcher +326ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-11368",
+        "before-quit@+19",
+        "before-quit@+37",
+        "window-closed@+61",
+        "will-quit@+62",
+        "process-exit(code=0)@+64",
+        "quit(exitCode=0)@+66"
+      ],
+      "lastHeartbeat": {
+        "rel": -34,
+        "metrics": "Browser:45404,GPU:46340,Utility(network.mojom.NetworkService):6476,Utility(node.mojom.NodeService):47620,Tab:45356"
+      },
+      "stderrTail": [
+        {
+          "t": 31,
+          "line": "[out] [2026-12-03T17:45:23.352+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=12ms"
+        },
+        {
+          "t": 31,
+          "line": "[err] Debugger ending on ws://127.0.0.1:54155/36039fb4-2104-45dd-b39b-e5a4e89ec00c"
+        },
+        {
+          "t": 31,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 23,
+      "pids": {
+        "main": 12128,
+        "launcher": 46148,
+        "guard": 46688,
+        "gpu": 21988,
+        "network": 18080,
+        "worker": 44816,
+        "tab": 46556
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 652
+      },
+      "settled": true,
+      "elapsedMs": 652,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 647,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 651,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +381ms exit=0x00000000",
+        "dead network +420ms exit=0x00000000",
+        "dead tab +458ms exit=0x00000000",
+        "dead gpu +523ms exit=0x00000000",
+        "dead main +628ms exit=0x00000000",
+        "dead guard +633ms exit=0x00000000",
+        "dead launcher +661ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-11440",
+        "before-quit@+35",
+        "before-quit@+55",
+        "window-closed@+75",
+        "will-quit@+77",
+        "process-exit(code=0)@+79",
+        "quit(exitCode=0)@+83"
+      ],
+      "lastHeartbeat": {
+        "rel": 42,
+        "metrics": "Browser:12128,GPU:21988,Utility(network.mojom.NetworkService):18080,Utility(node.mojom.NodeService):44816,Tab:46556"
+      },
+      "stderrTail": [
+        {
+          "t": 56,
+          "line": "[out] [2026-12-03T17:45:39.430+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=19ms"
+        },
+        {
+          "t": 56,
+          "line": "[err] Debugger ending on ws://127.0.0.1:56873/00694447-268d-4d06-8b36-d7e57f2c5f91"
+        },
+        {
+          "t": 56,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 24,
+      "pids": {
+        "main": 38376,
+        "launcher": 44044,
+        "guard": 39480,
+        "gpu": 42528,
+        "network": 30304,
+        "worker": 40832,
+        "tab": 40364
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 509
+      },
+      "settled": true,
+      "elapsedMs": 509,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 488,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 489,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +76ms exit=0x00000000",
+        "dead network +249ms exit=0x00000000",
+        "dead tab +295ms exit=0x00000000",
+        "dead gpu +376ms exit=0x00000000",
+        "dead main +465ms exit=0x00000000",
+        "dead guard +470ms exit=0x00000000",
+        "dead launcher +496ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-12106",
+        "before-quit@+7",
+        "before-quit@+19",
+        "window-closed@+39",
+        "will-quit@+41",
+        "process-exit(code=0)@+42",
+        "quit(exitCode=0)@+45"
+      ],
+      "lastHeartbeat": {
+        "rel": 11,
+        "metrics": "Browser:38376,GPU:42528,Utility(network.mojom.NetworkService):30304,Utility(node.mojom.NodeService):40832,Tab:40364"
+      },
+      "stderrTail": [
+        {
+          "t": 17,
+          "line": "[err] Debugger ending on ws://127.0.0.1:63149/44846a54-4270-487d-8a26-faabdb11d7b3"
+        },
+        {
+          "t": 17,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 17,
+          "line": "[out] [2026-12-03T17:45:56.651+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 25,
+      "pids": {
+        "main": 37248,
+        "launcher": 36372,
+        "guard": 33484,
+        "gpu": 46912,
+        "network": 44576,
+        "worker": 30240,
+        "tab": 16356
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 356
+      },
+      "settled": true,
+      "elapsedMs": 356,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 340,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 341,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +94ms exit=0x00000000",
+        "dead tab +153ms exit=0x00000000",
+        "dead network +158ms exit=0x00000000",
+        "dead gpu +229ms exit=0x00000000",
+        "dead main +326ms exit=0x00000000",
+        "dead guard +330ms exit=0x00000000",
+        "dead launcher +356ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-11931",
+        "before-quit@+10",
+        "before-quit@+25",
+        "window-closed@+44",
+        "will-quit@+47",
+        "process-exit(code=0)@+50",
+        "quit(exitCode=0)@+55"
+      ],
+      "lastHeartbeat": {
+        "rel": 15,
+        "metrics": "Browser:37248,GPU:46912,Utility(network.mojom.NetworkService):44576,Utility(node.mojom.NodeService):30240,Tab:16356"
+      },
+      "stderrTail": [
+        {
+          "t": 19,
+          "line": "[err] Debugger ending on ws://127.0.0.1:57086/285d9c50-a6b5-45ff-808c-a5986a8da9b9"
+        },
+        {
+          "t": 19,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 23,
+          "line": "[out] [2026-12-03T17:46:13.362+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=13ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 26,
+      "pids": {
+        "main": 27884,
+        "launcher": 1760,
+        "guard": 40436,
+        "gpu": 44316,
+        "network": 42232,
+        "worker": 45136,
+        "tab": 40804
+      },
+      "firstPhase": {
+        "settled": false,
+        "at": 3008
+      },
+      "stuckMain": [
+        "pid=27884 threads=49 handles=1008 cpuDeltaMsIn1s=15.6",
+        "group: Wait, UserRequest x35",
+        "group: Wait, EventPairLow x13",
+        "group: Wait, LpcReceive x1",
+        "busy: tid=41672 state=Wait wait=EventPairLow cpuMs=15.6 start=0x0"
+      ],
+      "stuckChildren": [],
+      "stuckAlive": {
+        "guard": false,
+        "gpu": false,
+        "network": true,
+        "tab": false,
+        "worker": false
+      },
+      "unblock": [
+        {
+          "step": "kill guard",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill GPU",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill network(pid=42232)",
+          "mainGoneAt": 13085,
+          "afterKillMs": 1
+        }
+      ],
+      "settled": true,
+      "elapsedMs": 13167,
+      "launcherEvents": [
+        {
+          "t": 13134,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 13135,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +6351ms exit=0x00000000",
+        "dead network +7119ms exit=0x00000000",
+        "dead tab +7166ms exit=0x00000000",
+        "dead gpu +8175ms exit=0x00000000",
+        "dead main +8283ms exit=0x00000000",
+        "dead guard +8287ms exit=0x00000000",
+        "dead launcher +8313ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-14418",
+        "before-quit@+18",
+        "before-quit@+36",
+        "window-closed@+65",
+        "will-quit@+68",
+        "process-exit(code=0)@+70",
+        "quit(exitCode=0)@+74"
+      ],
+      "lastHeartbeat": {
+        "rel": 2,
+        "metrics": "Browser:27884,GPU:44316,Utility(network.mojom.NetworkService):42232,Utility(node.mojom.NodeService):45136,Tab:40804"
+      },
+      "stderrTail": [
+        {
+          "t": 27,
+          "line": "[err] Debugger ending on ws://127.0.0.1:50762/fad1001a-f9af-4ded-b076-aa36aa1e99ed"
+        },
+        {
+          "t": 27,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 30,
+          "line": "[out] [2026-12-03T17:46:32.758+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=15ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 27,
+      "pids": {
+        "main": 20024,
+        "launcher": 40432,
+        "guard": 46984,
+        "gpu": 45172,
+        "network": 40424,
+        "worker": 46660,
+        "tab": 44992
+      },
+      "firstPhase": {
+        "settled": false,
+        "at": 3042
+      },
+      "stuckMain": [
+        "pid=20024 not-running: [Get-Process cannot find the process id]"
+      ],
+      "stuckChildren": [],
+      "stuckAlive": {
+        "guard": false,
+        "gpu": false,
+        "network": false,
+        "tab": false,
+        "worker": false
+      },
+      "settled": true,
+      "elapsedMs": 10231,
+      "unblock": [
+        {
+          "step": "kill guard",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill GPU",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill network",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill worker(cli-host utility)",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill Tab",
+          "skipped": "not alive"
+        }
+      ],
+      "launcherEvents": [
+        {
+          "t": 10225,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 10228,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead tab +253ms exit=0x00000000",
+        "dead worker +6492ms exit=0x00000000",
+        "dead network +6521ms exit=0x00000000",
+        "dead gpu +6583ms exit=0x00000000",
+        "dead main +6674ms exit=0x00000000",
+        "dead guard +6677ms exit=0x00000000",
+        "dead launcher +6705ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-17577",
+        "before-quit@+54",
+        "before-quit@+78",
+        "window-closed@+108",
+        "will-quit@+111",
+        "process-exit(code=0)@+112",
+        "quit(exitCode=0)@+115"
+      ],
+      "lastHeartbeat": {
+        "rel": 61,
+        "metrics": "Browser:20024,GPU:45172,Utility(network.mojom.NetworkService):40424,Utility(node.mojom.NodeService):46660,Tab:44992"
+      },
+      "stderrTail": [
+        {
+          "t": 107,
+          "line": "[out] [2026-12-03T17:47:13.726+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=14ms"
+        },
+        {
+          "t": 111,
+          "line": "[err] Debugger ending on ws://127.0.0.1:53706/fc89de2a-b1a6-4c21-b73a-e50512e9a618"
+        },
+        {
+          "t": 111,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 28,
+      "pids": {
+        "main": 33988,
+        "launcher": 10904,
+        "guard": 6852,
+        "gpu": 46528,
+        "network": 22456,
+        "worker": 45156,
+        "tab": 4288
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 359
+      },
+      "settled": true,
+      "elapsedMs": 359,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 358,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 358,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +92ms exit=0x00000000",
+        "dead tab +128ms exit=0x00000000",
+        "dead network +186ms exit=0x00000000",
+        "dead gpu +280ms exit=0x00000000",
+        "dead main +345ms exit=0x00000000",
+        "dead guard +348ms exit=0x00000000",
+        "dead launcher +370ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-14355",
+        "before-quit@+13",
+        "before-quit@+24",
+        "window-closed@+58",
+        "will-quit@+60",
+        "process-exit(code=0)@+62",
+        "quit(exitCode=0)@+64"
+      ],
+      "lastHeartbeat": {
+        "rel": -61,
+        "metrics": "Browser:33988,GPU:46528,Utility(network.mojom.NetworkService):22456,Utility(node.mojom.NodeService):45156,Tab:4288"
+      },
+      "stderrTail": [
+        {
+          "t": 21,
+          "line": "[err] Debugger ending on ws://127.0.0.1:62506/a05a88e9-3c9c-4574-ba63-b2ab2d6a6dd2"
+        },
+        {
+          "t": 21,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 22,
+          "line": "[out] [2026-12-03T17:47:48.846+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=8ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 29,
+      "pids": {
+        "main": 39480,
+        "launcher": 26988,
+        "guard": 27848,
+        "gpu": 37220,
+        "network": 1700,
+        "worker": 31780,
+        "tab": 47680
+      },
+      "firstPhase": {
+        "settled": false,
+        "at": 3045
+      },
+      "stuckMain": [
+        "pid=39480 threads=50 handles=1064 cpuDeltaMsIn1s=0",
+        "group: Wait, UserRequest x34",
+        "group: Wait, EventPairLow x13",
+        "group: Wait, Unknown x1",
+        "group: Wait, LpcReceive x1",
+        "group: Ready,  x1"
+      ],
+      "stuckChildren": [
+        "37220|electron.exe|gpu-process",
+        "1700|electron.exe|utility/network.mojom.NetworkService",
+        "31780|electron.exe|utility/node.mojom.NodeService",
+        "27848|powershell.exe|job-guard",
+        "47680|electron.exe|renderer"
+      ],
+      "stuckAlive": {
+        "guard": true,
+        "gpu": false,
+        "network": false,
+        "tab": false,
+        "worker": false
+      },
+      "unblock": [
+        {
+          "step": "kill guard(pid=27848)",
+          "mainGoneAt": null,
+          "afterKillMs": null
+        },
+        {
+          "step": "kill GPU",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill network",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill worker(cli-host utility)",
+          "skipped": "not alive"
+        },
+        {
+          "step": "kill Tab",
+          "skipped": "not alive"
+        }
+      ],
+      "settled": true,
+      "elapsedMs": 22625,
+      "launcherEvents": [
+        {
+          "t": 22622,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 22624,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead guard +13631ms exit=0x00000001",
+        "dead gpu +16613ms exit=0x00000000",
+        "dead main +22535ms exit=0x00000000",
+        "dead launcher +22613ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-14111",
+        "before-quit@+31",
+        "before-quit@+43",
+        "window-closed@+62",
+        "will-quit@+64",
+        "process-exit(code=0)@+66",
+        "quit(exitCode=0)@+68"
+      ],
+      "lastHeartbeat": {
+        "rel": 35,
+        "metrics": "Browser:39480,GPU:37220,Utility(network.mojom.NetworkService):1700,Utility(node.mojom.NodeService):31780,Tab:47680"
+      },
+      "stderrTail": [
+        {
+          "t": 38,
+          "line": "[err] Debugger ending on ws://127.0.0.1:57078/530cbd21-09de-4f4e-ad28-a2908c97d4f2"
+        },
+        {
+          "t": 38,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 41,
+          "line": "[out] [2026-12-03T17:48:07.466+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 30,
+      "pids": {
+        "main": 47700,
+        "launcher": 2344,
+        "guard": 27876,
+        "gpu": 37296,
+        "network": 34736,
+        "worker": 19984,
+        "tab": 46540
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 400
+      },
+      "settled": true,
+      "elapsedMs": 400,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 370,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 371,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +105ms exit=0x00000000",
+        "dead tab +141ms exit=0x00000000",
+        "dead network +168ms exit=0x00000000",
+        "dead gpu +262ms exit=0x00000000",
+        "dead guard +338ms exit=0x00000000",
+        "dead main +353ms exit=0x00000000",
+        "dead launcher +390ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-16286",
+        "before-quit@+11",
+        "before-quit@+25",
+        "window-closed@+45",
+        "will-quit@+48",
+        "process-exit(code=0)@+50",
+        "quit(exitCode=0)@+53"
+      ],
+      "lastHeartbeat": {
+        "rel": 17,
+        "metrics": "Browser:47700,GPU:37296,Utility(network.mojom.NetworkService):34736,Utility(node.mojom.NodeService):19984,Tab:46540"
+      },
+      "stderrTail": [
+        {
+          "t": 21,
+          "line": "[err] Debugger ending on ws://127.0.0.1:52907/5b510402-ceea-4959-a4ce-0bddb9b0d68b"
+        },
+        {
+          "t": 21,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 30,
+          "line": "[out] [2026-12-03T17:49:02.257+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=13ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 31,
+      "pids": {
+        "main": 35012,
+        "launcher": 44224,
+        "guard": 37728,
+        "gpu": 30608,
+        "network": 47900,
+        "worker": 27848,
+        "tab": 47404
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 266
+      },
+      "settled": true,
+      "elapsedMs": 266,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 241,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 242,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +62ms exit=0x00000000",
+        "dead tab +95ms exit=0x00000000",
+        "dead network +124ms exit=0x00000000",
+        "dead gpu +176ms exit=0x00000000",
+        "dead main +234ms exit=0x00000000",
+        "dead guard +237ms exit=0x00000000",
+        "dead launcher +266ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-8192",
+        "before-quit@+5",
+        "before-quit@+11",
+        "window-closed@+26",
+        "will-quit@+27",
+        "process-exit(code=0)@+28",
+        "quit(exitCode=0)@+30"
+      ],
+      "lastHeartbeat": {
+        "rel": -14,
+        "metrics": "Browser:35012,GPU:30608,Utility(network.mojom.NetworkService):47900,Utility(node.mojom.NodeService):27848,Tab:47404"
+      },
+      "stderrTail": [
+        {
+          "t": 10,
+          "line": "[err] Debugger ending on ws://127.0.0.1:60273/4b6feb2e-1f65-4b9f-b5e2-2e0045c6450b"
+        },
+        {
+          "t": 10,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 10,
+          "line": "[out] [2026-12-03T17:49:14.918+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=6ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 32,
+      "pids": {
+        "main": 11540,
+        "launcher": 45788,
+        "guard": 35108,
+        "gpu": 45548,
+        "network": 20292,
+        "worker": 47496,
+        "tab": 30904
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 216
+      },
+      "settled": true,
+      "elapsedMs": 216,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 186,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 187,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +41ms exit=0x00000000",
+        "dead tab +76ms exit=0x00000000",
+        "dead network +92ms exit=0x00000000",
+        "dead gpu +127ms exit=0x00000000",
+        "dead main +171ms exit=0x00000000",
+        "dead guard +175ms exit=0x00000000",
+        "dead launcher +202ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-8362",
+        "before-quit@+4",
+        "before-quit@+12",
+        "window-closed@+24",
+        "will-quit@+25",
+        "process-exit(code=0)@+27",
+        "quit(exitCode=0)@+29"
+      ],
+      "lastHeartbeat": {
+        "rel": 8,
+        "metrics": "Browser:11540,GPU:45548,Utility(network.mojom.NetworkService):20292,Utility(node.mojom.NodeService):47496,Tab:30904"
+      },
+      "stderrTail": [
+        {
+          "t": 8,
+          "line": "[err] Debugger ending on ws://127.0.0.1:61020/7fe70ec1-cfb0-4f61-ae2e-8d8ce996be1d"
+        },
+        {
+          "t": 8,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 11,
+          "line": "[out] [2026-12-03T17:49:27.565+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=7ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 33,
+      "pids": {
+        "main": 44792,
+        "launcher": 47704,
+        "guard": 17512,
+        "gpu": 45752,
+        "network": 47396,
+        "worker": 31552,
+        "tab": 34020
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 233
+      },
+      "settled": true,
+      "elapsedMs": 233,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 215,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 216,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +55ms exit=0x00000000",
+        "dead tab +80ms exit=0x00000000",
+        "dead network +92ms exit=0x00000000",
+        "dead gpu +154ms exit=0x00000000",
+        "dead main +202ms exit=0x00000000",
+        "dead guard +205ms exit=0x00000000",
+        "dead launcher +218ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-9620",
+        "before-quit@+7",
+        "before-quit@+15",
+        "window-closed@+27",
+        "will-quit@+28",
+        "process-exit(code=0)@+29",
+        "quit(exitCode=0)@+32"
+      ],
+      "lastHeartbeat": {
+        "rel": -14,
+        "metrics": "Browser:44792,GPU:45752,Utility(network.mojom.NetworkService):47396,Utility(node.mojom.NodeService):31552,Tab:34020"
+      },
+      "stderrTail": [
+        {
+          "t": 12,
+          "line": "[err] Debugger ending on ws://127.0.0.1:57880/59de779d-1174-469b-bd9d-294869b16f00"
+        },
+        {
+          "t": 12,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 13,
+          "line": "[out] [2026-12-03T17:49:41.660+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=6ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 34,
+      "pids": {
+        "main": 41408,
+        "launcher": 46872,
+        "guard": 47804,
+        "gpu": 41296,
+        "network": 12688,
+        "worker": 45000,
+        "tab": 41836
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 201
+      },
+      "settled": true,
+      "elapsedMs": 201,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 181,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 182,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +43ms exit=0x00000000",
+        "dead tab +61ms exit=0x00000000",
+        "dead network +93ms exit=0x00000000",
+        "dead gpu +125ms exit=0x00000000",
+        "dead main +171ms exit=0x00000000",
+        "dead guard +174ms exit=0x00000000",
+        "dead launcher +202ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-7840",
+        "before-quit@+3",
+        "before-quit@+9",
+        "window-closed@+18",
+        "will-quit@+18",
+        "process-exit(code=0)@+19",
+        "quit(exitCode=0)@+21"
+      ],
+      "lastHeartbeat": {
+        "rel": -78,
+        "metrics": "Browser:41408,GPU:41296,Utility(network.mojom.NetworkService):12688,Utility(node.mojom.NodeService):45000,Tab:41836"
+      },
+      "stderrTail": [
+        {
+          "t": 7,
+          "line": "[err] Debugger ending on ws://127.0.0.1:63571/145ff0b9-92f6-4bff-9360-cc4d8bf8ae6c"
+        },
+        {
+          "t": 7,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 8,
+          "line": "[out] [2026-12-03T17:49:53.603+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=6ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 35,
+      "pids": {
+        "main": 46464,
+        "launcher": 44052,
+        "guard": 46372,
+        "gpu": 42168,
+        "network": 24372,
+        "worker": 45432,
+        "tab": 41156
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 297
+      },
+      "settled": true,
+      "elapsedMs": 297,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 295,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 296,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +75ms exit=0x00000000",
+        "dead tab +104ms exit=0x00000000",
+        "dead network +140ms exit=0x00000000",
+        "dead gpu +218ms exit=0x00000000",
+        "dead main +279ms exit=0x00000000",
+        "dead guard +283ms exit=0x00000000",
+        "dead launcher +308ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-11426",
+        "before-quit@+8",
+        "before-quit@+19",
+        "window-closed@+39",
+        "will-quit@+42",
+        "process-exit(code=0)@+44",
+        "quit(exitCode=0)@+47"
+      ],
+      "lastHeartbeat": {
+        "rel": -30,
+        "metrics": "Browser:46464,GPU:42168,Utility(network.mojom.NetworkService):24372,Utility(node.mojom.NodeService):45432,Tab:41156"
+      },
+      "stderrTail": [
+        {
+          "t": 14,
+          "line": "[err] Debugger ending on ws://127.0.0.1:63632/abdbae48-25b5-4024-9523-0dcb2ba888c2"
+        },
+        {
+          "t": 14,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 14,
+          "line": "[out] [2026-12-03T17:50:09.377+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=8ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 36,
+      "pids": {
+        "main": 29872,
+        "launcher": 21856,
+        "guard": 42104,
+        "gpu": 47220,
+        "network": 41240,
+        "worker": 45028,
+        "tab": 42388
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 298
+      },
+      "settled": true,
+      "elapsedMs": 298,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 277,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 278,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +90ms exit=0x00000000",
+        "dead tab +119ms exit=0x00000000",
+        "dead network +123ms exit=0x00000000",
+        "dead gpu +190ms exit=0x00000000",
+        "dead main +268ms exit=0x00000000",
+        "dead guard +272ms exit=0x00000000",
+        "dead launcher +298ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-10510",
+        "before-quit@+8",
+        "before-quit@+17",
+        "window-closed@+34",
+        "will-quit@+36",
+        "process-exit(code=0)@+38",
+        "quit(exitCode=0)@+41"
+      ],
+      "lastHeartbeat": {
+        "rel": -45,
+        "metrics": "Browser:29872,GPU:47220,Utility(network.mojom.NetworkService):41240,Utility(node.mojom.NodeService):45028,Tab:42388"
+      },
+      "stderrTail": [
+        {
+          "t": 14,
+          "line": "[err] Debugger ending on ws://127.0.0.1:65282/97672c90-bb65-477e-ae1c-061ca120ee3c"
+        },
+        {
+          "t": 14,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 15,
+          "line": "[out] [2026-12-03T17:50:24.328+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=8ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 37,
+      "pids": {
+        "main": 352,
+        "launcher": 45584,
+        "guard": 41892,
+        "gpu": 36076,
+        "network": 3412,
+        "worker": 28832,
+        "tab": 29964
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 309
+      },
+      "settled": true,
+      "elapsedMs": 309,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 282,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 283,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +77ms exit=0x00000000",
+        "dead tab +139ms exit=0x00000000",
+        "dead network +142ms exit=0x00000000",
+        "dead gpu +204ms exit=0x00000000",
+        "dead guard +263ms exit=0x00000000",
+        "dead main +280ms exit=0x00000000",
+        "dead launcher +311ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-9235",
+        "before-quit@+11",
+        "before-quit@+23",
+        "window-closed@+43",
+        "will-quit@+46",
+        "process-exit(code=0)@+48",
+        "quit(exitCode=0)@+52"
+      ],
+      "lastHeartbeat": {
+        "rel": -46,
+        "metrics": "Browser:352,GPU:36076,Utility(network.mojom.NetworkService):3412,Utility(node.mojom.NodeService):28832,Tab:29964"
+      },
+      "stderrTail": [
+        {
+          "t": 20,
+          "line": "[err] Debugger ending on ws://127.0.0.1:49188/787dd5d4-f030-448d-8803-2a6893f4e432"
+        },
+        {
+          "t": 20,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 20,
+          "line": "[out] [2026-12-03T17:50:37.823+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 38,
+      "pids": {
+        "main": 42884,
+        "launcher": 41904,
+        "guard": 28280,
+        "gpu": 7992,
+        "network": 44980,
+        "worker": 45028,
+        "tab": 36568
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 187
+      },
+      "settled": true,
+      "elapsedMs": 187,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 165,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 165,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +59ms exit=0x00000000",
+        "dead tab +74ms exit=0x00000000",
+        "dead network +75ms exit=0x00000000",
+        "dead gpu +109ms exit=0x00000000",
+        "dead main +155ms exit=0x00000000",
+        "dead guard +160ms exit=0x00000000",
+        "dead launcher +187ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-8338",
+        "before-quit@+11",
+        "before-quit@+17",
+        "window-closed@+27",
+        "will-quit@+29",
+        "process-exit(code=0)@+30",
+        "quit(exitCode=0)@+32"
+      ],
+      "lastHeartbeat": {
+        "rel": 0,
+        "metrics": "Browser:42884,GPU:7992,Utility(network.mojom.NetworkService):44980,Utility(node.mojom.NodeService):45028,Tab:36568"
+      },
+      "stderrTail": [
+        {
+          "t": 15,
+          "line": "[err] Debugger ending on ws://127.0.0.1:51427/49829b07-21f8-49aa-bc5f-f09d4ea44119"
+        },
+        {
+          "t": 15,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 15,
+          "line": "[out] [2026-12-03T17:50:50.475+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=5ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 39,
+      "pids": {
+        "main": 27904,
+        "launcher": 35064,
+        "guard": 39268,
+        "gpu": 42972,
+        "network": 42312,
+        "worker": 21856,
+        "tab": 37636
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 263
+      },
+      "settled": true,
+      "elapsedMs": 263,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 235,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 236,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +61ms exit=0x00000000",
+        "dead tab +89ms exit=0x00000000",
+        "dead network +108ms exit=0x00000000",
+        "dead gpu +169ms exit=0x00000000",
+        "dead main +232ms exit=0x00000000",
+        "dead guard +237ms exit=0x00000000",
+        "dead launcher +263ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-10070",
+        "before-quit@+3",
+        "before-quit@+13",
+        "window-closed@+29",
+        "will-quit@+30",
+        "process-exit(code=0)@+32",
+        "quit(exitCode=0)@+35"
+      ],
+      "lastHeartbeat": {
+        "rel": -48,
+        "metrics": "Browser:27904,GPU:42972,Utility(network.mojom.NetworkService):42312,Utility(node.mojom.NodeService):21856,Tab:37636"
+      },
+      "stderrTail": [
+        {
+          "t": 10,
+          "line": "[err] Debugger ending on ws://127.0.0.1:58925/47f8c2ae-5804-48d7-ad0b-aa6352553e04"
+        },
+        {
+          "t": 10,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 11,
+          "line": "[out] [2026-12-03T17:51:04.635+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=7ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    },
+    {
+      "round": 40,
+      "pids": {
+        "main": 45276,
+        "launcher": 1948,
+        "guard": 31076,
+        "gpu": 43112,
+        "network": 41356,
+        "worker": 30820,
+        "tab": 42376
+      },
+      "firstPhase": {
+        "settled": true,
+        "at": 805
+      },
+      "settled": true,
+      "elapsedMs": 805,
+      "unblock": null,
+      "launcherEvents": [
+        {
+          "t": 783,
+          "kind": "launcher exit(event)"
+        },
+        {
+          "t": 784,
+          "kind": "launcher close(event)"
+        }
+      ],
+      "deaths": [
+        "dead worker +546ms exit=0x00000000",
+        "dead network +583ms exit=0x00000000",
+        "dead tab +606ms exit=0x00000000",
+        "dead gpu +687ms exit=0x00000000",
+        "dead launcher +789ms exit=0x00000000",
+        "dead main +792ms exit=0x00000000",
+        "dead guard +795ms exit=0x00000000"
+      ],
+      "lifecycle": [
+        "hook-installed@+-12548",
+        "before-quit@+13",
+        "before-quit@+29",
+        "window-closed@+52",
+        "will-quit@+54",
+        "process-exit(code=0)@+56",
+        "quit(exitCode=0)@+58"
+      ],
+      "lastHeartbeat": {
+        "rel": 0,
+        "metrics": "Browser:45276,GPU:43112,Utility(network.mojom.NetworkService):41356,Utility(node.mojom.NodeService):30820,Tab:42376"
+      },
+      "stderrTail": [
+        {
+          "t": 22,
+          "line": "[err] Debugger ending on ws://127.0.0.1:56225/88272610-d1f2-49e5-8e04-8b067969dc78"
+        },
+        {
+          "t": 22,
+          "line": "[err] For help, see: https://nodejs.org/learn/getting-started/debugging"
+        },
+        {
+          "t": 67,
+          "line": "[out] [2026-12-03T17:51:22.503+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=14ms"
+        }
+      ],
+      "chromiumLogBytes": 0
+    }
+  ],
+  "jobs": [
+    "main: JOBS|owner=37920|0xA24|limitFlags=0x2108,0xB08|limitFlags=0x2000,0x126C|limitFlags=0x3C00",
+    "main: MEMBER|job=0xA24|main(pid=37920)|not-in",
+    "main: MEMBER|job=0xA24|guard(pid=37928)|not-in",
+    "main: MEMBER|job=0xA24|GPU(pid=48124)|IN",
+    "main: MEMBER|job=0xA24|network(pid=26692)|not-in",
+    "main: MEMBER|job=0xA24|worker(pid=24064)|not-in",
+    "main: MEMBER|job=0xA24|Tab(pid=42968)|not-in",
+    "main: MEMBER|job=0xB08|main(pid=37920)|not-in",
+    "main: MEMBER|job=0xB08|guard(pid=37928)|not-in",
+    "main: MEMBER|job=0xB08|GPU(pid=48124)|not-in",
+    "main: MEMBER|job=0xB08|network(pid=26692)|IN",
+    "main: MEMBER|job=0xB08|worker(pid=24064)|not-in",
+    "main: MEMBER|job=0xB08|Tab(pid=42968)|not-in",
+    "main: MEMBER|job=0x126C|main(pid=37920)|IN",
+    "main: MEMBER|job=0x126C|guard(pid=37928)|IN",
+    "main: MEMBER|job=0x126C|GPU(pid=48124)|not-in",
+    "main: MEMBER|job=0x126C|network(pid=26692)|not-in",
+    "main: MEMBER|job=0x126C|worker(pid=24064)|not-in",
+    "main: MEMBER|job=0x126C|Tab(pid=42968)|not-in",
+    "guard: JOBS|owner=37928|0xB2C|limitFlags=0x2000",
+    "guard: MEMBER|job=0xB2C|worker(pid=24064)|IN"
+  ],
+  "summary": {
+    "rounds": 40,
+    "errors": 0,
+    "fast": 34,
+    "slow": 6,
+    "fastElapsedMs": [
+      137,
+      183,
+      187,
+      201,
+      202,
+      216,
+      232,
+      233,
+      263,
+      266,
+      277,
+      297,
+      297,
+      298,
+      308,
+      309,
+      315,
+      326,
+      332,
+      334,
+      356,
+      359,
+      362,
+      364,
+      400,
+      444,
+      493,
+      509,
+      600,
+      622,
+      652,
+      805,
+      1210,
+      1337
+    ]
+  }
+}

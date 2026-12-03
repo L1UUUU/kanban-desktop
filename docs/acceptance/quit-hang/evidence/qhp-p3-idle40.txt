@@ -1,0 +1,195 @@
+> kanban-desktop@0.1.0 test:e2e:no-build C:\project2\kb98\t109
+> pnpm --filter @kanban/desktop test:e2e:no-build "_quit-hang-p3"
+> @kanban/desktop@0.1.0 test:e2e:no-build C:\project2\kb98\t109\apps\desktop
+> node ../../scripts/e2e-background.mjs -- playwright test "_quit-hang-p3"
+[e2e-background] 已在隐藏桌面上运行（不显示窗口）
+Running 1 test using 1 worker
+[qhp-p3] #01/40 fast settled=true elapsed=277ms pids={"main":37920,"guard":37928,"gpu":48124,"network":26692,"tab":42968}
+  deaths: dead worker +76ms exit=0x00000000 | dead tab +100ms exit=0x00000000 | dead network +140ms exit=0x00000000 | dead gpu +202ms exit=0x00000000 | dead main +248ms exit=0x00000000 | dead guard +252ms exit=0x00000000 | dead launcher +277ms exit=0x00000000
+  lifecycle: hook-installed@+-13302 | before-quit@+10 | before-quit@+19 | window-closed@+36 | will-quit@+38 | process-exit(code=0)@+40 | quit(exitCode=0)@+44
+[qhp-p3] #02/40 fast settled=true elapsed=232ms pids={"main":39272,"guard":16712,"gpu":44680,"network":40864,"tab":6988}
+  deaths: dead worker +42ms exit=0x00000000 | dead tab +79ms exit=0x00000000 | dead network +109ms exit=0x00000000 | dead gpu +155ms exit=0x00000000 | dead main +202ms exit=0x00000000 | dead guard +205ms exit=0x00000000 | dead launcher +232ms exit=0x00000000
+  lifecycle: hook-installed@+-8939 | before-quit@+5 | before-quit@+13 | window-closed@+24 | will-quit@+26 | process-exit(code=0)@+29 | quit(exitCode=0)@+32
+[qhp-p3] #03/40 fast settled=true elapsed=364ms pids={"main":47484,"guard":42504,"gpu":29520,"network":37844,"tab":42092}
+  deaths: dead worker +76ms exit=0x00000000 | dead tab +139ms exit=0x00000000 | dead network +185ms exit=0x00000000 | dead gpu +264ms exit=0x00000000 | dead main +343ms exit=0x00000000 | dead guard +351ms exit=0x00000000 | dead launcher +372ms exit=0x00000000
+  lifecycle: hook-installed@+-10512 | before-quit@+9 | before-quit@+22 | window-closed@+49 | will-quit@+52 | process-exit(code=0)@+54 | quit(exitCode=0)@+58
+[qhp-p3] #04/40 fast settled=true elapsed=297ms pids={"main":43324,"guard":37248,"gpu":45048,"network":44364,"tab":37488}
+  deaths: dead worker +76ms exit=0x00000000 | dead tab +127ms exit=0x00000000 | dead network +158ms exit=0x00000000 | dead gpu +204ms exit=0x00000000 | dead main +250ms exit=0x00000000 | dead guard +255ms exit=0x00000000 | dead launcher +280ms exit=0x00000000
+  lifecycle: hook-installed@+-12685 | before-quit@+7 | before-quit@+15 | window-closed@+34 | will-quit@+36 | process-exit(code=0)@+37 | quit(exitCode=0)@+40
+[qhp-p3] #05/40 fast settled=true elapsed=183ms pids={"main":12056,"guard":44820,"gpu":45156,"network":43860,"tab":47852}
+  deaths: dead worker +41ms exit=0x00000000 | dead tab +59ms exit=0x00000000 | dead network +77ms exit=0x00000000 | dead gpu +110ms exit=0x00000000 | dead main +153ms exit=0x00000000 | dead guard +157ms exit=0x00000000 | dead launcher +183ms exit=0x00000000
+  lifecycle: hook-installed@+-8759 | before-quit@+4 | before-quit@+10 | window-closed@+19 | will-quit@+20 | process-exit(code=0)@+21 | quit(exitCode=0)@+23
+[qhp-p3] #06/40 fast settled=true elapsed=137ms pids={"main":39524,"guard":47720,"gpu":30860,"network":1132,"tab":42400}
+  deaths: dead worker +38ms exit=0x00000000 | dead tab +52ms exit=0x00000000 | dead network +78ms exit=0x00000000 | dead gpu +109ms exit=0x00000000 | dead main +124ms exit=0x00000000 | dead guard +127ms exit=0x00000000 | dead launcher +139ms exit=0x00000000
+  lifecycle: hook-installed@+-7581 | before-quit@+3 | before-quit@+7 | window-closed@+14 | will-quit@+15 | process-exit(code=0)@+15 | quit(exitCode=0)@+17
+[qhp-p3] #07/40 fast settled=true elapsed=493ms pids={"main":46968,"guard":43912,"gpu":43180,"network":47180,"tab":37076}
+  deaths: dead worker +258ms exit=0x00000000 | dead network +288ms exit=0x00000000 | dead tab +311ms exit=0x00000000 | dead gpu +371ms exit=0x00000000 | dead main +447ms exit=0x00000000 | dead guard +454ms exit=0x00000000 | dead launcher +477ms exit=0x00000000
+  lifecycle: hook-installed@+-11658 | before-quit@+10 | before-quit@+25 | window-closed@+49 | will-quit@+53 | process-exit(code=0)@+56 | quit(exitCode=0)@+61
+[qhp-p3] #08/40 fast settled=true elapsed=1210ms pids={"main":48108,"guard":36904,"gpu":44000,"network":42172,"tab":37676}
+  deaths: dead worker +601ms exit=0x00000000 | dead tab +930ms exit=0x00000000 | dead network +935ms exit=0x00000000 | dead gpu +1070ms exit=0x00000000 | dead main +1166ms exit=0x00000000 | dead guard +1174ms exit=0x00000000 | dead launcher +1196ms exit=0x00000000
+  lifecycle: hook-installed@+-13140 | before-quit@+11 | before-quit@+23 | window-closed@+50 | will-quit@+52 | process-exit(code=0)@+54 | quit(exitCode=0)@+59
+[qhp-p3] #09/40 fast settled=true elapsed=600ms pids={"main":46932,"guard":40388,"gpu":42088,"network":1296,"tab":43516}
+  deaths: dead worker +290ms exit=0x00000000 | dead network +387ms exit=0x00000000 | dead tab +416ms exit=0x00000000 | dead gpu +479ms exit=0x00000000 | dead main +554ms exit=0x00000000 | dead guard +561ms exit=0x00000000 | dead launcher +585ms exit=0x00000000
+  lifecycle: hook-installed@+-12055 | before-quit@+15 | before-quit@+35 | window-closed@+58 | will-quit@+61 | process-exit(code=0)@+63 | quit(exitCode=0)@+66
+[qhp-p3] #10/40 fast settled=true elapsed=332ms pids={"main":16372,"guard":40392,"gpu":38208,"network":33804,"tab":28284}
+  deaths: dead worker +77ms exit=0x00000000 | dead tab +125ms exit=0x00000000 | dead network +174ms exit=0x00000000 | dead gpu +247ms exit=0x00000000 | dead main +312ms exit=0x00000000 | dead guard +318ms exit=0x00000000 | dead launcher +347ms exit=0x00000000
+  lifecycle: hook-installed@+-12988 | before-quit@+12 | before-quit@+26 | window-closed@+45 | will-quit@+48 | process-exit(code=0)@+49 | quit(exitCode=0)@+52
+[qhp-p3] #11/40 fast settled=true elapsed=444ms pids={"main":28864,"guard":44912,"gpu":7772,"network":48068,"tab":47624}
+  deaths: dead worker +87ms exit=0x00000000 | dead tab +169ms exit=0x00000000 | dead network +228ms exit=0x00000000 | dead gpu +306ms exit=0x00000000 | dead main +399ms exit=0x00000000 | dead guard +404ms exit=0x00000000 | dead launcher +429ms exit=0x00000000
+  lifecycle: hook-installed@+-11639 | before-quit@+8 | before-quit@+24 | window-closed@+71 | will-quit@+75 | process-exit(code=0)@+80 | quit(exitCode=0)@+86
+[qhp-p3] #12/40 fast settled=true elapsed=1337ms pids={"main":21876,"guard":44320,"gpu":41608,"network":40936,"tab":40236}
+  deaths: dead network +1161ms exit=0x00000000 | dead worker +1211ms exit=0x00000000 | dead tab +1216ms exit=0x00000000 | dead gpu +1243ms exit=0x00000000 | dead main +1318ms exit=0x00000000 | dead guard +1324ms exit=0x00000000 | dead launcher +1348ms exit=0x00000000
+  lifecycle: hook-installed@+-16562 | before-quit@+56 | before-quit@+111 | window-closed@+133 | will-quit@+135 | process-exit(code=0)@+138 | quit(exitCode=0)@+141
+[qhp-p3] #13/40 fast settled=true elapsed=202ms pids={"main":47384,"guard":28172,"gpu":37364,"network":26060,"tab":44560}
+  deaths: dead worker +41ms exit=0x00000000 | dead tab +65ms exit=0x00000000 | dead network +94ms exit=0x00000000 | dead gpu +124ms exit=0x00000000 | dead main +170ms exit=0x00000000 | dead guard +173ms exit=0x00000000 | dead launcher +186ms exit=0x00000000
+  lifecycle: hook-installed@+-9942 | before-quit@+4 | before-quit@+9 | window-closed@+19 | will-quit@+22 | process-exit(code=0)@+23 | quit(exitCode=0)@+25
+[qhp-p3] #14/40 fast settled=true elapsed=326ms pids={"main":42048,"guard":35956,"gpu":41616,"network":48000,"tab":35016}
+  deaths: dead worker +71ms exit=0x00000000 | dead tab +102ms exit=0x00000000 | dead network +158ms exit=0x00000000 | dead gpu +219ms exit=0x00000000 | dead main +295ms exit=0x00000000 | dead guard +300ms exit=0x00000000 | dead launcher +326ms exit=0x00000000
+  lifecycle: hook-installed@+-12513 | before-quit@+7 | before-quit@+18 | window-closed@+34 | will-quit@+36 | process-exit(code=0)@+38 | quit(exitCode=0)@+41
+[qhp-p3] #15/40 fast settled=true elapsed=308ms pids={"main":6476,"guard":40328,"gpu":46352,"network":39244,"tab":45116}
+  deaths: dead worker +73ms exit=0x00000000 | dead tab +100ms exit=0x00000000 | dead network +139ms exit=0x00000000 | dead gpu +200ms exit=0x00000000 | dead main +277ms exit=0x00000000 | dead guard +283ms exit=0x00000000 | dead launcher +313ms exit=0x00000000
+  lifecycle: hook-installed@+-12057 | before-quit@+7 | before-quit@+19 | window-closed@+34 | will-quit@+37 | process-exit(code=0)@+38 | quit(exitCode=0)@+42
+[qhp-p3] #16/40 fast settled=true elapsed=362ms pids={"main":15580,"guard":39676,"gpu":39540,"network":2940,"tab":47372}
+  deaths: dead worker +90ms exit=0x00000000 | dead tab +168ms exit=0x00000000 | dead network +174ms exit=0x00000000 | dead gpu +261ms exit=0x00000000 | dead main +340ms exit=0x00000000 | dead guard +348ms exit=0x00000000 | dead launcher +369ms exit=0x00000000
+  lifecycle: hook-installed@+-12186 | before-quit@+8 | before-quit@+20 | window-closed@+53 | will-quit@+55 | process-exit(code=0)@+57 | quit(exitCode=0)@+62
+[qhp-p3] #17/40 fast settled=true elapsed=334ms pids={"main":35672,"guard":21080,"gpu":46380,"network":46244,"tab":34232}
+  deaths: dead worker +87ms exit=0x00000000 | dead tab +115ms exit=0x00000000 | dead network +168ms exit=0x00000000 | dead gpu +233ms exit=0x00000000 | dead main +307ms exit=0x00000000 | dead guard +313ms exit=0x00000000 | dead launcher +339ms exit=0x00000000
+  lifecycle: hook-installed@+-10035 | before-quit@+10 | before-quit@+26 | window-closed@+42 | will-quit@+44 | process-exit(code=0)@+46 | quit(exitCode=0)@+51
+[qhp-p3] #18/40 fast settled=true elapsed=622ms pids={"main":27136,"guard":41348,"gpu":45464,"network":20452,"tab":41132}
+  deaths: dead tab +194ms exit=0x00000000 | dead network +258ms exit=0x00000000 | dead worker +296ms exit=0x00000000 | dead gpu +374ms exit=0x00000000 | dead guard +554ms exit=0x00000000 | dead main +585ms exit=0x00000000 | dead launcher +620ms exit=0x00000000
+  lifecycle: hook-installed@+-15524 | before-quit@+14 | before-quit@+28 | window-closed@+43 | will-quit@+46 | process-exit(code=0)@+48 | quit(exitCode=0)@+52
+[qhp-p3] #19/40 SLOW settled=true elapsed=11599ms pids={"main":46276,"guard":48080,"gpu":44808,"network":48032,"tab":19916}
+  deaths: dead worker +3725ms exit=0x00000000 | dead network +3760ms exit=0x00000000 | dead tab +3857ms exit=0x00000000 | dead gpu +3903ms exit=0x00000000 | dead main +3993ms exit=0x00000000 | dead guard +4000ms exit=0x00000000 | dead launcher +4022ms exit=0x00000000
+  lifecycle: hook-installed@+-16796 | before-quit@+17 | before-quit@+33 | window-closed@+72 | will-quit@+75 | process-exit(code=0)@+79 | quit(exitCode=0)@+83
+  stuck main: pid=46276 not-running: �Ҳ������̱�ʶ��Ϊ 46276 �Ľ��̡�
+  stuck children: 
+  stuck alive: {"guard":false,"gpu":false,"network":true,"tab":false,"worker":false}
+  unblock: {"step":"kill guard","skipped":"not alive"}
+  unblock: {"step":"kill GPU","skipped":"not alive"}
+  unblock: {"step":"kill network(pid=48032)","mainGoneAt":11590,"afterKillMs":0}
+  stderr +26: [err] Debugger ending on ws://127.0.0.1:63923/daf9771e-3c39-4135-8746-ce8c8a2dae86
+  stderr +26: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +28: [out] [2026-12-03T17:43:22.201+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=12ms
+[qhp-p3] #20/40 SLOW settled=true elapsed=11266ms pids={"main":2760,"guard":47072,"gpu":13300,"network":40640,"tab":45028}
+  deaths: dead worker +155ms exit=0x00000000 | dead tab +196ms exit=0x00000000 | dead gpu +10841ms exit=0x00000000 | dead main +11045ms exit=0x00000000 | dead guard +11117ms exit=0x00000000 | dead launcher +11151ms exit=0x00000000
+  lifecycle: hook-installed@+-23884 | before-quit@+14 | before-quit@+33 | window-closed@+49 | will-quit@+51 | process-exit(code=0)@+53 | quit(exitCode=0)@+55
+  stuck main: pid=2760 threads=53 handles=1065 cpuDeltaMsIn1s=0 / group: Wait, UserRequest x38 / group: Wait, EventPairLow x13 / group: Wait, Unknown x1 / group: Wait, LpcReceive x1
+  stuck children: 13300|electron.exe|gpu-process ; 40640|electron.exe|utility/network.mojom.NetworkService ; 47072|powershell.exe|job-guard
+  stuck alive: {"guard":false,"gpu":false,"network":false,"tab":false,"worker":false}
+  unblock: {"step":"kill guard","skipped":"not alive"}
+  unblock: {"step":"kill GPU","skipped":"not alive"}
+  unblock: {"step":"kill network","skipped":"not alive"}
+  unblock: {"step":"kill worker(cli-host utility)","skipped":"not alive"}
+  unblock: {"step":"kill Tab","skipped":"not alive"}
+  stderr +52: [err] Debugger ending on ws://127.0.0.1:60007/5d478b4c-e20a-4450-bba0-c6c41882d11d
+  stderr +52: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +52: [out] [2026-12-03T17:44:10.960+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=17ms
+[qhp-p3] #21/40 SLOW settled=true elapsed=11059ms pids={"main":27064,"guard":40016,"gpu":27244,"network":25912,"tab":46472}
+  deaths: dead worker +122ms exit=0x00000000 | dead tab +181ms exit=0x00000000 | dead gpu +10611ms exit=0x00000000 | dead main +10682ms exit=0x00000000 | dead guard +10736ms exit=0x00000000 | dead launcher +10761ms exit=0x00000000 | dead network +15380ms exit=0x00000000
+  lifecycle: hook-installed@+-18978 | before-quit@+23 | before-quit@+37 | window-closed@+52 | will-quit@+54 | process-exit(code=0)@+57 | quit(exitCode=0)@+60
+  stuck main: pid=27064 threads=52 handles=1063 cpuDeltaMsIn1s=0 / group: Wait, UserRequest x37 / group: Wait, EventPairLow x13 / group: Wait, Unknown x1 / group: Wait, LpcReceive x1
+  stuck children: 25912|electron.exe|utility/network.mojom.NetworkService ; 27244|electron.exe| ; 40016|powershell.exe|
+  stuck alive: {"guard":false,"gpu":false,"network":false,"tab":false,"worker":false}
+  unblock: {"step":"kill guard","skipped":"not alive"}
+  unblock: {"step":"kill GPU","skipped":"not alive"}
+  unblock: {"step":"kill network","skipped":"not alive"}
+  unblock: {"step":"kill worker(cli-host utility)","skipped":"not alive"}
+  unblock: {"step":"kill Tab","skipped":"not alive"}
+  stderr +58: [out] [2026-12-03T17:44:51.538+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=12ms
+  stderr +62: [err] Debugger ending on ws://127.0.0.1:58742/296cb2d5-1774-4738-8599-1809fd840e61
+  stderr +62: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+[qhp-p3] #22/40 fast settled=true elapsed=315ms pids={"main":45404,"guard":44120,"gpu":46340,"network":6476,"tab":45356}
+  deaths: dead worker +91ms exit=0x00000000 | dead tab +154ms exit=0x00000000 | dead network +158ms exit=0x00000000 | dead gpu +217ms exit=0x00000000 | dead main +295ms exit=0x00000000 | dead guard +299ms exit=0x00000000 | dead launcher +326ms exit=0x00000000
+  lifecycle: hook-installed@+-11368 | before-quit@+19 | before-quit@+37 | window-closed@+61 | will-quit@+62 | process-exit(code=0)@+64 | quit(exitCode=0)@+66
+[qhp-p3] #23/40 fast settled=true elapsed=652ms pids={"main":12128,"guard":46688,"gpu":21988,"network":18080,"tab":46556}
+  deaths: dead worker +381ms exit=0x00000000 | dead network +420ms exit=0x00000000 | dead tab +458ms exit=0x00000000 | dead gpu +523ms exit=0x00000000 | dead main +628ms exit=0x00000000 | dead guard +633ms exit=0x00000000 | dead launcher +661ms exit=0x00000000
+  lifecycle: hook-installed@+-11440 | before-quit@+35 | before-quit@+55 | window-closed@+75 | will-quit@+77 | process-exit(code=0)@+79 | quit(exitCode=0)@+83
+[qhp-p3] #24/40 fast settled=true elapsed=509ms pids={"main":38376,"guard":39480,"gpu":42528,"network":30304,"tab":40364}
+  deaths: dead worker +76ms exit=0x00000000 | dead network +249ms exit=0x00000000 | dead tab +295ms exit=0x00000000 | dead gpu +376ms exit=0x00000000 | dead main +465ms exit=0x00000000 | dead guard +470ms exit=0x00000000 | dead launcher +496ms exit=0x00000000
+  lifecycle: hook-installed@+-12106 | before-quit@+7 | before-quit@+19 | window-closed@+39 | will-quit@+41 | process-exit(code=0)@+42 | quit(exitCode=0)@+45
+[qhp-p3] #25/40 fast settled=true elapsed=356ms pids={"main":37248,"guard":33484,"gpu":46912,"network":44576,"tab":16356}
+  deaths: dead worker +94ms exit=0x00000000 | dead tab +153ms exit=0x00000000 | dead network +158ms exit=0x00000000 | dead gpu +229ms exit=0x00000000 | dead main +326ms exit=0x00000000 | dead guard +330ms exit=0x00000000 | dead launcher +356ms exit=0x00000000
+  lifecycle: hook-installed@+-11931 | before-quit@+10 | before-quit@+25 | window-closed@+44 | will-quit@+47 | process-exit(code=0)@+50 | quit(exitCode=0)@+55
+[qhp-p3] #26/40 SLOW settled=true elapsed=13167ms pids={"main":27884,"guard":40436,"gpu":44316,"network":42232,"tab":40804}
+  deaths: dead worker +6351ms exit=0x00000000 | dead network +7119ms exit=0x00000000 | dead tab +7166ms exit=0x00000000 | dead gpu +8175ms exit=0x00000000 | dead main +8283ms exit=0x00000000 | dead guard +8287ms exit=0x00000000 | dead launcher +8313ms exit=0x00000000
+  lifecycle: hook-installed@+-14418 | before-quit@+18 | before-quit@+36 | window-closed@+65 | will-quit@+68 | process-exit(code=0)@+70 | quit(exitCode=0)@+74
+  stuck main: pid=27884 threads=49 handles=1008 cpuDeltaMsIn1s=15.6 / group: Wait, UserRequest x35 / group: Wait, EventPairLow x13 / group: Wait, LpcReceive x1 / busy: tid=41672 state=Wait wait=EventPairLow cpuMs=15.6 start=0x0
+  stuck children: 
+  stuck alive: {"guard":false,"gpu":false,"network":true,"tab":false,"worker":false}
+  unblock: {"step":"kill guard","skipped":"not alive"}
+  unblock: {"step":"kill GPU","skipped":"not alive"}
+  unblock: {"step":"kill network(pid=42232)","mainGoneAt":13085,"afterKillMs":1}
+  stderr +27: [err] Debugger ending on ws://127.0.0.1:50762/fad1001a-f9af-4ded-b076-aa36aa1e99ed
+  stderr +27: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +30: [out] [2026-12-03T17:46:32.758+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=15ms
+[qhp-p3] #27/40 SLOW settled=true elapsed=10231ms pids={"main":20024,"guard":46984,"gpu":45172,"network":40424,"tab":44992}
+  deaths: dead tab +253ms exit=0x00000000 | dead worker +6492ms exit=0x00000000 | dead network +6521ms exit=0x00000000 | dead gpu +6583ms exit=0x00000000 | dead main +6674ms exit=0x00000000 | dead guard +6677ms exit=0x00000000 | dead launcher +6705ms exit=0x00000000
+  lifecycle: hook-installed@+-17577 | before-quit@+54 | before-quit@+78 | window-closed@+108 | will-quit@+111 | process-exit(code=0)@+112 | quit(exitCode=0)@+115
+  stuck main: pid=20024 not-running: �Ҳ������̱�ʶ��Ϊ 20024 �Ľ��̡�
+  stuck children: 
+  stuck alive: {"guard":false,"gpu":false,"network":false,"tab":false,"worker":false}
+  unblock: {"step":"kill guard","skipped":"not alive"}
+  unblock: {"step":"kill GPU","skipped":"not alive"}
+  unblock: {"step":"kill network","skipped":"not alive"}
+  unblock: {"step":"kill worker(cli-host utility)","skipped":"not alive"}
+  unblock: {"step":"kill Tab","skipped":"not alive"}
+  stderr +107: [out] [2026-12-03T17:47:13.726+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=14ms
+  stderr +111: [err] Debugger ending on ws://127.0.0.1:53706/fc89de2a-b1a6-4c21-b73a-e50512e9a618
+  stderr +111: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+[qhp-p3] #28/40 fast settled=true elapsed=359ms pids={"main":33988,"guard":6852,"gpu":46528,"network":22456,"tab":4288}
+  deaths: dead worker +92ms exit=0x00000000 | dead tab +128ms exit=0x00000000 | dead network +186ms exit=0x00000000 | dead gpu +280ms exit=0x00000000 | dead main +345ms exit=0x00000000 | dead guard +348ms exit=0x00000000 | dead launcher +370ms exit=0x00000000
+  lifecycle: hook-installed@+-14355 | before-quit@+13 | before-quit@+24 | window-closed@+58 | will-quit@+60 | process-exit(code=0)@+62 | quit(exitCode=0)@+64
+[qhp-p3] #29/40 SLOW settled=true elapsed=22625ms pids={"main":39480,"guard":27848,"gpu":37220,"network":1700,"tab":47680}
+  deaths: dead guard +13631ms exit=0x00000001 | dead gpu +16613ms exit=0x00000000 | dead main +22535ms exit=0x00000000 | dead launcher +22613ms exit=0x00000000
+  lifecycle: hook-installed@+-14111 | before-quit@+31 | before-quit@+43 | window-closed@+62 | will-quit@+64 | process-exit(code=0)@+66 | quit(exitCode=0)@+68
+  stuck main: pid=39480 threads=50 handles=1064 cpuDeltaMsIn1s=0 / group: Wait, UserRequest x34 / group: Wait, EventPairLow x13 / group: Wait, Unknown x1 / group: Wait, LpcReceive x1 / group: Ready,  x1
+  stuck children: 37220|electron.exe|gpu-process ; 1700|electron.exe|utility/network.mojom.NetworkService ; 31780|electron.exe|utility/node.mojom.NodeService ; 27848|powershell.exe|job-guard ; 47680|electron.exe|renderer
+  stuck alive: {"guard":true,"gpu":false,"network":false,"tab":false,"worker":false}
+  unblock: {"step":"kill guard(pid=27848)","mainGoneAt":null,"afterKillMs":null}
+  unblock: {"step":"kill GPU","skipped":"not alive"}
+  unblock: {"step":"kill network","skipped":"not alive"}
+  unblock: {"step":"kill worker(cli-host utility)","skipped":"not alive"}
+  unblock: {"step":"kill Tab","skipped":"not alive"}
+  stderr +38: [err] Debugger ending on ws://127.0.0.1:57078/530cbd21-09de-4f4e-ad28-a2908c97d4f2
+  stderr +38: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +41: [out] [2026-12-03T17:48:07.466+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms
+[qhp-p3] #30/40 fast settled=true elapsed=400ms pids={"main":47700,"guard":27876,"gpu":37296,"network":34736,"tab":46540}
+  deaths: dead worker +105ms exit=0x00000000 | dead tab +141ms exit=0x00000000 | dead network +168ms exit=0x00000000 | dead gpu +262ms exit=0x00000000 | dead guard +338ms exit=0x00000000 | dead main +353ms exit=0x00000000 | dead launcher +390ms exit=0x00000000
+  lifecycle: hook-installed@+-16286 | before-quit@+11 | before-quit@+25 | window-closed@+45 | will-quit@+48 | process-exit(code=0)@+50 | quit(exitCode=0)@+53
+[qhp-p3] #31/40 fast settled=true elapsed=266ms pids={"main":35012,"guard":37728,"gpu":30608,"network":47900,"tab":47404}
+  deaths: dead worker +62ms exit=0x00000000 | dead tab +95ms exit=0x00000000 | dead network +124ms exit=0x00000000 | dead gpu +176ms exit=0x00000000 | dead main +234ms exit=0x00000000 | dead guard +237ms exit=0x00000000 | dead launcher +266ms exit=0x00000000
+  lifecycle: hook-installed@+-8192 | before-quit@+5 | before-quit@+11 | window-closed@+26 | will-quit@+27 | process-exit(code=0)@+28 | quit(exitCode=0)@+30
+[qhp-p3] #32/40 fast settled=true elapsed=216ms pids={"main":11540,"guard":35108,"gpu":45548,"network":20292,"tab":30904}
+  deaths: dead worker +41ms exit=0x00000000 | dead tab +76ms exit=0x00000000 | dead network +92ms exit=0x00000000 | dead gpu +127ms exit=0x00000000 | dead main +171ms exit=0x00000000 | dead guard +175ms exit=0x00000000 | dead launcher +202ms exit=0x00000000
+  lifecycle: hook-installed@+-8362 | before-quit@+4 | before-quit@+12 | window-closed@+24 | will-quit@+25 | process-exit(code=0)@+27 | quit(exitCode=0)@+29
+[qhp-p3] #33/40 fast settled=true elapsed=233ms pids={"main":44792,"guard":17512,"gpu":45752,"network":47396,"tab":34020}
+  deaths: dead worker +55ms exit=0x00000000 | dead tab +80ms exit=0x00000000 | dead network +92ms exit=0x00000000 | dead gpu +154ms exit=0x00000000 | dead main +202ms exit=0x00000000 | dead guard +205ms exit=0x00000000 | dead launcher +218ms exit=0x00000000
+  lifecycle: hook-installed@+-9620 | before-quit@+7 | before-quit@+15 | window-closed@+27 | will-quit@+28 | process-exit(code=0)@+29 | quit(exitCode=0)@+32
+[qhp-p3] #34/40 fast settled=true elapsed=201ms pids={"main":41408,"guard":47804,"gpu":41296,"network":12688,"tab":41836}
+  deaths: dead worker +43ms exit=0x00000000 | dead tab +61ms exit=0x00000000 | dead network +93ms exit=0x00000000 | dead gpu +125ms exit=0x00000000 | dead main +171ms exit=0x00000000 | dead guard +174ms exit=0x00000000 | dead launcher +202ms exit=0x00000000
+  lifecycle: hook-installed@+-7840 | before-quit@+3 | before-quit@+9 | window-closed@+18 | will-quit@+18 | process-exit(code=0)@+19 | quit(exitCode=0)@+21
+[qhp-p3] #35/40 fast settled=true elapsed=297ms pids={"main":46464,"guard":46372,"gpu":42168,"network":24372,"tab":41156}
+  deaths: dead worker +75ms exit=0x00000000 | dead tab +104ms exit=0x00000000 | dead network +140ms exit=0x00000000 | dead gpu +218ms exit=0x00000000 | dead main +279ms exit=0x00000000 | dead guard +283ms exit=0x00000000 | dead launcher +308ms exit=0x00000000
+  lifecycle: hook-installed@+-11426 | before-quit@+8 | before-quit@+19 | window-closed@+39 | will-quit@+42 | process-exit(code=0)@+44 | quit(exitCode=0)@+47
+[qhp-p3] #36/40 fast settled=true elapsed=298ms pids={"main":29872,"guard":42104,"gpu":47220,"network":41240,"tab":42388}
+  deaths: dead worker +90ms exit=0x00000000 | dead tab +119ms exit=0x00000000 | dead network +123ms exit=0x00000000 | dead gpu +190ms exit=0x00000000 | dead main +268ms exit=0x00000000 | dead guard +272ms exit=0x00000000 | dead launcher +298ms exit=0x00000000
+  lifecycle: hook-installed@+-10510 | before-quit@+8 | before-quit@+17 | window-closed@+34 | will-quit@+36 | process-exit(code=0)@+38 | quit(exitCode=0)@+41
+[qhp-p3] #37/40 fast settled=true elapsed=309ms pids={"main":352,"guard":41892,"gpu":36076,"network":3412,"tab":29964}
+  deaths: dead worker +77ms exit=0x00000000 | dead tab +139ms exit=0x00000000 | dead network +142ms exit=0x00000000 | dead gpu +204ms exit=0x00000000 | dead guard +263ms exit=0x00000000 | dead main +280ms exit=0x00000000 | dead launcher +311ms exit=0x00000000
+  lifecycle: hook-installed@+-9235 | before-quit@+11 | before-quit@+23 | window-closed@+43 | will-quit@+46 | process-exit(code=0)@+48 | quit(exitCode=0)@+52
+[qhp-p3] #38/40 fast settled=true elapsed=187ms pids={"main":42884,"guard":28280,"gpu":7992,"network":44980,"tab":36568}
+  deaths: dead worker +59ms exit=0x00000000 | dead tab +74ms exit=0x00000000 | dead network +75ms exit=0x00000000 | dead gpu +109ms exit=0x00000000 | dead main +155ms exit=0x00000000 | dead guard +160ms exit=0x00000000 | dead launcher +187ms exit=0x00000000
+  lifecycle: hook-installed@+-8338 | before-quit@+11 | before-quit@+17 | window-closed@+27 | will-quit@+29 | process-exit(code=0)@+30 | quit(exitCode=0)@+32
+[qhp-p3] #39/40 fast settled=true elapsed=263ms pids={"main":27904,"guard":39268,"gpu":42972,"network":42312,"tab":37636}
+  deaths: dead worker +61ms exit=0x00000000 | dead tab +89ms exit=0x00000000 | dead network +108ms exit=0x00000000 | dead gpu +169ms exit=0x00000000 | dead main +232ms exit=0x00000000 | dead guard +237ms exit=0x00000000 | dead launcher +263ms exit=0x00000000
+  lifecycle: hook-installed@+-10070 | before-quit@+3 | before-quit@+13 | window-closed@+29 | will-quit@+30 | process-exit(code=0)@+32 | quit(exitCode=0)@+35
+[qhp-p3] #40/40 fast settled=true elapsed=805ms pids={"main":45276,"guard":31076,"gpu":43112,"network":41356,"tab":42376}
+  deaths: dead worker +546ms exit=0x00000000 | dead network +583ms exit=0x00000000 | dead tab +606ms exit=0x00000000 | dead gpu +687ms exit=0x00000000 | dead launcher +789ms exit=0x00000000 | dead main +792ms exit=0x00000000 | dead guard +795ms exit=0x00000000
+  lifecycle: hook-installed@+-12548 | before-quit@+13 | before-quit@+29 | window-closed@+52 | will-quit@+54 | process-exit(code=0)@+56 | quit(exitCode=0)@+58
+[qhp-p3] SUMMARY: {"rounds":40,"errors":0,"fast":34,"slow":6,"fastElapsedMs":[137,183,187,201,202,216,232,233,263,266,277,297,297,298,308,309,315,326,332,334,356,359,362,364,400,444,493,509,600,622,652,805,1210,1337]}
+[qhp-p3] JOBS: ["main: JOBS|owner=37920|0xA24|limitFlags=0x2108,0xB08|limitFlags=0x2000,0x126C|limitFlags=0x3C00","main: MEMBER|job=0xA24|main(pid=37920)|not-in","main: MEMBER|job=0xA24|guard(pid=37928)|not-in","main: MEMBER|job=0xA24|GPU(pid=48124)|IN","main: MEMBER|job=0xA24|network(pid=26692)|not-in","main: MEMBER|job=0xA24|worker(pid=24064)|not-in","main: MEMBER|job=0xA24|Tab(pid=42968)|not-in","main: MEMBER|job=0xB08|main(pid=37920)|not-in","main: MEMBER|job=0xB08|guard(pid=37928)|not-in","main: MEMBER|job=0xB08|GPU(pid=48124)|not-in","main: MEMBER|job=0xB08|network(pid=26692)|IN","main: MEMBER|job=0xB08|worker(pid=24064)|not-in","main: MEMBER|job=0xB08|Tab(pid=42968)|not-in","main: MEMBER|job=0x126C|main(pid=37920)|IN","main: MEMBER|job=0x126C|guard(pid=37928)|IN","main: MEMBER|job=0x126C|GPU(pid=48124)|not-in","main: MEMBER|job=0x126C|network(pid=26692)|not-in","main: MEMBER|job=0x126C|worker(pid=24064)|not-in","main: MEMBER|job=0x126C|Tab(pid=42968)|not-in","guard: JOBS|owner=37928|0xB2C|limitFlags=0x2000","guard: MEMBER|job=0xB2C|worker(pid=24064)|IN"]
+  ok 1 e2e\_quit-hang-p3.spec.ts:262:5 › issue #109 P3：主进程退出阶段卡在哪（空载多轮） (13.4m)
+  Slow test file: e2e\_quit-hang-p3.spec.ts (13.4m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  1 passed (13.4m)
+exit=0

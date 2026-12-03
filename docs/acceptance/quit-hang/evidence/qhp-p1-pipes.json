@@ -1,0 +1,480 @@
+{
+  "timestamp": "2026-12-03T09:04:02.775Z",
+  "testWorkerPid": 36892,
+  "hangWaitMs": 8000,
+  "steps": {
+    "control": {
+      "pids": {
+        "main": 41808,
+        "GPU": 41616,
+        "Utility(network.mojom.NetworkService)": 40728,
+        "Utility(node.mojom.NodeService)": 39904,
+        "Tab": 37176,
+        "guard": 39448,
+        "launcher(cmd)": 43312
+      },
+      "mainStdio": {
+        "stdin": {
+          "cls": "Readable"
+        },
+        "stdout": {
+          "cls": "Socket",
+          "fd": 1,
+          "handleCtor": "Pipe"
+        },
+        "stderr": {
+          "cls": "Socket",
+          "fd": 2,
+          "handleCtor": "Pipe"
+        },
+        "resources": [
+          "PipeWrap",
+          "PipeWrap",
+          "ProcessWrap",
+          "PipeWrap"
+        ],
+        "handles": [
+          {
+            "cls": "Socket",
+            "fd": 1,
+            "handleCtor": "Pipe"
+          },
+          {
+            "cls": "Socket",
+            "handleCtor": "Pipe"
+          },
+          {
+            "cls": "ChildProcess",
+            "handleCtor": "Process",
+            "spawnfile": "powershell.exe"
+          },
+          {
+            "cls": "Socket",
+            "fd": 2,
+            "handleCtor": "Pipe"
+          }
+        ],
+        "versions": {
+          "electron": "44.10.2",
+          "node": "24.22.2",
+          "chrome": "152.0.7977.169"
+        }
+      },
+      "stdProbe": [
+        "exit=0",
+        "stdin=-10:0x1394|inherit=1|ok=1|type=2|pipe=0|serverEnd=0",
+        "stdout=-11:0x13A8|inherit=1|ok=1|type=3|pipe=1|serverEnd=0",
+        "stderr=-12:0x1388|inherit=1|ok=1|type=3|pipe=1|serverEnd=0",
+        "pipes=0x470|inherit=1|ok=1|type=3|pipe=1|serverEnd=0;0x488|inherit=1|ok=1|type=3|pipe=1|serverEnd=0;0x4A4|inherit=1|ok=1|type=3|pipe=1|serverEnd=0;0x4AC|inherit=1|ok=1|type=3|pipe=1|serverEnd=0;0x904|inherit=1|ok=1|type=3|pipe=1|serverEnd=0;0x910|inherit=0|ok=1|type=3|pipe=1|serverEnd=1;0x950|inherit=1|ok=1|type=3|pipe=1|serverEnd=0;0xAF0|inherit=1|ok=1|type=3|pipe=0|serverEnd=0;0xB48|inherit=1|ok=1|type=3|pipe=0|serverEnd=0;0x1388|inherit=1|ok=1|type=3|pipe=1|serverEnd=0;0x13A8|inherit=1|ok=1|type=3|pipe=1|serverEnd=0",
+        ""
+      ],
+      "pipeLists": {
+        "main(pid=41808)": [
+          "0x470",
+          "0x488",
+          "0x4A4",
+          "0x4AC",
+          "0x600",
+          "0x604",
+          "0x608",
+          "0x60C",
+          "0x610",
+          "0x614",
+          "0x618",
+          "0x61C",
+          "0x620",
+          "0x624",
+          "0x628",
+          "0x62C",
+          "0x630",
+          "0x634",
+          "0x638",
+          "0x63C",
+          "0x640",
+          "0x644",
+          "0x648",
+          "0x64C",
+          "0x650",
+          "0x654",
+          "0x658",
+          "0x65C",
+          "0x660",
+          "0x664",
+          "0x668",
+          "0x66C",
+          "0x670",
+          "0x674",
+          "0x678",
+          "0x67C",
+          "0x680",
+          "0x68C",
+          "0x904",
+          "0xA04",
+          "0xAF0",
+          "0xAF4",
+          "0xB48",
+          "0xCDC",
+          "0xF40",
+          "0x112C",
+          "0x1190",
+          "0x1228",
+          "0x12A0",
+          "0x13C8"
+        ],
+        "GPU(pid=41616)": [
+          "0x8C8",
+          "0xA1C",
+          "0xA64"
+        ],
+        "Utility(network.mojom.NetworkService)(pid=40728)": [
+          "0x6F0",
+          "0x6FC",
+          "0x744",
+          "0x748",
+          "0xAF8"
+        ],
+        "Utility(node.mojom.NodeService)(pid=39904)": [
+          "0x4E8",
+          "0xF30"
+        ],
+        "Tab(pid=37176)": [
+          "0x5C4",
+          "0x670",
+          "0x678",
+          "0x6B8",
+          "0x6E8",
+          "0x1164"
+        ],
+        "guard(pid=39448)": [
+          "0x470",
+          "0x488",
+          "0x4A4",
+          "0x4AC",
+          "0x860",
+          "0x904",
+          "0xAF0",
+          "0xB48",
+          "0x111C",
+          "0x1164",
+          "0x1238"
+        ],
+        "launcher(cmd)(pid=43312)": [
+          "0x470",
+          "0x488",
+          "0x4A4",
+          "0x4AC",
+          "0x904"
+        ]
+      },
+      "launcherPipes": [
+        "0x470",
+        "0x488",
+        "0x4A4",
+        "0x4AC",
+        "0x904"
+      ],
+      "checks": [
+        "main(pid=41808) 0x470: present|type=3|pipe=1|serverEnd=0",
+        "main(pid=41808) 0x488: present|type=3|pipe=1|serverEnd=0",
+        "main(pid=41808) 0x4A4: present|type=3|pipe=1|serverEnd=0",
+        "main(pid=41808) 0x4AC: present|type=3|pipe=1|serverEnd=0",
+        "main(pid=41808) 0x904: present|type=3|pipe=1|serverEnd=0",
+        "GPU(pid=41616) 0x470: present|type=0|pipe=0|serverEnd=0",
+        "GPU(pid=41616) 0x488: present|type=0|pipe=0|serverEnd=0",
+        "GPU(pid=41616) 0x4A4: present|type=0|pipe=0|serverEnd=0",
+        "GPU(pid=41616) 0x4AC: present|type=1|pipe=0|serverEnd=0",
+        "GPU(pid=41616) 0x904: present|type=0|pipe=0|serverEnd=0",
+        "Utility(network.mojom.NetworkService)(pid=40728) 0x470: present|type=0|pipe=0|serverEnd=0",
+        "Utility(network.mojom.NetworkService)(pid=40728) 0x488: present|type=0|pipe=0|serverEnd=0",
+        "Utility(network.mojom.NetworkService)(pid=40728) 0x4A4: present|type=0|pipe=0|serverEnd=0",
+        "Utility(network.mojom.NetworkService)(pid=40728) 0x4AC: present|type=0|pipe=0|serverEnd=0",
+        "Utility(network.mojom.NetworkService)(pid=40728) 0x904: absent",
+        "Utility(node.mojom.NodeService)(pid=39904) 0x470: present|type=0|pipe=0|serverEnd=0",
+        "Utility(node.mojom.NodeService)(pid=39904) 0x488: present|type=0|pipe=0|serverEnd=0",
+        "Utility(node.mojom.NodeService)(pid=39904) 0x4A4: present|type=0|pipe=0|serverEnd=0",
+        "Utility(node.mojom.NodeService)(pid=39904) 0x4AC: present|type=0|pipe=0|serverEnd=0",
+        "Utility(node.mojom.NodeService)(pid=39904) 0x904: absent",
+        "Tab(pid=37176) 0x470: present|type=0|pipe=0|serverEnd=0",
+        "Tab(pid=37176) 0x488: present|type=0|pipe=0|serverEnd=0",
+        "Tab(pid=37176) 0x4A4: present|type=0|pipe=0|serverEnd=0",
+        "Tab(pid=37176) 0x4AC: present|type=0|pipe=0|serverEnd=0",
+        "Tab(pid=37176) 0x904: absent",
+        "guard(pid=39448) 0x470: present|type=3|pipe=1|serverEnd=0",
+        "guard(pid=39448) 0x488: present|type=3|pipe=1|serverEnd=0",
+        "guard(pid=39448) 0x4A4: present|type=3|pipe=1|serverEnd=0",
+        "guard(pid=39448) 0x4AC: present|type=3|pipe=1|serverEnd=0",
+        "guard(pid=39448) 0x904: present|type=3|pipe=1|serverEnd=0",
+        "launcher(cmd)(pid=43312) 0x470: present|type=3|pipe=1|serverEnd=0",
+        "launcher(cmd)(pid=43312) 0x488: present|type=3|pipe=1|serverEnd=0",
+        "launcher(cmd)(pid=43312) 0x4A4: present|type=3|pipe=1|serverEnd=0",
+        "launcher(cmd)(pid=43312) 0x4AC: present|type=3|pipe=1|serverEnd=0",
+        "launcher(cmd)(pid=43312) 0x904: present|type=3|pipe=1|serverEnd=0"
+      ],
+      "first": {
+        "resolved": true,
+        "elapsedMs": 326,
+        "exitAt": 306,
+        "closeAt": 306,
+        "transitions": [
+          {
+            "t": 236,
+            "kind": "main gone"
+          },
+          {
+            "t": 268,
+            "kind": "guard gone"
+          },
+          {
+            "t": 298,
+            "kind": "launcher(cmd) gone"
+          },
+          {
+            "t": 306,
+            "kind": "launcher exit(event)"
+          },
+          {
+            "t": 306,
+            "kind": "launcher close(event)"
+          },
+          {
+            "t": 326,
+            "kind": "app.close resolved"
+          }
+        ]
+      }
+    },
+    "guard-suspend": {
+      "pids": {
+        "main": 6616,
+        "GPU": 42256,
+        "Utility(network.mojom.NetworkService)": 40240,
+        "Utility(node.mojom.NodeService)": 37280,
+        "Tab": 8456,
+        "guard": 38172,
+        "launcher(cmd)": 36212
+      },
+      "suspendResult": [
+        "0",
+        "0"
+      ],
+      "guardAliveAfterSuspend": true,
+      "first": {
+        "resolved": true,
+        "elapsedMs": 607,
+        "exitAt": 590,
+        "closeAt": 592,
+        "transitions": [
+          {
+            "t": 442,
+            "kind": "main gone"
+          },
+          {
+            "t": 500,
+            "kind": "guard gone"
+          },
+          {
+            "t": 583,
+            "kind": "launcher(cmd) gone"
+          },
+          {
+            "t": 590,
+            "kind": "launcher exit(event)"
+          },
+          {
+            "t": 592,
+            "kind": "launcher close(event)"
+          },
+          {
+            "t": 607,
+            "kind": "app.close resolved"
+          }
+        ]
+      }
+    },
+    "standin-guard-like": {
+      "pids": {
+        "main": 34232,
+        "GPU": 43096,
+        "Utility(network.mojom.NetworkService)": 25364,
+        "Utility(node.mojom.NodeService)": 33924,
+        "Tab": 45032,
+        "guard": 44896,
+        "launcher(cmd)": 41420
+      },
+      "standinPid": 46780,
+      "standinAlive": true,
+      "launcherPipes": [
+        "0x464",
+        "0x54C",
+        "0x554",
+        "0x5AC",
+        "0x904"
+      ],
+      "standinChecks": [
+        "standin(pid=46780) 0x464: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=46780) 0x54C: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=46780) 0x554: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=46780) 0x5AC: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=46780) 0x904: present|type=3|pipe=1|serverEnd=0"
+      ],
+      "first": {
+        "resolved": true,
+        "elapsedMs": 406,
+        "exitAt": 392,
+        "closeAt": 393,
+        "transitions": [
+          {
+            "t": 271,
+            "kind": "main gone"
+          },
+          {
+            "t": 335,
+            "kind": "guard gone"
+          },
+          {
+            "t": 335,
+            "kind": "standin gone"
+          },
+          {
+            "t": 385,
+            "kind": "launcher(cmd) gone"
+          },
+          {
+            "t": 392,
+            "kind": "launcher exit(event)"
+          },
+          {
+            "t": 393,
+            "kind": "launcher close(event)"
+          },
+          {
+            "t": 406,
+            "kind": "app.close resolved"
+          }
+        ]
+      }
+    },
+    "standin-all-ignore": {
+      "pids": {
+        "main": 43192,
+        "GPU": 41036,
+        "Utility(network.mojom.NetworkService)": 20252,
+        "Utility(node.mojom.NodeService)": 41756,
+        "Tab": 4544,
+        "guard": 39676,
+        "launcher(cmd)": 38808
+      },
+      "standinPid": 34844,
+      "standinAlive": true,
+      "launcherPipes": [
+        "0x480",
+        "0x50C",
+        "0x528",
+        "0x5BC",
+        "0x904"
+      ],
+      "standinChecks": [
+        "standin(pid=34844) 0x480: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=34844) 0x50C: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=34844) 0x528: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=34844) 0x5BC: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=34844) 0x904: present|type=3|pipe=1|serverEnd=0"
+      ],
+      "first": {
+        "resolved": false,
+        "elapsedMs": 8017,
+        "exitAt": null,
+        "closeAt": null,
+        "transitions": [
+          {
+            "t": 7950,
+            "kind": "main gone"
+          },
+          {
+            "t": 8017,
+            "kind": "app.close still pending after 8000ms"
+          },
+          {
+            "t": 9673,
+            "kind": "launcher exit(event)"
+          },
+          {
+            "t": 9675,
+            "kind": "launcher close(event)"
+          }
+        ]
+      },
+      "afterRelease": {
+        "releaseNote": "killed standin pid=34844",
+        "releaseToResolvedMs": null,
+        "resolved": false,
+        "mainAlive": false,
+        "guardAlive": false,
+        "standinAlive": false
+      }
+    },
+    "standin-default-pipe": {
+      "pids": {
+        "main": 17040,
+        "GPU": 47352,
+        "Utility(network.mojom.NetworkService)": 41052,
+        "Utility(node.mojom.NodeService)": 36872,
+        "Tab": 39068,
+        "guard": 27544,
+        "launcher(cmd)": 11076
+      },
+      "standinPid": 46124,
+      "standinAlive": true,
+      "launcherPipes": [
+        "0x56C",
+        "0x588",
+        "0x5BC",
+        "0x5E0",
+        "0x904"
+      ],
+      "standinChecks": [
+        "standin(pid=46124) 0x56C: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=46124) 0x588: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=46124) 0x5BC: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=46124) 0x5E0: present|type=3|pipe=1|serverEnd=0",
+        "standin(pid=46124) 0x904: present|type=3|pipe=1|serverEnd=0"
+      ],
+      "first": {
+        "resolved": true,
+        "elapsedMs": 377,
+        "exitAt": 355,
+        "closeAt": 356,
+        "transitions": [
+          {
+            "t": 256,
+            "kind": "main gone"
+          },
+          {
+            "t": 314,
+            "kind": "guard gone"
+          },
+          {
+            "t": 314,
+            "kind": "standin gone"
+          },
+          {
+            "t": 347,
+            "kind": "launcher(cmd) gone"
+          },
+          {
+            "t": 355,
+            "kind": "launcher exit(event)"
+          },
+          {
+            "t": 356,
+            "kind": "launcher close(event)"
+          },
+          {
+            "t": 377,
+            "kind": "app.close resolved"
+          }
+        ]
+      }
+    }
+  }
+}
