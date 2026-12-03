@@ -18,7 +18,7 @@ vi.mock("electron", () => ({
 
 import type { AdapterEvent, ChatEvent, IpcRequest, IpcResult, SessionEventWire } from "@kanban/ipc-schema";
 import { TrackerEngine } from "@kanban/tracker";
-import { CliHost, createDesktopAdapterFactory, createPortHandler, findPiSessionFile, resolvePiPaths, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
+import { CliHost, createDesktopAdapterFactory, createPortHandler, findPiSessionFile, isActiveStructuredCli, resolvePiPaths, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
 import { DEFAULT_MODEL_ID, hangUntilReleased, scriptSequence, startTestGateway, textStream, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
 import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
 import { createAdapterEventHandler } from "./adapter-events";
@@ -139,7 +139,11 @@ async function makeRig(chat: ChatScript, options: { gatewayUrl?: string } = {}) 
   const notifications: SessionEventWire[] = [];
   const pump = createAdapterEventHandler({ sessions, engine, send: (e) => forwarded.push(e) });
   let lifecycle: SessionLifecycle;
-  const handleLoss = createWorkerLossHandler({ sessions, notify: (e) => notifications.push(e) });
+  const handleLoss = createWorkerLossHandler({
+    sessions,
+    notify: (e) => notifications.push(e),
+    isSupportedCli: (cli) => isActiveStructuredCli(cli),
+  });
   const client = new CliHostClient({
     workerPath: "unused-with-fake-fork",
     dataDir,

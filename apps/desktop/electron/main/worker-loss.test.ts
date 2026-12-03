@@ -43,7 +43,11 @@ describe("handleWorkerLoss（Worker 意外退出后的 Main 侧处理）", () =>
     sessions.archive("s-archived", "2026-12-02T08:00:00.000Z");
     sessions.insert({ ...row("tty-1"), kind: "pty", cli: "pty", nativeSessionId: null, permMode: null, status: "idle" });
     const notifications: SessionEventWire[] = [];
-    const handle = createWorkerLossHandler({ sessions, notify: (event) => notifications.push(event) });
+    const handle = createWorkerLossHandler({
+      sessions,
+      notify: (event) => notifications.push(event),
+      isSupportedCli: (cli) => cli === "pi",
+    });
 
     const affected = handle({ code: 1, signal: null });
 
@@ -67,10 +71,31 @@ describe("handleWorkerLoss（Worker 意外退出后的 Main 侧处理）", () =>
     const sessions = makeStore();
     sessions.insert(row("s-idle"));
     const notifications: SessionEventWire[] = [];
-    const handle = createWorkerLossHandler({ sessions, notify: (event) => notifications.push(event) });
+    const handle = createWorkerLossHandler({
+      sessions,
+      notify: (event) => notifications.push(event),
+      isSupportedCli: (cli) => cli === "pi",
+    });
     handle({ code: 1, signal: null });
     expect(notifications).toHaveLength(1);
     handle({ code: 1, signal: null }); // 同一批会话再次失联（重建后又退出）
     expect(notifications).toHaveLength(1);
+  });
+
+  it("isSupportedCli 过滤退役运行时：旧 CLI 会话行不被置断开也不发通知", () => {
+    const sessions = makeStore();
+    sessions.insert(row("s-pi", { cli: "pi", status: "running" }));
+    sessions.insert(row("s-legacy", { cli: "claude", status: "idle" }));
+    const notifications: SessionEventWire[] = [];
+    const handle = createWorkerLossHandler({
+      sessions,
+      notify: (event) => notifications.push(event),
+      isSupportedCli: (cli) => cli === "pi",
+    });
+    const affected = handle({ code: 1, signal: null });
+    expect(affected.map((r) => r.id)).toEqual(["s-pi"]);
+    expect(sessions.get("s-pi")?.status).toBe("disconnected");
+    expect(sessions.get("s-legacy")?.status).toBe("idle");
+    expect(notifications.map((n) => n.sessionId)).toEqual(["s-pi"]);
   });
 });

@@ -19,7 +19,7 @@ vi.mock("electron", () => ({
 
 import { adapterEventSchema, trackerChangeSchema, type AdapterEvent, type IpcRequest, type IpcResult, type SkillObservation } from "@kanban/ipc-schema";
 import { TrackerEngine, type NormalizedEvent, type TrackerChange } from "@kanban/tracker";
-import { CliHost, createDesktopAdapterFactory, createPortHandler, type ParentPortLike } from "@kanban/cli-host";
+import { CliHost, createDesktopAdapterFactory, createPortHandler, isActiveStructuredCli, type ParentPortLike } from "@kanban/cli-host";
 import { DEFAULT_MODEL_ID, startTestGateway, textStream, usableModelEntry, type TestGateway } from "@kanban/cli-host/testing";
 import { CliHostClient, type UtilityProcessLike } from "./cli-host-client";
 import { createAdapterEventHandler } from "./adapter-events";
@@ -162,7 +162,11 @@ async function makeRig(): Promise<Rig> {
     },
   });
   let lifecycle: SessionLifecycle;
-  const handleLoss = createWorkerLossHandler({ sessions, notify: () => undefined });
+  const handleLoss = createWorkerLossHandler({
+    sessions,
+    notify: () => undefined,
+    isSupportedCli: (cli) => isActiveStructuredCli(cli),
+  });
   const client = new CliHostClient({
     workerPath: "unused-with-fake-fork",
     dataDir,

@@ -10,8 +10,8 @@ export interface WorkerLossDeps {
   sessions: SessionStore;
   /** session:event 轻通道发送器（窗口不在时由发送器丢弃） */
   notify(event: SessionEventWire): void;
-  /** 运行时种类过滤（#107）：生产只处理当前启用的运行时，跳过已退役原生 CLI 存量行（不改写旧库数据）；缺省全放行供单测 */
-  isSupportedCli?(cli: string): boolean;
+  /** 运行时种类过滤（#107）：生产只处理当前启用的运行时，跳过已退役原生 CLI 存量行（不改写旧库数据）；必填防止漏传放行 */
+  isSupportedCli(cli: string): boolean;
   log?: LogFn;
 }
 
@@ -31,7 +31,7 @@ export function createWorkerLossHandler(deps: WorkerLossDeps): (exit: WorkerExit
           r.kind === "structured" &&
           r.archivedAt == null &&
           r.status !== "disconnected" &&
-          (deps.isSupportedCli ? deps.isSupportedCli(r.cli) : true),
+          deps.isSupportedCli(r.cli),
       );
     for (const r of affected) {
       // 先落库再通知：renderer 收到通知时 DB 已是断开态（与通知语义「main 侧 DB 已更新」一致）

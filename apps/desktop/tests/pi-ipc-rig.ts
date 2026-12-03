@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AdapterEvent, ChatEvent, IpcRequest, IpcResult, SessionEventWire } from "@kanban/ipc-schema";
 import { TrackerEngine } from "@kanban/tracker";
-import { CliHost, createDesktopAdapterFactory, createPortHandler, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
+import { CliHost, createDesktopAdapterFactory, createPortHandler, isActiveStructuredCli, type HostCommand, type ParentPortLike } from "@kanban/cli-host";
 import { startTestGateway, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
 import { CliHostClient, type UtilityProcessLike } from "../electron/main/cli-host-client";
 import { createAdapterEventHandler } from "../electron/main/adapter-events";
@@ -170,7 +170,11 @@ export async function makePiIpcRig(
   const notifications: SessionEventWire[] = [];
   const pump = createAdapterEventHandler({ sessions, engine, send: (e) => forwarded.push(e) });
   let lifecycle: SessionLifecycle;
-  const handleLoss = createWorkerLossHandler({ sessions, notify: (e) => notifications.push(e) });
+  const handleLoss = createWorkerLossHandler({
+    sessions,
+    notify: (e) => notifications.push(e),
+    isSupportedCli: (cli) => isActiveStructuredCli(cli),
+  });
   const client = new CliHostClient({
     workerPath: "unused-with-fake-fork",
     dataDir,
