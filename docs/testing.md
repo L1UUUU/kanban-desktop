@@ -136,7 +136,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 - **怎么关**：`KANBAN_E2E_BACKGROUND=0 pnpm test:e2e:no-build <spec>`（需要看窗口、接调试器时）。
 - **怎么核对窗口不可见**：e2e 运行期间在另一个终端采样 `Get-Process electron | Select-Object Id, MainWindowHandle`——全部为 0（窗口在别的桌面上，本桌面枚举不到），任务栏无被测窗口。
 - **关闭应用一律用 `closeApp`**（`apps/desktop/e2e/helpers/close-app.ts`）：`app.close()` 与超时（默认 10s）竞速，超时则对 **Electron 主进程 pid**（关闭前用 `app.evaluate(() => process.pid)` 取——Windows 上 `app.process().pid` 是 cmd.exe 垫片，只杀垫片会留下看不见的挂起主进程）执行 `taskkill /F /T`，并打印 `[e2e] app.close() 超时，已强杀 Electron 主进程 pid=…`。Electron 退出阶段偶发挂起（应用侧退出序列已完成、`app.quit()` 不返回；机器负载高时概率高，隐藏桌面更敏感）属范围外问题（另行登记），测试侧只兜底、不改退出语义。断言退出行为的用例传 `{ requireCleanExit: true }`（强杀即抛错）；其余调用点是机械替换，保留原有时序。
-- **临时目录清理一律用重试式 helper**：Playwright 侧 `rmBestEffort(target, proc?)`（`e2e/helpers/rm-best-effort.ts`，先等被测进程真正退出再带重试地删），vitest 侧 `rmTmpDir`（`apps/desktop/tests/rm-tmp-dir.ts`）。`afterEach` / `afterAll` 里的裸 `rmSync` 在并行负载下会 ENOTEMPTY 假红（见 flaky 台账）。
+- **临时目录清理一律用重试式 helper**：Playwright 侧 `rmBestEffort(target, proc?)`（`e2e/helpers/rm-best-effort.ts`，先等被测进程真正退出再带重试地删），vitest 侧 `rmTmpDir`（`apps/desktop/tests/rm-tmp-dir.ts`）。`afterEach` / `afterAll` 里的裸 `rmSync` 在并行负载下会 ENOTEMPTY 假红（见 flaky 台账）。统一 import 共享 helper，不在 spec / 测试文件里私有定义 `rmBestEffort` 或内联重试清理循环（判断性规则见「测试写法」）。
 - **新增会弹窗口的入口**（新 spec、运维脚本、打包冒烟）一律经启动器运行，不要直接 `playwright test` 或直接拉起 Electron（隐藏同步点见 `docs/agents/navigation.md`）。
 
 ## 放置归属边界
@@ -153,6 +153,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 - **验证行为，不验证实现**：通过公共接口断言可观察结果（"创建后能取回"），不测私有方法、不断言内部调用的次数或顺序。实现完全重写而行为未变时，测试不应变红；测试名描述"做了什么"（what）而非"怎么做的"（how）。
 - **mock 只打系统边界**：外部 API、CLI 子进程、时间与随机性、真实实例不切实际的 fs/db。**不 mock 自己的内部协作者**——若不 mock 内部就难测，先改接口（见 `CODING_STANDARDS.md`「接口设计」）而不是加 mock。A 类密封测试中的 fake adapter 是 CLI 系统边界的替身，不属"mock 内部"。
 - **纵向切片推进**（TDD）：一个测试 → 对应实现 → 再下一个测试，交替进行；不先写完全部测试再写实现——后者产出的是验证"想象中行为"的测试，对真实变化不敏感。
+- **测试自建临时目录的清理一律走带重试的 helper**：整机 Playwright 与 B 类用 `rmBestEffort(target, proc?)`（`apps/desktop/e2e/helpers/rm-best-effort.ts`，先等被测进程真正退出再带重试地删；拿得到被测进程句柄就传），vitest 单测用 `rmTmpDir`（`apps/desktop/tests/rm-tmp-dir.ts`，目录或文件均可）。不写裸 `rmSync`，也不在 spec / 测试文件里私有定义重试清理循环——共享 helper 缺行为就先给它补上并加测试，再替换调用方。理由：Node `rmSync` 内置的 `maxRetries` 不覆盖文件占用（撞上未释放的 SQLite 句柄或独占文件立即 EPERM），替代不了外层重试；清理一次失败就留下临时目录，`afterAll` 里还会中断其后的清理。删除是用例编排的一部分（造「目录缺失」「文件不存在」的初始状态）时照常直接删。`packages/*` 的存量裸清理不在 #112 处理：待 #107 删除原生适配相关测试后按 #113 统一替换，届时确定跨包共享落点。
 
 ## 新增 B 类接线清单（零配置）
 
@@ -185,7 +186,7 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 
 | 用例 | 根因 | 处置 |
 |---|---|---|
-| desktop node project 多 worktree 并行负载下 5s 超时假红 | 机器负载 / 临时目录清理竞态（ENOTEMPTY/EPERM） | 超时阈值 5s→20s、清理重试兜底（bae1b3d） |
+| desktop node project 多 worktree 并行负载下 5s 超时假红 | 机器负载 / 临时目录清理竞态（ENOTEMPTY/EPERM） | 超时阈值 5s→20s、清理重试兜底（bae1b3d）；desktop 存量裸清理统一换成 `rmTmpDir` / 共享 `rmBestEffort`，清理 helper 的「瞬时占用 → 重试成功」回归见 #112（98af4ff） |
 | hover→「＋」点击竞态、single-instance OS 焦点断言、worker 外杀后 `app.close()` 固定 5s 白等 | 断言与 UI/OS 状态耦合 | 事件驱动 + 最小化还原断言（b6064b3 / 47555da） |
 | `app.close()` 超时但断言全部通过 | teardown 挂死（Electron utilityProcess 平台限制） | 应用侧 dispose 3s 超时 + kill 兜底；产品代码未动 |
 | C 类 Playwright whole-test 60s 超时（stage4 I-3 恢复流转、lifecycle 冲突条/PTY 孤儿，逐轮换用例） | 多兄弟 worktree 并行跑测试的机器负载拉长 Electron 冷启/turn 用时（issue 87 全量跑实测：60s 预算超时，单跑 35.6s 通过；断言面与当次 diff 无交集） | 负载型假红，非产品缺陷；单跑/低负载验证收敛，不改代码 |
@@ -195,7 +196,8 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 | 整机 e2e 退出阶段偶发挂起：应用退出序列已完成（日志「退出序列完成」）后 `app.quit()` 不返回，`app.close()` 挂到 whole-test 超时（隐藏桌面全量 75 用例中 4 次、stage5「原型对照①②」单跑 8 轮 1 次，均落在机器高负载窗口；可见桌面偶见） | 退出阶段时序竞争，机器负载高时概率高、隐藏桌面更敏感（全量实测期间 CPU 均值 87%）；挂起时 Electron 主进程存活、gpu / renderer / utility 子进程已退（产品侧根因另行登记，本票不改退出语义） | 统一 `closeApp`（`e2e/helpers/close-app.ts`）：10s 超时后对 Electron 主进程 pid `taskkill /F /T` 并打印 `[e2e] app.close() 超时，已强杀 Electron 主进程 pid=…`，用例不再被判红（f40925e）；断言干净退出的用例（lifecycle「正常退出无孤儿」、single-instance「正常退出后锁释放」）传 `requireCleanExit` 不被掩盖 |
 | `window.spec.ts` 的 `afterAll` 裸 `rmSync(userData)`：`app.close()` 返回后 `ENOTEMPTY` | Electron 退出后残留子进程 / 内核待删句柄仍占用 userData 几百毫秒，无重试的单次 `rmSync` 撞上即抛（隐藏桌面全量跑实测） | 裸 `rmSync` → `rmBestEffort(userData, proc)`：共享 helper 增加「先等被测进程真正退出、再带重试地删」（f40925e）；`single-instance.spec.ts` 的 3 次短重试清理一并换成 `rmBestEffort`；复现条件 = 并行负载 / 连跑后的退出窗口 |
 | `error-cards.spec.ts`「spawn 创建失败侧栏卡…重试创建成功收敛」负载下 60s 超时 | 与 stage4 同场景：两次 Electron 冷启 + 多步交互，负载下冷启被拉长推过全局预算（断言面与改动无交集） | 用例单独 `test.setTimeout(120_000)`，与 stage4 同口径（f40925e）；复现条件 = 并行负载窗口 |
-| renderer `DetailPanel.test.tsx` 的 `afterEach` 裸 `rmSync(tmpRoot)` 并行负载下 `ENOTEMPTY`（同类裸清理 5 个文件 23 处） | 被测代码的尾随异步写入 / 尚未释放的文件句柄与删除相撞；Node `rmSync` 内置 `maxRetries` 只重试目录删除、不覆盖文件占用（独占锁下实测立即 EPERM），裸 `rmSync` 一次失败即判红 | 新增 `apps/desktop/tests/rm-tmp-dir.ts`（`rmTmpDir`：同步重试 10×150ms，耗尽告警放行）并替换 23 处裸 `rmSync`（0439a4f）；复现条件 = 多 worktree 并行跑 vitest 的负载窗口。系统 Temp 历史遗留的 `kb-*` 目录不在本票批量清理（用户目录），止住增量即可 |
+| renderer `DetailPanel.test.tsx` 的 `afterEach` 裸 `rmSync(tmpRoot)` 并行负载下 `ENOTEMPTY`（同类裸清理 5 个文件 23 处） | 被测代码的尾随异步写入 / 尚未释放的文件句柄与删除相撞；Node `rmSync` 内置 `maxRetries` 只重试目录删除、不覆盖文件占用（独占锁下实测立即 EPERM），裸 `rmSync` 一次失败即判红 | 新增 `apps/desktop/tests/rm-tmp-dir.ts`（`rmTmpDir`：同步重试 10×150ms，耗尽告警放行）并替换 23 处裸 `rmSync`（0439a4f）；复现条件 = 多 worktree 并行跑 vitest 的负载窗口。系统 Temp 历史遗留的 `kb-*` 目录不在本票批量清理（用户目录），止住增量即可。node project 侧（`electron/main`、`tests`）的同类裸清理与 spec 私有 `rmBestEffort` 在 #112 一并换掉（f430ae2、98af4ff） |
+| `packages/cli-host` 并行全量 `pnpm test` 负载下 4 个用例超时假红（2026-12-03：`one-shot` stdin 注入、`codex-adapter` S2 输出文件缺失、`host/cli-host` runOnce log 透传，均撞 vitest 默认 5s；`pi/load-sdk` 真实 SDK 加载撞 30s） | 同机其它 worktree 的 pre-commit / 整机 e2e 并发造成的机器负载；cli-host 沿用 vitest 默认超时（desktop node project 已放宽到 20s）。断言面与当次改动无交集 | 未改代码：`--no-file-parallelism` 串行复跑全绿，负载回落后的并行全量复跑全绿；复现条件 = 并行负载窗口 |
 
 新发现时追加一行并注明复现条件；连续全绿才标记「已收敛」，仍要保留根因记录。
 
