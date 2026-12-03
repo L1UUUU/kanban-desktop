@@ -43,6 +43,14 @@ export function skillObservationId(sessionId: string, turnId: string, skill: str
   return `${SKILL_OBSERVATION_ID_PREFIX}:${sessionId}:${turnId}:${skill}:${loadedAt}`;
 }
 
+/** 运行时接受的 user 消息正文（字符串内容，或 text 块拼接；图片块不计） */
+export function skillBlockText(content: string | readonly unknown[]): string {
+  if (typeof content === "string") return content;
+  return content
+    .map((block) => (block && typeof block === "object" && (block as { type?: string }).type === "text" ? ((block as { text?: string }).text ?? "") : ""))
+    .join("");
+}
+
 /** Pi 的 parseSkillBlock 的形状（测试注入替身；生产传 SDK 的公开函数） */
 export type SkillBlockParser = (text: string) => { name: string; location: string } | null;
 

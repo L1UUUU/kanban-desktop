@@ -47,3 +47,18 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
   - shortcut: 只读历史不显示用户消息——历史投影沿用 ChatEvent 13 成员冻结契约（ADR 0003，无 user 成员），读回的时间线只有助手 / 工具条目，用户提问只在 `TranscriptEvent`（经验提取）里可见；在线期间本地回显的用户气泡不受影响；复查触发条件：用户反馈重启后的历史视图缺少自己的提问，或 ADR 0003 的 ChatEvent 契约重开
   - shortcut: 删除会话不清理其专用历史文件（沿用「删除会话不删原生历史文件」的既有语义）；复查触发条件：专用目录体积成为问题
   - shortcut: 所选模型已不在目录时，断开的 Pi 会话无法恢复也无法重选模型（`session:setModel` 对断开会话拒绝）——会话级模型持久化与断开态重选归 #101；复查触发条件：#101 交付
+
+## 实施记录（#103，2026-12-03）
+
+> 依据 spec #98 的 US10 / US11、ID04、TD03 / TD04 与「UI 原型验收」的 Skill 查找、菜单与手输等价、需求回跳状态，调度员裁决（F / G / H / Q）；证据见 `docs/acceptance/pi-skill/ACCEPTANCE.md`。
+
+- **Skill 目录（US10 / ID04）**：以会话实际工作目录发现项目各级 `.agents/skills`——从 cwd 向上到 git 仓库根（`.git` 所在目录，含）为止，没有仓库根则到文件系统根（与 Pi 的祖先遍历同规则；SDK 的 `collectAncestorAgentsSkillDirs` 未导出，`packages/cli-host/src/pi/skill-dirs.ts` 按同一规则实现并用 A 类测试固定）——以及用户级 `~/.agents/skills`（定位根经 `skillHomeFromEnv`：测试专用 `KANBAN_TEST_SKILLS_HOME` 优先，缺省当前用户主目录）。加载顺序即同名优先级（Pi 先到先得）：最近的项目目录 > 更远的项目目录 > 用户级；用户级目录落在祖先链上（会话目录在家目录之下且无仓库根）时只按用户级计。会话资源加载器 `noSkills: true` + `additionalSkillPaths`（项目目录在前），保持项目不受信（`projectTrusted: false`），不加载磁盘扩展 / 包 / 上下文文件 / `~/.pi`——A 类「扩展了的本机环境」夹具证明别处的 Skill、扩展、带安装脚本的包不会被自动加载或安装。Skill 引用文件按 Skill 目录解析（展开块带 `location` 与 `References are relative to <baseDir>`，由 SDK 负责）。
+- **菜单与手输同一目录、同一入口（裁决 F / G / Q）**：`composer:listCommands` 对 Pi 会话返回经 SDK 公开读取能力（`loadSkills`，与会话加载器同一条读取路径）读出的目录表，只认声明式（`SKILL.md`）且名称合规的条目；`CommandEntry` 新增 `sourceRelPath` 作菜单副行（原型 F4）。菜单接受只把 `/name ` 置入输入框；发送链不改写文本，宿主在 Worker 的发送入口（`PiAdapter.sendTurn` → `skill-command.ts`）做首词解析：命中 → 以 `/skill:<name> [args]` 调 `session.prompt()`（展开只在 `prompt()` 内部发生），未命中 → 原样文本（ADR 0004 未知输入降级）。名称匹配区分大小写（与运行时一致）；`disable-model-invocation` 的 Skill 仍可显式调用、不向模型广告。识别提示行「已识别 <name>，发送后等待运行时确认。」只看首词与同一份目录，与运行时解析共用切分单源（`parseCommandInvocation`）。
+- **可信观察（US11）**：应用自己持有三项依据，全部成立才发一条 verified `SkillObservation`（`cli: "pi"`、`source: "pi-skill"`）——① 匹配：首词命中会话运行时目录（资源加载器已加载的同一份）；② 加载成功：运行时接受的 user 消息整篇是 Pi 展开的 skill 块，且 `name` / `location` 与 ① 命中的目录条目一致（公开函数 `parseSkillBlock`）；③ 回合接受：`agent_settled` 且未取消、助手消息未出错。`eventId = pi-skill:<应用会话 id>:<turnId>:<skill>:<加载时刻>`（加载时刻 = 运行时落盘的 user 消息时间戳，`occurredAt` 同值），重复投递靠 Tracker 的幂等集与 `INSERT OR IGNORE` 去重。正文里伪造的 skill 块（没有 ①）、模型自述、模型自己 `read` SKILL.md、取消 / 失败的回合都不发。命中的 Skill 文件在发送时读不到 → 回合以明确失败收口（`E_INTERNAL` 指明 Skill 与文件），不把未展开的命令文本发给模型、不计证据。来源词表：`skillObservationSchema.cli` 增 `pi`（只增不删；tracker 与看板的词表自 #100 已含）。
+- **发起会话（裁决 H）**：需求投影增加 `originSessionId`（自动建卡时 = 触发该 Skill 观察的会话；手动建卡为 null），不新增数据库列——Tracker 是事件溯源，重放即重建；已存的旧证据值不迁移（旧需求重放后同样得到发起会话）。看板卡片与详情关联区提供「返回发起会话」；发起会话已解除关联或没有标识时按现有「关联会话」列表处理。时间线对 Pi 的 verified 观察显示回执行，关联需求后提供「查看已建需求」。
+- **取代 / 更新关系（ADR 0004）**：ADR 0004 的三条判据、「第一方内置命令冻结为零」与「未匹配的 `/foo` 作为普通文本原样发送」原样保留；被本记录更新的只是**内容源**——斜杠菜单的内容源由各 CLI 命令源（claude skills / codex prompts / opencode 原生命令）换成 Pi SDK 从用户及项目 `.agents/skills` 读出的 Skill 目录（Pi 会话归「Skill」分组，`/name` 由宿主解析为 `/skill:<name>`）；旧 CLI 的菜单与派发在 #107 删除原生适配前保持不变。
+- **已接受的实现限制**
+  - shortcut: 只读历史读回不显示 Skill 回执（回执由实时的 SkillObservation 驱动，不是 ChatEvent 成员；ADR 0003 的 13 成员冻结）；复查触发条件：用户反馈重启后看不到已确认的 Skill 调用
+  - shortcut: `requirements` 投影表不带发起会话列（看板读回走 `engine.snapshot()` 内存态，由事件重放重建）；复查触发条件：出现需要直接查投影表取发起会话的消费方
+  - shortcut: Pi 原生命令形态 `/skill:<name>` 不在菜单里、不计证据（用户直接手输时 Pi 会展开，但应用没有「匹配」依据，不建卡）；复查触发条件：用户反馈需要支持该形态
+  - shortcut: 项目上下文文件（`AGENTS.md` / `CLAUDE.md`，裁决 P1「只加载会话工作目录内的」）本票未启用，资源加载器仍不读上下文文件；启用时须用 `agentsFilesOverride` 把 SDK 的祖先遍历限制在会话工作目录内（SDK 默认走到文件系统根，会把家目录的上下文文件也带进来）；复查触发条件：用户需要项目上下文文件注入系统提示

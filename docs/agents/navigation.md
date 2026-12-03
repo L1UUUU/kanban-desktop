@@ -13,11 +13,12 @@
 | 聊天工作区 | `apps/desktop/src/features/chat/ChatWorkspace.tsx` |
 | IPC 契约（零 Node 依赖） | `packages/ipc-schema/src/`（含 `log.ts` 枚举/类型单源） |
 | CLI 适配与模型解析 | `packages/cli-host/src/`（`codex/model-probe.ts`） |
-| Pi 运行时（内嵌 Pi SDK，`CliKind` 成员 `pi`） | `packages/cli-host/src/pi/`，按关注点分模块：`pi-adapter.ts`（adapter 与事件映射）、`tool-gate.ts`（工具执行前的单一拦截点）、`gateway-config.ts`（provider / 网关 / 模型配置）、`session-store.ts`（会话目录与身份）、`session-resources.ts`（内存设置与资源加载器）、`load-sdk.ts`（SDK 动态加载单点）；会话登记 / 历史 / 恢复（#100）：`prompt-acceptance.ts`（「已接受 / 已落盘」判定点）、`session-file.ts`（会话文件定位，不依赖 SDK，Main 与 Worker 共用）、`session-history.ts`（只读投影 → ChatEvent / TranscriptEvent，缺失原因）、`session-runtime.ts`（新建与续接共用的会话装配） |
+| Pi 运行时（内嵌 Pi SDK，`CliKind` 成员 `pi`） | `packages/cli-host/src/pi/`，按关注点分模块：`pi-adapter.ts`（adapter 与事件映射）、`tool-gate.ts`（工具执行前的单一拦截点）、`gateway-config.ts`（provider / 网关 / 模型配置）、`session-store.ts`（会话目录与身份）、`session-resources.ts`（内存设置与资源加载器）、`load-sdk.ts`（SDK 动态加载单点）；会话登记 / 历史 / 恢复（#100）：`prompt-acceptance.ts`（「已接受 / 已落盘」判定点）、`session-file.ts`（会话文件定位，不依赖 SDK，Main 与 Worker 共用）、`session-history.ts`（只读投影 → ChatEvent / TranscriptEvent，缺失原因）、`session-runtime.ts`（新建与续接共用的会话装配）；Skill 驱动需求阶段（#103）：`skill-dirs.ts`（项目各级 / 用户级 `.agents/skills` 的发现与同名优先级顺序）、`skill-catalog.ts`（经 SDK 公开读取能力得到宿主可信的 Skill 目录表）、`skill-command.ts`（发送链上的首词解析 `/name` → `/skill:<name>`）、`skill-observation.ts`（可信观察的三项依据与 eventId 合成） |
 | Worker 失联与会话登记守卫（Main） | `apps/desktop/electron/main/worker-loss.ts`（失联后结构化会话置断开 + `session:event disconnected` 通知）、`cli-host-client.ts`（Worker 代次守卫、按需重建、`onWorkerExit` / `onWorkerStart`）、`session-lifecycle.ts`（`SessionProcesses.hasPersistedHistory` 落盘探针、`createHostedSessionProcesses` 生产装配、首条回执丢失读回）、`adapter-events.ts`（SkillObservation 入口的登记守卫 `SessionStore.hasRegistered`） |
 | 可控本机测试网关 | `packages/cli-host/src/testing/`（子路径 `@kanban/cli-host/testing`；A / C 类在测试进程内启动，经 `KANBAN_TEST_GATEWAY_URL` 交给应用） |
 | 打包产物整机验证 | gated spec `apps/desktop/e2e/pi-packaged.spec.ts` + `e2e/helpers/packaged-app.ts`（`KANBAN_PACKAGED_EXE`）+ `e2e/helpers/job-object.ts`（CIM 快照与命名 Job 查询） |
 | Pi 会话重启恢复与 Worker 中断整机验收 | `apps/desktop/e2e/pi-session.spec.ts`（开发态构建 + 测试网关；证据落 `docs/acceptance/pi-session/`） |
+| Pi 会话 Skill 驱动需求阶段整机验收 | `apps/desktop/e2e/pi-skill.spec.ts`（菜单与手输路径、回执、需求卡、返回发起会话；Skill 夹具在临时目录，用户级目录经 `KANBAN_TEST_SKILLS_HOME` 指向临时目录；证据落 `docs/acceptance/pi-skill/`） |
 | 整机 e2e 隐藏桌面启动器 | `scripts/e2e-background.mjs`（`test:e2e` / `test:e2e:no-build` 的唯一入口；判定规则与命令行转义为纯函数，A 类测试在 `apps/desktop/tests/e2e-background.test.ts`；见 `docs/testing.md`「整机 e2e 后台运行」） |
 | 整机 e2e 共用 helper | `apps/desktop/e2e/helpers/`：`close-app.ts`（`closeApp`：关闭超时后强杀 Electron 主进程的兜底）、`rm-best-effort.ts`（`rmBestEffort`：先等进程退出再带重试地删临时目录）、`packaged-app.ts`、`job-object.ts`；vitest 侧清理辅助 `apps/desktop/tests/rm-tmp-dir.ts`（`rmTmpDir`） |
 | 看板/追踪 | `packages/tracker/src/` |
@@ -39,7 +40,7 @@
 | `docs/poc-results.md` | T0 PoC 结论（含 POC 验证时凭据/版本前提） |
 | `docs/prototypes/stage*.prototype.html` | 四个阶段的 UI 原型（验收依据，已入库） |
 | `docs/specs/requirement-centric-workbench.spec.md` + `.tickets.md` | 需求中枢工作台（方案 B）spec 与拆票；设计契约来源 `kanban-requirement-centric.vetd/` |
-| `docs/acceptance/stage*/`、`docs/acceptance/logging/`、`docs/acceptance/pi-packaged/`、`docs/acceptance/pi-session/` | 各阶段验收报告与归档截图；`pi-packaged/` 为 Windows 打包产物上的 Pi 冒烟证据（版本、加载形态、网关环境、逐项结果）；`pi-session/` 为 Pi 会话重启恢复、只读历史与 Worker 中断的整机证据 |
+| `docs/acceptance/stage*/`、`docs/acceptance/logging/`、`docs/acceptance/pi-packaged/`、`docs/acceptance/pi-session/`、`docs/acceptance/pi-skill/` | 各阶段验收报告与归档截图；`pi-packaged/` 为 Windows 打包产物上的 Pi 冒烟证据（版本、加载形态、网关环境、逐项结果）；`pi-session/` 为 Pi 会话重启恢复、只读历史与 Worker 中断的整机证据；`pi-skill/` 为 Skill 菜单与手输、可信观察建卡、返回发起会话的整机证据与原型 F4–F8b 对照 |
 | `GLOSSARY.md`、`docs/agents/domain.md` | 领域术语与 domain docs 布局 |
 | `.out-of-scope/README.md` | 范围外决策账本（优先级声明 + 条目模板；"不做的决策"记这里，与 ADR 互补） |
 | `docs/agents/issue-tracker.md` | gh CLI 能力、关单惯例 |
@@ -55,6 +56,7 @@
 - **新增 workspace 包的第三方运行时依赖**：声明在该包 `package.json` 的 `dependencies`（精确版本）+ `pnpm-lock.yaml`（不得含本机代理地址）；electron-vite 会把「只能以 ESM 加载」的依赖自动外置（按已安装包的 `exports` 条件判定，`apps/desktop/electron.vite.config.ts`），Worker 内只能 `await import()`（`packages/cli-host/src/pi/load-sdk.test.ts` 守静态导入）；原生 / WASM 资产要在 `apps/desktop/electron-builder.yml` 的 `asarUnpack` 加 glob，并在验收记录写明实际落点；Pi SDK 的扩展点集中在 `packages/cli-host/src/pi/`（见模块入口）。
 - **推翻范围外决策**：落地 PR 内删除对应 `.out-of-scope/` 条目，并在 `docs/adr/` 记录反转理由（账本与现实同进退；条目语义见 `.out-of-scope/README.md`）。
 - **新增日志字段/枚举**：`packages/ipc-schema/src/log.ts` 单源定义，主进程与 renderer 一律导入，禁止各自定义同名枚举。
+- **Skill 相关的三处镜像（#103）**：`CommandEntry`（`packages/ipc-schema/src/commands.ts`）新增 `sourceRelPath`（Pi 会话菜单副行），各 CLI adapter 不带；tracker `RequirementSnapshot.originSessionId`（发起会话）与 `packages/ipc-schema/src/kanban.ts` 的 `requirementCardRowSchema` 是同一形状的镜像（tracker 侧必填、wire 侧可空可省——旧行数据不带），加字段须两边同步；renderer 时间线条目 `ChatItem` 的第 4 种 `skill-receipt` 是视图模型（由 Pi 的 verified SkillObservation 驱动），**不是** ChatEvent 成员，ChatEvent 13 成员冻结不变。Skill 测试夹具一律建在临时目录，用户级目录经 `KANBAN_TEST_SKILLS_HOME` 指向临时目录，不得读本机真实的 `~/.agents/skills`；没有 `.git` 的临时 cwd 其祖先遍历会走到文件系统根（可能路过真实家目录），夹具应在临时根放 `.git` 把遍历收在夹具内。
 - **新增 `session:event` 成员**（`packages/ipc-schema/src/session-event.ts`）：它只承载「Main 侧已更新 DB、renderer 本地刷新」的通知（无 seq、不落库）；加成员须同步 `session-event.test.ts` 的形状冻结断言与 renderer `subscribeSessionEvents`（`apps/desktop/src/features/chat/use-chat.ts`），ChatEvent 的 13 成员冻结 union 不得为此扩员（ADR 0003）。
 - **改 `SessionProcesses` seam**（`apps/desktop/electron/main/session-lifecycle.ts`）：唯一的手写 fake 在 `session-lifecycle.test.ts`，其余夹具经 `createAdapterSessionProcesses`；生产装配走 `createHostedSessionProcesses`（带 Pi 落盘探针），新增依赖 Pi 持久事实的能力挂在这里而不是在 lifecycle 里判断 cli。
 - **搬测试文件**：改相对导入 + 扩 tsconfig/vitest include；双 e2e 目录别混（`apps/desktop/tests/e2e/` = vitest B 类，`apps/desktop/e2e/` = Playwright C 类）。

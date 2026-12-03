@@ -1,0 +1,18 @@
+{
+  "runtime": "开发态构建（electron-vite out/）+ 进程内可控本机测试网关",
+  "chatRequests": [
+    {
+      "model": "fake/model-a",
+      "lastUserTextPrefix": "<skill name=\"design-feature\" location=\"C"
+    },
+    {
+      "model": "fake/model-a",
+      "lastUserTextPrefix": "/foo 随便说说"
+    },
+    {
+      "model": "fake/model-a",
+      "lastUserTextPrefix": "<skill name=\"design-feature\" location=\"C"
+    }
+  ],
+  "requirementsAfterTypedAndUnmatched": 1
+}

@@ -1,0 +1,44 @@
+{
+  "runtime": "开发态构建（electron-vite out/）+ 进程内可控本机测试网关",
+  "skills": {
+    "project": [
+      ".agents/skills/design-feature",
+      ".agents/skills/pr"
+    ],
+    "user": [
+      ".agents/skills/design-feature（同名，被项目级压过）",
+      ".agents/skills/retro"
+    ]
+  },
+  "chatRequests": 1,
+  "sentToModel": {
+    "skillBlockLocation": "C:\\Users\\liuy\\AppData\\Local\\Temp\\kb-piskill-repo-7FquCA\\kb-pi-skill\\.agents\\skills\\design-feature\\SKILL.md",
+    "args": "做登录页"
+  },
+  "board": {
+    "requirements": [
+      {
+        "id": "REQ-001",
+        "title": "待命名需求",
+        "stage": "Design",
+        "stageBasis": {
+          "kind": "skill",
+          "skill": "design-feature",
+          "cli": "pi",
+          "evidenceLevel": "verified",
+          "eventId": "pi-skill:s-eca34cbf:t-fe1a85db:design-feature:2026-12-03T12:19:05.159Z",
+          "at": "2026-12-03T12:19:05.159Z"
+        },
+        "uncertain": false,
+        "sessions": [
+          "s-eca34cbf"
+        ],
+        "projectId": "c5111655-2041-4ce0-a967-7f90c42cdd72",
+        "originSessionId": "s-eca34cbf"
+      }
+    ],
+    "sessionToReq": {
+      "s-eca34cbf": "REQ-001"
+    }
+  }
+}

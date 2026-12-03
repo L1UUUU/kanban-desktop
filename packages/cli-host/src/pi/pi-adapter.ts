@@ -4,7 +4,7 @@
 // 会话身份 / 历史 / 恢复（#100，ID01）：创建阶段不发事件（登记先于一切）；sendTurn 返回 = 运行时已接受且用户消息已落盘（prompt-acceptance）；
 // 断开会话的历史按已登记的 Pi 会话 id 只读读回（session-history），resume 续接同一会话文件（session-runtime）。
 // 本票范围外的能力是显式的「未实现」语义：listCommands 恒空、summarizeTitle 恒 null（#103 / #104）。
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import type { AgentSession, AgentSessionEvent, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AdapterEvent, ChatEvent, ChatEventSeed, CommandEntry, LogKind, ModelEntry, PermMode, TranscriptEvent } from "@kanban/ipc-schema";
 import {
@@ -39,8 +39,8 @@ import { loadPiHistory } from "./session-history";
 import { openPiSession, type PiModel } from "./session-runtime";
 import { catalogFromSkills, listSkillEntries, toSkillCommandEntries, type SkillEntry } from "./skill-catalog";
 import { orderedSkillRoots, resolveSkillDirs, type SkillDirs } from "./skill-dirs";
-import { resolveSkillCommand } from "./skill-command";
-import { emptySkillEvidence, noteLoadedSkill, settleSkillObservation, type SkillTurnEvidence, type SkillTurnStatus } from "./skill-observation";
+import { resolveSkillCommand, unreadableSkillFile } from "./skill-command";
+import { emptySkillEvidence, noteLoadedSkill, settleSkillObservation, skillBlockText, type SkillTurnEvidence, type SkillTurnStatus } from "./skill-observation";
 import { ToolGate, operationKey, type ApprovalBridge, type ToolCallRequest, type ToolPolicy } from "./tool-gate";
 import { KernelApproval, TurnKernel, type TurnState } from "../turn-kernel";
 
@@ -105,24 +105,6 @@ export interface PiAdapterOptions {
 
 /** SDK 加载失败的日志 kind */
 const LOAD_ERROR_KIND: LogKind = "init-error";
-
-/** 命中的 Skill 文件在发送时读不到的原因（读得到返回 null）：目录表是会话创建时的快照，文件在选择后可能消失 */
-function unreadableSkillFile(skill: SkillEntry): string | null {
-  try {
-    readFileSync(skill.filePath, "utf-8");
-    return null;
-  } catch (err) {
-    return `Skill「${skill.name}」加载失败：文件不存在或不可读（${skill.filePath}）：${err instanceof Error ? err.message : String(err)}。本次调用未发送、不计入阶段依据；恢复文件后可重试`;
-  }
-}
-
-/** 运行时接受的 user 消息正文（字符串内容或 text 块拼接；供 skill 块判定） */
-function userMessageText(content: string | readonly unknown[]): string {
-  if (typeof content === "string") return content;
-  return content
-    .map((block) => (block && typeof block === "object" && (block as { type?: string }).type === "text" ? ((block as { text?: string }).text ?? "") : ""))
-    .join("");
-}
 
 export class PiAdapter implements CliAdapter, CliDirectory {
   readonly capabilities = PI_CAPABILITIES;
@@ -481,7 +463,7 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       case "message_end":
         if (ev.message.role === "user") {
           // ② 加载成功：运行时接受的 user 消息 = Pi 展开的 skill 块，且与本回合命中的目录条目一致
-          noteLoadedSkill(s.skill, userMessageText(ev.message.content), new Date(ev.message.timestamp).toISOString(), this.sdk!.parseSkillBlock);
+          noteLoadedSkill(s.skill, skillBlockText(ev.message.content), new Date(ev.message.timestamp).toISOString(), this.sdk!.parseSkillBlock);
           return;
         }
         if (ev.message.role !== "assistant" || !s.stream) return;
