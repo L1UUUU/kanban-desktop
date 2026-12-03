@@ -1,4 +1,4 @@
-// 用途：vitest 测试自建临时目录 / 文件的稳健清理 —— 带重试的同步删除，替代 afterEach 里的裸 rmSync：并行负载下被测代码的尾随写入、尚未释放的文件句柄
+// 用途：测试自建临时目录 / 文件的稳健清理（vitest 单测与 Playwright 侧的同步 helper 共用）—— 带重试的同步删除，替代 afterEach 里的裸 rmSync：并行负载下被测代码的尾随写入、尚未释放的文件句柄
 //       会与删除相撞（ENOTEMPTY / EPERM），裸 rmSync 把它判成用例失败；这里瞬时占用等它过去，重试耗尽仍被占用则告警放行（不判测试失败）。
 //       重试必须在 Node 之外做：rmSync 内置的 maxRetries 不覆盖文件占用（撞上被占用的文件立即 EPERM）。
 //       保持同步：调用它的 afterEach 无需改成 async，也不受用例遗留的 fake timers 影响

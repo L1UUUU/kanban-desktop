@@ -2,9 +2,10 @@
 // 按名查询我方 Job Object（LimitFlags 与成员 pid 清单）。校验工具子进程收尾时用它做机制级断言，而不是只数进程消失
 // （开发机运行环境自身会把测试进程树放进另一个 job，会掩盖「归零」；依据见 docs/acceptance/stage4/job-object-kill-evidence.md）。
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 /** 进程记录（Win32_Process 投影） */
 export interface ProcRecord {
@@ -108,11 +109,8 @@ export function queryNamedJob(jobName: string): NamedJobInfo | null {
     if (!m) return null;
     return { flags: parseInt(m[1], 16), pids: m[2] ? m[2].split(",").map(Number) : [] };
   } finally {
-    try {
-      rmSync(dir, { recursive: true, force: true });
-    } catch {
-      /* 临时脚本目录尽力清理 */
-    }
+    // 临时脚本目录：PowerShell 刚退出时句柄释放有延迟，带重试删；删不掉由 helper 告警放行（queryNamedJob 保持同步）
+    rmTmpDir(dir);
   }
 }
 

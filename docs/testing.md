@@ -38,7 +38,7 @@
 |---|---|---|---|---|
 | 各包 `src/**`（紧邻被测源码） | `*.test.ts` / `*.test.tsx` | vitest | 见下行环境映射 | A 类密封测试 |
 | `packages/cli-host/tests/e2e/` | `*.e2e.test.ts` | vitest（单 project） | node | claude / codex / opencode / lifecycle 四件套 + run-once-claude / run-once-job |
-| `apps/desktop/tests/`（根） | `*.test.ts` | vitest node project | node | memory-ipc.test.ts（IPC 集成，默认跑）+ e2e-background.test.ts（隐藏桌面启动器的判定规则与命令行转义）+ close-app.test.ts / rm-best-effort.test.ts / rm-tmp-dir.test.ts（e2e 与 vitest 共用的关闭、清理辅助）；非测试文件：memory-fixture.ts（共享装配）、rm-tmp-dir.ts（vitest 测试临时目录清理辅助） |
+| `apps/desktop/tests/`（根） | `*.test.ts` | vitest node project | node | memory-ipc.test.ts（IPC 集成，默认跑）+ e2e-background.test.ts（隐藏桌面启动器的判定规则与命令行转义）+ close-app.test.ts / rm-best-effort.test.ts / rm-tmp-dir.test.ts（e2e 与 vitest 共用的关闭、清理辅助）；非测试文件：memory-fixture.ts（共享装配）、rm-tmp-dir.ts（测试临时目录清理辅助，vitest 单测与 Playwright 侧的同步 helper 共用） |
 | `apps/desktop/tests/e2e/` | `*.e2e.test.ts` | vitest node project | node | conpty.e2e.test.ts + memory.e2e.test.ts + slash-command-trigger.e2e.test.ts（三 CLI 命令触发，issue #91） |
 | `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 29 个整机 spec（83 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`） |
 
@@ -136,7 +136,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 - **怎么关**：`KANBAN_E2E_BACKGROUND=0 pnpm test:e2e:no-build <spec>`（需要看窗口、接调试器时）。
 - **怎么核对窗口不可见**：e2e 运行期间在另一个终端采样 `Get-Process electron | Select-Object Id, MainWindowHandle`——全部为 0（窗口在别的桌面上，本桌面枚举不到），任务栏无被测窗口。
 - **关闭应用一律用 `closeApp`**（`apps/desktop/e2e/helpers/close-app.ts`）：`app.close()` 与超时（默认 10s）竞速，超时则对 **Electron 主进程 pid**（关闭前用 `app.evaluate(() => process.pid)` 取——Windows 上 `app.process().pid` 是 cmd.exe 垫片，只杀垫片会留下看不见的挂起主进程）执行 `taskkill /F /T`，并打印 `[e2e] app.close() 超时，已强杀 Electron 主进程 pid=…`。Electron 退出阶段偶发挂起（应用侧退出序列已完成、`app.quit()` 不返回；机器负载高时概率高，隐藏桌面更敏感）属范围外问题（#109 取证中，根因未定，见 [取证记录](acceptance/quit-hang/ACCEPTANCE.md)），测试侧只兜底、不改退出语义。断言退出行为的用例传 `{ requireCleanExit: true }`（强杀即抛错）；其余调用点是机械替换，保留原有时序。
-- **临时目录清理一律用重试式 helper**：Playwright 侧 `rmBestEffort(target, proc?)`（`e2e/helpers/rm-best-effort.ts`，先等被测进程真正退出再带重试地删），vitest 侧 `rmTmpDir`（`apps/desktop/tests/rm-tmp-dir.ts`）。`afterEach` / `afterAll` 里的裸 `rmSync` 在并行负载下会 ENOTEMPTY 假红（见 flaky 台账）。统一 import 共享 helper，不在 spec / 测试文件里私有定义 `rmBestEffort` 或内联重试清理循环（判断性规则见「测试写法」）。
+- **临时目录清理一律用重试式 helper**：Playwright 侧 `rmBestEffort(target, proc?)`（`e2e/helpers/rm-best-effort.ts`，先等被测进程真正退出再带重试地删），vitest 侧与 Playwright 侧无法 await 的同步 helper 用 `rmTmpDir`（`apps/desktop/tests/rm-tmp-dir.ts`，同步、带重试）。`afterEach` / `afterAll` 里的裸 `rmSync` 在并行负载下会 ENOTEMPTY 假红（见 flaky 台账）。统一 import 共享 helper，不在 spec / 测试文件里私有定义 `rmBestEffort` 或内联重试清理循环（判断性规则见「测试写法」）。
 - **新增会弹窗口的入口**（新 spec、运维脚本、打包冒烟）一律经启动器运行，不要直接 `playwright test` 或直接拉起 Electron（隐藏同步点见 `docs/agents/navigation.md`）。
 
 ## 放置归属边界
@@ -153,7 +153,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 - **验证行为，不验证实现**：通过公共接口断言可观察结果（"创建后能取回"），不测私有方法、不断言内部调用的次数或顺序。实现完全重写而行为未变时，测试不应变红；测试名描述"做了什么"（what）而非"怎么做的"（how）。
 - **mock 只打系统边界**：外部 API、CLI 子进程、时间与随机性、真实实例不切实际的 fs/db。**不 mock 自己的内部协作者**——若不 mock 内部就难测，先改接口（见 `CODING_STANDARDS.md`「接口设计」）而不是加 mock。A 类密封测试中的 fake adapter 是 CLI 系统边界的替身，不属"mock 内部"。
 - **纵向切片推进**（TDD）：一个测试 → 对应实现 → 再下一个测试，交替进行；不先写完全部测试再写实现——后者产出的是验证"想象中行为"的测试，对真实变化不敏感。
-- **测试自建临时目录的清理一律走带重试的 helper**：整机 Playwright 与 B 类用 `rmBestEffort(target, proc?)`（`apps/desktop/e2e/helpers/rm-best-effort.ts`，先等被测进程真正退出再带重试地删；拿得到被测进程句柄就传），vitest 单测用 `rmTmpDir`（`apps/desktop/tests/rm-tmp-dir.ts`，目录或文件均可）。不写裸 `rmSync`，也不在 spec / 测试文件里私有定义重试清理循环——共享 helper 缺行为就先给它补上并加测试，再替换调用方。理由：Node `rmSync` 内置的 `maxRetries` 不覆盖文件占用（撞上未释放的 SQLite 句柄或独占文件立即 EPERM），替代不了外层重试；清理一次失败就留下临时目录，`afterAll` 里还会中断其后的清理。删除是用例编排的一部分（造「目录缺失」「文件不存在」的初始状态）时照常直接删。`packages/*` 的存量裸清理不在 #112 处理：待 #107 删除原生适配相关测试后按 #113 统一替换，届时确定跨包共享落点。
+- **测试自建临时目录的清理一律走带重试的 helper**：整机 Playwright 与 B 类用 `rmBestEffort(target, proc?)`（`apps/desktop/e2e/helpers/rm-best-effort.ts`，先等被测进程真正退出再带重试地删；拿得到被测进程句柄就传），vitest 单测用 `rmTmpDir`（`apps/desktop/tests/rm-tmp-dir.ts`，同步、目录或文件均可；Playwright 侧无法 await 的同步 helper 也用它）。不写裸 `rmSync`，也不在 spec / 测试文件里私有定义重试清理循环——共享 helper 缺行为就先给它补上并加测试，再替换调用方。理由：Node `rmSync` 内置的 `maxRetries` 不覆盖文件占用（撞上未释放的 SQLite 句柄或独占文件立即 EPERM），替代不了外层重试；清理一次失败就留下临时目录，`afterAll` 里还会中断其后的清理。删除是用例编排的一部分（造「目录缺失」「文件不存在」的初始状态）时照常直接删。`packages/*` 的存量裸清理不在 #112 处理：待 #107 删除原生适配相关测试后按 #113 统一替换，届时确定跨包共享落点。
 
 ## 新增 B 类接线清单（零配置）
 
