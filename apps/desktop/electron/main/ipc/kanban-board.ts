@@ -2,7 +2,7 @@
 import type { IpcRequest, IpcResult } from "@kanban/ipc-schema";
 import { formatRequirementId, type TrackerEngine } from "@kanban/tracker";
 import type { IpcDeps } from "../ipc";
-import { guiEvent, linkRejectionMessage, processAndEmit, processLink, TRACKER_CLI_BY_APP } from "./helpers";
+import { guiEvent, linkRejectionMessage, processAndEmit, processLink, trackerCliOf } from "./helpers";
 import type { SubChannelHandlers } from "./table";
 
 /** kanban:* 请求子集 */
@@ -71,7 +71,7 @@ export const kanbanBoardHandlers: SubChannelHandlers<KanbanBoardRequest, IpcResu
     }
     if (verdict.outcome === "rejected") return { ok: true, linked: false, reason: linkRejectionMessage(verdict.reason) };
     if (verdict.outcome === "idempotent") return { ok: true, linked: true }; // 幂等：已关联同一需求
-    const changes = processLink(deps, req.sessionId, req.requirementId, verdict.projectId, TRACKER_CLI_BY_APP[session.cli] ?? "claude-code");
+    const changes = processLink(deps, req.sessionId, req.requirementId, verdict.projectId, trackerCliOf(session.cli));
     // 判定与 onLink 兜底共用同一规则，proceed 后必产生 session_linked；some 仅防御 eventId 同毫秒碰撞被幂等忽略
     return changes.some((c) => c.type === "session_linked") ? { ok: true, linked: true } : { ok: true, linked: false, reason: "关联被拒绝（会话或需求状态已变化，请刷新看板重试）" };
   },

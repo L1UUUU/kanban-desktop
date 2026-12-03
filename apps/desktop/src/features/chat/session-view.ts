@@ -50,6 +50,13 @@ export interface PendingApproval {
 /** #42 恢复引导条三态：idle=待恢复（无恢复进行）；resuming=恢复中（不可中断，D1）；failed=上次尝试失败（附 IPC 错误） */
 export type ResumeState = { phase: "idle" } | { phase: "resuming" } | { phase: "failed"; code: string; message: string };
 
+/**
+ * #100 只读历史读回状态（断开的 Pi 会话，US09）：unloaded = 尚未读回（被选中时自动读）；loading = 读回中；
+ * failed = 读不回（附具体原因：文件不存在 / 不是有效会话文件 / 版本不支持 / 无法读取）；null = 无需读回（在线会话、其它运行时，
+ * 或视图里的内容已是最新）。
+ */
+export type HistoryState = "unloaded" | "loading" | { failed: string } | null;
+
 /** 结构化 CLI 会话视图（fake/codex/claude/opencode）：模型/审批/消息流/恢复等结构化专属运行态齐备 */
 export interface StructuredSessionView {
   kind: "structured";
@@ -79,6 +86,8 @@ export interface StructuredSessionView {
   skillConflictDismissed: boolean;
   /** #42：恢复引导条状态（banner 三态数据源；成功收敛由 resume 后实时 session_status 驱动复位） */
   resumeState: ResumeState;
+  /** #100：只读历史读回状态（断开的 Pi 会话选中即自动读回已保存历史；读不回给出具体原因） */
+  historyState: HistoryState;
 }
 
 /** PTY 终端会话视图（窄语义）：无模型/审批/消息流/恢复等结构化专属字段——终端数据在 TerminalManager，状态由 started/exit 事件直写 */
@@ -178,5 +187,6 @@ export function blankStructuredView(o: BlankStructuredOverrides): StructuredSess
     lastError: null,
     skillConflictDismissed: false,
     resumeState: { phase: "idle" },
+    historyState: null,
   };
 }

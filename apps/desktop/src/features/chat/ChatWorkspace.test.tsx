@@ -128,6 +128,8 @@ function makeTransport(
     },
   );
   const sessions = new SessionStore(db);
+  // #70 C2：归档/删除编排唯一写者（本套经它走 create / 重启收养）
+  const lifecycle = createSessionLifecycle({ sessions, procs: createAdapterSessionProcesses(adapter, pty) });
   const deps: IpcDeps = {
     adapter,
     pty,
@@ -135,8 +137,7 @@ function makeTransport(
     engine: new TrackerEngine(db),
     projects: new ProjectStore(db),
     sessions,
-    // #70 C2：归档/删除编排唯一写者（补齐依赖形状；本测试不触发相关通道）
-    lifecycle: createSessionLifecycle({ sessions, procs: createAdapterSessionProcesses(adapter, pty) }),
+    lifecycle,
     pickDirectory: opts?.pick ?? (async () => null),
     getCurrentProjectId: () => state.currentProjectId,
     setCurrentProjectId: (id) => {
@@ -146,8 +147,15 @@ function makeTransport(
     // #21：注入用户级 Claude 基准目录（同名 skill 检测；缺省走 process.env/主目录的路径组件测试不覆盖）
     ...(opts?.userClaudeDir ? { resolveUserClaudeDir: () => opts.userClaudeDir! } : {}),
   };
+  // #100：与生产装配的启动顺序一致——Main 启动时先把未归档的结构化会话收养为断开态（adoptRestored：进程已随上次运行退出），
+  // 渲染端的请求在它完成之后才被处理（index.ts 里 adoptRestored 先于建窗口）。渲染端按 DB 行状态登记，不再一律视为断开。
+  // 只有库里已有结构化会话（重启场景）时收养才有异步工作；首启（空库）全程同步，请求不额外等待（VirtualClock 驱动的同步时序不变）
+  let bootedDone = !sessions.listAll().some((r) => r.kind === "structured" && r.archivedAt == null);
+  const booted = lifecycle.adoptRestored().then(() => {
+    bootedDone = true;
+  });
   return {
-    invoke: (req: IpcRequest) => handleIpc(deps, req),
+    invoke: (req: IpcRequest) => (bootedDone ? handleIpc(deps, req) : booted.then(() => handleIpc(deps, req))),
     // #77 模型目录独立通道（models:ipc）：与生产同经 main 侧 handler 路由到 adapter.listModels
     invokeModels: (req: ModelsRequest) => handleModelsIpc(deps, req),
     onEvent: (h: (e: AdapterEvent) => void) => adapter.subscribe(h),

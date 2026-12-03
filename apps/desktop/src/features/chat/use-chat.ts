@@ -9,6 +9,7 @@ import { ChatStore, type ChatActionError, type DraftSession, type SessionDraft, 
 import { selectStartupSessionId } from "./startup-select";
 import { ModelCatalog } from "./model-catalog";
 import { ComposerCommandSource } from "./composer-command-source";
+import { loadHistoryChain, resumePiChain } from "./history-chain";
 import { sendSessionText, submitDraftFirstMessage } from "./send-chain";
 import { exitSessionError, settleSessionInvoke, toActionError, transportUnavailable } from "./chat-error";
 import { TerminalManager } from "../terminal/TerminalManager";
@@ -57,8 +58,11 @@ export interface ChatControllerActions {
   clearActiveIfForeignProject(currentProjectId: string | null): void;
   setPerm(mode: PermMode): void;
   setModel(model: string): void;
-  /** 断开会话「读取原生历史并恢复」：readHistory 快照重建消息流 → resume 重连（状态经实时事件流回 idle） */
+  /** 断开会话「读取原生历史并恢复」：readHistory 快照重建消息流 → resume 重连（状态经实时事件流回 idle）；
+   *  Pi 会话只重连（历史在选中时已只读读回，#100） */
   resumeSession(sessionId: string): Promise<void>;
+  /** #100：断开 Pi 会话的历史读不回后的「重试」——重新只读读回已保存历史（不恢复、不调模型） */
+  reloadHistory(sessionId: string): void;
   /** #58 归档会话（侧栏 hover「归档」）：Main 编排中断+终止+写标记；成功后本地移除行（含激活切换），失败在该会话上报错 */
   archiveSession(sessionId: string): Promise<void>;
   /** #62 删除会话（侧栏 hover「删除」经二次确认）：Main 编排 unlink+终止+删记录；成功后本地移除行（含激活切换），失败在该会话上报错（行保留可重试） */
@@ -174,8 +178,11 @@ export function openSessionDraftAction(env: SessionDraftEnv, input: OpenSessionD
  * #42 恢复编排（模块级可直测）：两步 IPC —— readHistory 快照重建消息流 → resume 重连。
  * 发出即「恢复中」（不可中断，D1）；任一步失败进「失败」态（重试/复制详情）；
  * 成功收敛由 resume 后实时 session_status 驱动（store 复位 resumeState + 状态徽标回 idle）。
+ * #100：Pi 会话的历史在选中时已只读读回（或视图里就是失联前的实时内容），恢复只重连（resumePiChain）。
  */
 export async function resumeChain(store: ChatStore, transport: ChatTransport, sessionId: string): Promise<void> {
+  const session = store.getSession(sessionId);
+  if (session?.kind === "structured" && session.cli === "pi") return resumePiChain(store, transport, sessionId);
   store.markResuming(sessionId);
   // 第一步：读原生历史（事件溯源快照）重建消息流；第二步：resume 重连，状态经实时事件流回 idle
   const r = await transport.invoke({ channel: "session:readHistory", sessionId });
@@ -240,6 +247,8 @@ export function subscribeSessionEvents(store: ChatStore, transport: ChatTranspor
   return (
     transport.onSessionEvent?.((event) => {
       if (event.type === "title") store.updateSession(event.sessionId, { title: event.title });
+      // #100：Main 侧判定会话已断开（Worker 失联）——同步状态并给出恢复入口，附给用户看的原因
+      else if (event.type === "disconnected") store.markDisconnected(event.sessionId, event.message);
     }) ?? (() => undefined)
   );
 }
@@ -320,10 +329,19 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
   }, [transport, manager, store]);
 
   // session:event 订阅（#95 / ADR 0003）：摘要标题异步完成推送 → 侧栏标题本地刷新（manual 已在 main 门控不被覆盖）
+  // #100：另承载 Worker 失联通知（disconnected）→ 会话同步为断开态并给出恢复入口
   useEffect(() => {
     if (!transport) return;
     return subscribeSessionEvents(store, transport);
   }, [transport, store]);
+
+  // #100 / US09：断开的 Pi 会话被选中即只读读回已保存历史（不恢复、不调模型、不写历史）；
+  // 读不回后点「重试」把状态置回待读回，由本效果重新触发。其它运行时与在线会话的 historyState 恒为 null，不触发
+  useEffect(() => {
+    const active = snap.activeId ? store.getSession(snap.activeId) : undefined;
+    if (!transport || !active || active.kind !== "structured" || active.historyState !== "unloaded") return;
+    void loadHistoryChain(store, transport, active.sessionId);
+  }, [transport, store, snap.activeId, snap.version]);
 
   const killTerminal = useCallback(
     (terminalId: string) => {
@@ -404,6 +422,9 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       resumeSession: async (sessionId) => {
         if (!transport) return;
         await resumeChain(store, transport, sessionId);
+      },
+      reloadHistory: (sessionId) => {
+        if (transport) void loadHistoryChain(store, transport, sessionId);
       },
       archiveSession: async (sessionId) => {
         if (!transport) return;

@@ -1,6 +1,6 @@
 // 用途：需求当前关联会话查询（memory 装配注入面，arch C10 自 index.ts 出舱）—— 遍历 tracker sessionToReq 反查关联 + sessions 行 kind 过滤 + 应用侧 CLI 名归一为 tracker 口径；依赖注入可密封测试（原 index.ts / tests/memory-fixture.ts 两份同形闭包合并单源）
 import type { RequirementTracker } from "@kanban/tracker";
-import { TRACKER_CLI_BY_APP } from "./ipc/helpers";
+import { trackerCliOf } from "./ipc/helpers";
 import type { SessionStore } from "./session-store";
 
 /** 关联会话查询（openMemoryService 的注入面形状）：structured 带 CLI 名（tracker 口径）、pty 仅 sessionId */
@@ -24,7 +24,7 @@ export function createLinkedSessionQueries(deps: {
     for (const [sessionId, reqId] of deps.tracker.sessionToReq) {
       if (reqId !== requirementId) continue;
       const s = deps.sessions.get(sessionId);
-      if (s && s.kind === kind) out.push({ sessionId, cli: TRACKER_CLI_BY_APP[s.cli] ?? "claude-code" });
+      if (s && s.kind === kind) out.push({ sessionId, cli: trackerCliOf(s.cli) });
     }
     return out;
   };

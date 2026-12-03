@@ -1,0 +1,14 @@
+{
+  "runtime": "开发态构建（electron-vite out/）+ 进程内可控本机测试网关",
+  "history": {
+    "file": "2026-12-02T09-18-10-637Z_s-cb68d42d.jsonl",
+    "bytesUnchangedByViewing": true,
+    "visibleWithoutResume": true,
+    "gatewayDownWhileViewing": true
+  },
+  "resume": {
+    "gatewayRestoredOnSameAddress": "http://127.0.0.1:54876",
+    "chatRequestsAfterResume": 0,
+    "chatRequestsAfterUserSend": 1
+  }
+}

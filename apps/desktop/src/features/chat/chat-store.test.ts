@@ -29,32 +29,52 @@ function structured(store: ChatStore, id: string): StructuredSessionView {
   return s;
 }
 
-describe("chat-store 恢复会话登记（#7 重启恢复）", () => {
-  it("registerRestored：按 DB 行登记，状态强制 disconnected、项目/目录身份带齐", () => {
+/** 最小登记行（恢复会话 / 断开会话夹具共用） */
+function restoredRow(overrides: Partial<Parameters<ChatStore["registerRestored"]>[0]> = {}) {
+  return {
+    id: "s-1",
+    kind: "structured" as const,
+    cli: "fake",
+    nativeSessionId: null,
+    projectId: null,
+    title: "历史会话",
+    cwd: null,
+    permMode: "auto" as const,
+    status: "disconnected" as const,
+    lastActiveAt: null,
+    createdAt: "2026-11-04T00:00:00.000Z",
+    archivedAt: null,
+    dirIdentity: "none" as const,
+    worktreeName: null,
+    ...overrides,
+  };
+}
+
+describe("chat-store 恢复会话登记（#7 重启恢复；#100 起按 DB 行状态登记）", () => {
+  it("registerRestored：按 DB 行状态登记——重启后的断开行显示断开；渲染端单独重载时的在线行不误显示断开；项目/目录身份带齐", () => {
     const store = new ChatStore(MIN_DEPS);
-    store.registerRestored({
-      id: "s-old",
-      kind: "structured",
-      cli: "claude",
-      nativeSessionId: "thread-x",
-      projectId: "p-1",
-      title: "新会话 · Claude",
-      cwd: "C:\\repo",
-      permMode: "ask",
-      status: "running", // 上次退出前的落库状态：恢复后统一显示断开
-      lastActiveAt: "2026-11-04T00:00:00.000Z",
-      createdAt: "2026-11-04T00:00:00.000Z",
-      archivedAt: null,
-      dirIdentity: "worktree",
-      worktreeName: "poc7",
-    });
-    const s = structured(store, "s-old");
-    expect(s.status).toBe("disconnected");
-    expect(s).toMatchObject({ cli: "claude", title: "新会话 · Claude", projectId: "p-1", permMode: "ask" });
-    expect(s.model, "DB 无 model 列：恢复会话模型为空（chip 显示层派生默认名，issue #77）").toBeUndefined();
-    expect(s.dirIdentity).toBe("worktree");
-    expect(s.worktreeName).toBe("poc7");
-    expect(s.items).toHaveLength(0);
+    store.registerRestored(restoredRow({ id: "s-live", cli: "claude", status: "running", title: "新会话 · Claude", projectId: "p-1", cwd: "C:\\repo", permMode: "ask", dirIdentity: "worktree", worktreeName: "poc7" }));
+    const live = structured(store, "s-live");
+    expect(live.status).toBe("running"); // DB 状态是权威：Main 仍在运行、会话在线（之前一律登记为断开，要等下一条实时事件才脱离）
+    expect(live.resumeState).toEqual({ phase: "idle" });
+    expect(live).toMatchObject({ cli: "claude", title: "新会话 · Claude", projectId: "p-1", permMode: "ask" });
+    expect(live.model, "DB 无 model 列：恢复会话模型为空（chip 显示层派生默认名，issue #77）").toBeUndefined();
+    expect(live.dirIdentity).toBe("worktree");
+    expect(live.worktreeName).toBe("poc7");
+    expect(live.items).toHaveLength(0);
+
+    store.registerRestored(restoredRow({ id: "s-off", status: null })); // 状态缺失：保守按断开
+    expect(structured(store, "s-off").status).toBe("disconnected");
+  });
+
+  it("断开的 Pi 会话：登记即标记「只读历史待读回」（被选中时自动读）；在线 Pi 会话与其它运行时无需读回", () => {
+    const store = new ChatStore(MIN_DEPS);
+    store.registerRestored(restoredRow({ id: "s-pi-off", cli: "pi" }));
+    store.registerRestored(restoredRow({ id: "s-pi-on", cli: "pi", status: "idle" }));
+    store.registerRestored(restoredRow({ id: "s-fake-off" }));
+    expect(structured(store, "s-pi-off").historyState).toBe("unloaded");
+    expect(structured(store, "s-pi-on").historyState).toBeNull();
+    expect(structured(store, "s-fake-off").historyState).toBeNull();
   });
 
   it("registerSession 携带项目与目录身份（新建会话行徽标数据）", () => {
@@ -209,7 +229,7 @@ describe("chat-store 断开会话恢复（#9：readHistory 快照 + 实时增量
       title: "历史会话",
       cwd: null,
       permMode: "auto",
-      status: "idle",
+      status: "disconnected",
       lastActiveAt: null,
       createdAt: "2026-11-04T00:00:00.000Z",
       archivedAt: null,
@@ -272,7 +292,7 @@ describe("chat-store 恢复引导三态（#42：banner 状态机 idle/resuming/f
       title: "历史会话",
       cwd: null,
       permMode: "auto",
-      status: "idle",
+      status: "disconnected",
       lastActiveAt: null,
       createdAt: "2026-11-04T00:00:00.000Z",
       archivedAt: null,

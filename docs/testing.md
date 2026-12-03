@@ -40,7 +40,7 @@
 | `packages/cli-host/tests/e2e/` | `*.e2e.test.ts` | vitest（单 project） | node | claude / codex / opencode / lifecycle 四件套 + run-once-claude / run-once-job |
 | `apps/desktop/tests/`（根） | `*.test.ts` | vitest node project | node | memory-ipc.test.ts（IPC 集成，默认跑）+ e2e-background.test.ts（隐藏桌面启动器的判定规则与命令行转义）+ close-app.test.ts / rm-best-effort.test.ts / rm-tmp-dir.test.ts（e2e 与 vitest 共用的关闭、清理辅助）；非测试文件：memory-fixture.ts（共享装配）、rm-tmp-dir.ts（测试临时目录清理辅助，vitest 单测与 Playwright 侧的同步 helper 共用） |
 | `apps/desktop/tests/e2e/` | `*.e2e.test.ts` | vitest node project | node | conpty.e2e.test.ts + memory.e2e.test.ts + slash-command-trigger.e2e.test.ts（三 CLI 命令触发，issue #91） |
-| `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 29 个整机 spec（83 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`） |
+| `apps/desktop/e2e/` | `*.spec.ts` | Playwright | Electron 构建产物（out/）；`KANBAN_PACKAGED_EXE` 门控的 spec 以 electron-builder 打包产物为被测对象 | 30 个整机 spec（86 用例；#65 会话生命周期验收起含 stage5 截图与全流程两组；#99 起含打包产物 gated spec `pi-packaged`；#100 起含 Pi 会话重启恢复与 Worker 中断 `pi-session`） |
 
 环境映射靠目录不靠文件内声明：
 
@@ -65,7 +65,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | `KANBAN_SESSION_PROBE` | `packages/cli-host/tests/e2e/session-clue-probe.e2e.test.ts`（会话线索探针，issue #48） | `!== "1"` 时整套 skip；叠加在 `KANBAN_E2E` 之上的第二道细粒度开关（真实驱动三 CLI 采集工具事件样本，一次性取证性质，避免随 B 类例行重跑花 token；结论见 `docs/acceptance/stage4/session-clue-probe.md`） | 附属（细粒度） |
 | `KANBAN_REAL_E2E` | `apps/desktop/e2e/kanban-real.spec.ts`、`apps/desktop/e2e/memory-real.spec.ts` | `=== "1"` 才跑真实最小集（需本机 CLI 已装已认证） | C 类门禁 |
 | `KANBAN_PACKAGED_EXE` | `apps/desktop/e2e/pi-packaged.spec.ts`（#99 Pi 运行时打包冒烟，共享 helper `e2e/helpers/packaged-app.ts` 与进程级查询 `e2e/helpers/job-object.ts`） | 指向 electron-builder `pack:dir` 产物 exe（约定 `apps/desktop/dist/win-unpacked/Kanban Desktop.exe`）才运行：Playwright 以它为 `executablePath` 拉起**打包应用**（`isPackaged: true`），未设则整文件 skip；开发态 `out/` 能加载不算打包证据（TD01）。先 `pnpm --filter @kanban/desktop pack:dir` 再设变量跑 | C 类门禁（打包产物） |
-| `KANBAN_TEST_GATEWAY_URL` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts`（`gatewayFromEnv`，#99 起）；`apps/desktop/e2e/pi-packaged.spec.ts` 经 launch env 注入 | 指向**可控本机测试网关**的根地址（`http://127.0.0.1:<随机端口>`，由 `@kanban/cli-host/testing` 的 `startTestGateway` 在测试进程内启动，见「可控本机测试网关」）：设了即作为 Pi 运行时的唯一模型网关（provider 名 `magpie`、应用 key `magpie-kanban-desktop`），未设时 Pi 会话与模型目录一律被拒（`E_INTERNAL`），不回退。生产装配不设；真实 Magpie 的发现流程归 #101 | launch env（非 skip 门禁） |
+| `KANBAN_TEST_GATEWAY_URL` | worker 工厂 `packages/cli-host/src/host/desktop-adapters.ts`（`gatewayFromEnv`，#99 起）；`apps/desktop/e2e/pi-packaged.spec.ts`、`apps/desktop/e2e/pi-session.spec.ts` 经 launch env 注入 | 指向**可控本机测试网关**的根地址（`http://127.0.0.1:<随机端口>`，由 `@kanban/cli-host/testing` 的 `startTestGateway` 在测试进程内启动，见「可控本机测试网关」）：设了即作为 Pi 运行时的唯一模型网关（provider 名 `magpie`、应用 key `magpie-kanban-desktop`），未设时 Pi 会话与模型目录一律被拒（`E_INTERNAL`），不回退。地址上的服务关闭时 = 「网关不可用」（`pi-session` 用它在同一地址关闭 / 重启网关验证只读历史与恢复）。生产装配不设；真实 Magpie 的发现流程归 #101 | launch env（非 skip 门禁） |
 | `KANBAN_DISABLE_CLAUDE` | 8 个演示型 Playwright spec（fake-chat、kanban、lifecycle、pty、projects、memory、acceptance-screenshots、kanban-acceptance-screenshots） | `"1"` 时禁用真实 claude，回落 Fake 演示模式 | launch env（非 skip 门禁） |
 | `KANBAN_DISABLE_OPENCODE` | 同上 | `"1"` 时禁用真实 opencode，回落 Fake 演示模式 | launch env（非 skip 门禁） |
 | `KANBAN_FAKE_RESUME_DELAY_MS` | `apps/desktop/e2e/resume-banner.spec.ts`、`apps/desktop/e2e/stage4-acceptance-screenshots.spec.ts` | Fake resume 延迟毫秒数（整机 Playwright 观察「恢复中」态）；经 `packages/cli-host/src/host/desktop-adapters.ts` 消费，env 逐级继承到 utilityProcess worker | launch env（非 skip 门禁） |
@@ -79,7 +79,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | `KANBAN_TEST_CLI_STATUS_JSON` | `apps/desktop/e2e/cli-status.spec.ts`（#80 菜单禁用态流程）；Main 侧 `electron/main/cli-status-service.ts` | 指向 `{codex,claude,opencode}` 布尔种子 JSON：`cli:status` 探测直接按种子应答且每次重读（改写文件即探测翻转，驱动「装完重开菜单恢复」整机用例）；无种子走真实 exe 解析链（`KANBAN_DISABLE_*` 回落 Fake 时菜单不灰置） | launch env（非 skip 门禁） |
 | `KANBAN_E2E_DEBUG` | cli-host 四件套内的调试日志 | 非空时向 stderr 输出调试日志 | 调试开关（非门禁） |
 | `KANBAN_CODEX_MODEL` | cli-host codex 模型解析链（`packages/cli-host/src/codex/model-probe.ts`） | 逗号分隔模型白名单，按序真实试探，首个可用即用；全败报错**不回退**（跳过磁盘缓存/rollout/model/list；命中不落盘缓存） | 成本开关（非门禁） |
-| `KANBAN_UPDATE_SCREENSHOTS` | `apps/desktop/e2e/helpers/acceptance-artifacts.ts`（10 个验收 spec 的截图与 real-evidence 制品） | `=== "1"` 才把截图/JSON/TXT 写回 `docs/acceptance/`；默认写 `test-results/acceptance/`（.gitignore 已忽略），避免每次跑 e2e 污染共享工作树；提交归档时另需 `KANBAN_ALLOW_ARCHIVE_PNG=1` 过 `check:gates` | 制品写入开关（非门禁） |
+| `KANBAN_UPDATE_SCREENSHOTS` | `apps/desktop/e2e/helpers/acceptance-artifacts.ts`（12 个验收 spec 的截图与 real-evidence 制品） | `=== "1"` 才把截图/JSON/TXT 写回 `docs/acceptance/`；默认写 `test-results/acceptance/`（.gitignore 已忽略），避免每次跑 e2e 污染共享工作树；提交归档时另需 `KANBAN_ALLOW_ARCHIVE_PNG=1` 过 `check:gates` | 制品写入开关（非门禁） |
 | `KANBAN_E2E_NO_FOCUS` | `apps/desktop/playwright.config.ts`（默认设 1）→ `electron/main/index.ts` ready-to-show 消费 | `"1"` 时被测主窗口 `showInactive()` 显示但不激活（不抢前台输入焦点；截图与 DOM 合成事件不受影响）；设 `0` 恢复正常 `show()`。本机默认经隐藏桌面运行（见「整机 e2e 后台运行」），窗口本就不会出现在用户桌面上，该开关只在前台运行时（关闭隐藏桌面 / CI / 非 Windows）可观察 | launch env（非门禁，E2E 免打扰开关） |
 | `KANBAN_E2E_BACKGROUND` | `scripts/e2e-background.mjs`（`test:e2e` / `test:e2e:no-build` 的唯一入口） | `="0"` 时关闭隐藏桌面：命令直接在当前桌面前台运行并打印一行原因；未设或其它值时本机 Windows 默认经隐藏桌面运行（CI 与非 Windows 恒为直接运行；已在非输入桌面时不嵌套） | launch env（非 skip 门禁，E2E 免打扰开关） |
 | `KANBAN_ALLOW_ARCHIVE_PNG` | `scripts/check-gates.mjs` | `=== "1"` 才允许本次提交带入 `docs/acceptance/*.png` 变更 | 提交门禁逃生口 |
@@ -95,7 +95,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 真实模型 / 真实 Magpie 有费用，Pi 运行时（`packages/cli-host/src/pi/`）的 A / B / C 类验证一律走**进程内可控网关**，不碰真实模型：
 
 - 位置与导入：`@kanban/cli-host/testing`（源码 `packages/cli-host/src/testing/`，子路径独立于包主入口——主入口含 `import.meta`，Playwright 的 CJS 转译不兼容）。A / B 类在 vitest 里直接 `import`；Playwright spec 在**测试进程里** `import` 并 `startTestGateway()`，再把 `baseUrl` 经 launch env `KANBAN_TEST_GATEWAY_URL` 交给应用，不需要单独的进程或脚本。
-- 协议：Magpie 本机网关里 Pi 默认使用的那一组，URL 布局与真实网关一致（`GET /api/hello`、`GET /v1/models[/{id}]`、`POST /v1/chat/completions` 流式 SSE 含 tool_calls 与非流式 JSON）；端口随机、只听 `127.0.0.1`。从它切到真实 Magpie 只差 base URL 与 key。
+- 协议：Magpie 本机网关里 Pi 默认使用的那一组，URL 布局与真实网关一致（`GET /api/hello`、`GET /v1/models[/{id}]`、`POST /v1/chat/completions` 流式 SSE 含 tool_calls 与非流式 JSON）；端口随机、只听 `127.0.0.1`。从它切到真实 Magpie 只差 base URL 与 key。需要模拟「网关在同一地址关闭后重启」时用 `port` 选项指定端口（#100 的重启恢复验收）。
 - 场景：目录由调用方给定（可用模型 / 空目录 / 资料不足 / 路由组条目），对话由 `ChatScript` 按请求决定——预设 `textStream`、`toolCallThenText`、`httpError`、`streamBreak`、`hangUntilReleased`、`scriptSequence`；流里必带 `finish_reason`（Pi 否则报错）。
 - 断言原料：`gw.requests()` 记录每个入站请求（方法、路径、头部、请求体、`model`），辅助端点 `GET /__requests`、`POST /__reset`、`POST /__release`（释放挂起流）。典型断言：「只请求了网关」「`model` 等于所选完整 ID」「一次 prompt 恰一次对话请求」。
 
@@ -106,7 +106,7 @@ Playwright（`apps/desktop/playwright.config.ts`）：testDir `./e2e`，workers 
 | 级别 | 命令 | 实际展开 | 跑什么 |
 |---|---|---|---|
 | 根 | `pnpm test` | `pnpm -r test` | 5 包 vitest 全量：A 类执行，B 类显示 skipped |
-| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 29 spec / 83 用例（先 electron-vite build，再经隐藏桌面启动器跑 playwright test，见「整机 e2e 后台运行」；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
+| 根 | `pnpm test:e2e` | `pnpm --filter @kanban/desktop test:e2e` | **C 类**：Playwright 30 spec / 86 用例（先 electron-vite build，再经隐藏桌面启动器跑 playwright test，见「整机 e2e 后台运行」；`KANBAN_REAL_E2E=1` 才含 real 两个 spec；`KANBAN_PACKAGED_EXE=<exe>` 才含打包产物 gated spec） |
 | 根 | `pnpm test:e2e:no-build` | `pnpm --filter @kanban/desktop test:e2e:no-build` | **C 类增量**：跳过 build 跑上次构建产物（同样经隐藏桌面启动器），支持 spec 文件名/`-g` 用例名过滤（日常迭代跑子集，收尾验收再全量） |
 | 根 | `pnpm typecheck` | `pnpm -r typecheck` | 各包 `tsc --noEmit`（含 tests/ 目录） |
 | 根 | `pnpm lint` | `oxlint apps packages` | oxlint（范围含新 tests/ 目录） |
@@ -199,6 +199,8 @@ include 均已通配（`packages/cli-host/vitest.config.ts`、`apps/desktop/vite
 | renderer `DetailPanel.test.tsx` 的 `afterEach` 裸 `rmSync(tmpRoot)` 并行负载下 `ENOTEMPTY`（同类裸清理 5 个文件 23 处） | 被测代码的尾随异步写入 / 尚未释放的文件句柄与删除相撞；Node `rmSync` 内置 `maxRetries` 只重试目录删除、不覆盖文件占用（独占锁下实测立即 EPERM），裸 `rmSync` 一次失败即判红 | 新增 `apps/desktop/tests/rm-tmp-dir.ts`（`rmTmpDir`：同步重试 10×150ms，耗尽告警放行）并替换 23 处裸 `rmSync`（0439a4f）；复现条件 = 多 worktree 并行跑 vitest 的负载窗口。系统 Temp 历史遗留的 `kb-*` 目录不在本票批量清理（用户目录），止住增量即可。node project 侧（`electron/main`、`tests`）的同类裸清理与 spec 私有 `rmBestEffort` 在 #112 一并换掉（f430ae2、98af4ff） |
 | `packages/cli-host` 并行全量 `pnpm test` 负载下 4 个用例超时假红（2026-12-03：`one-shot` stdin 注入、`codex-adapter` S2 输出文件缺失、`host/cli-host` runOnce log 透传，均撞 vitest 默认 5s；`pi/load-sdk` 真实 SDK 加载撞 30s） | 同机其它 worktree 的 pre-commit / 整机 e2e 并发造成的机器负载；cli-host 沿用 vitest 默认超时（desktop node project 已放宽到 20s）。断言面与当次改动无交集 | 未改代码：`--no-file-parallelism` 串行复跑全绿，负载回落后的并行全量复跑全绿；复现条件 = 并行负载窗口 |
 | `packages/memory/src/summary.test.ts` 的 `afterAll` 裸 `rmSync(roots)`：`db.close()` 后立即删临时根目录撞 `ENOTEMPTY`，14 条用例本身全部通过却随钩子失败被判红（2026-12-03，机器外部负载 CPU 100% 时出现 1 次） | 与 renderer `DetailPanel.test.tsx` 同类：内核待删句柄仍占目录，裸 `rmSync` 一次失败即抛，并中断其后同批目录的清理 | 未改代码（`packages/*` 存量裸清理归 #113，待 #107 之后统一换成重试式 helper）；`--no-file-parallelism` 串行复跑全绿；复现条件 = 负载窗口 |
+| renderer `DetailPanel.test.tsx`「uncertain 提示条 + 确认当前阶段」`afterEach` 清理报 `ENOTEMPTY`（2026-12-02，#100 实施期间的 pre-commit） | 机器负载下的 Windows 临时目录删除竞态：断言已全部通过，挂在 `rmSync(tmpRoot, { recursive: true, force: true })`；同类裸 `rmSync` 清理在 renderer 测试里共 23 处（`ChatWorkspace.test.tsx` 12、`MemoryWorkspace.test.tsx` 5、`KanbanWorkspace.test.tsx` 4、`DetailPanel` / `RelatedSessionsArea` 各 1），与首个台账行同一类根因但 renderer 侧未加清理重试 | 串行复跑 8 过（该用例 790ms），非产品缺陷、与当次改动无交集；未改代码，由调度员登记 issue（统一补 best-effort 删除 helper）；复现条件=多 worktree 并行负载窗口 |
+| `KanbanWorkspace.test.tsx`「注册项目后：入口右侧显示当前项目名指示」5s 超时，并级联到同文件下一条用例（渲染前查询得空 `<body />`）；`session-lifecycle.test.ts` `afterEach` `rmSync` 报 `ENOTEMPTY`（2026-12-03，#100 收尾提交的 pre-commit 全量并行） | 负载型：renderer project 仍是默认 5s 超时（bae1b3d 只放宽了 node project），该轮 jsdom 环境创建占全程一半；node 侧这个文件的裸 `rmSync` 不在 bae1b3d 的清理重试覆盖内——两类都与首个台账行同源 | 串行复跑 44 过（超时用例 791ms），断言零失败、与当次暂存改动无交集；未改代码，并入上一行的清理 helper issue；复现条件=多 worktree 并行负载窗口 |
 
 新发现时追加一行并注明复现条件；连续全绿才标记「已收敛」，仍要保留根因记录。
 

@@ -28,5 +28,22 @@ V1 通过各 CLI 执行聊天并读取各自的会话历史。对残留进程的
 - **已接受的实现限制**
   - shortcut: 首版不做上下文压缩；复查触发条件：用户实际遇到上下文溢出失败（长会话上下文超限会以明确失败结束，需开新会话）
   - shortcut: #107 前不在 Worker 进程级清理凭据 / 代理环境变量（现有三 CLI 路径依赖它们）；Pi 的模型去向由构造保证（显式模型 + 内存凭据 + 不读 ~/.pi），Worker 只覆盖 `PI_CODING_AGENT_DIR` 与 `PI_OFFLINE` 两个 Pi 专属变量兜底；复查触发条件：#107 删除原生适配后改为进程级清理
-  - shortcut: Pi 会话的跨重启恢复、Skill、一次性标题摘要、双视角转录在 #99 为显式占位（`resume` 明确报未接通，其余返回空 / null）；复查触发条件：#100 / #103 / #104 交付
+  - shortcut: Pi 会话的 Skill、一次性标题摘要在 #99 为显式占位（`listCommands` 恒空、`summarizeTitle` 恒 null）；跨重启恢复与双视角转录的占位已由 #100 交付（见下节）；复查触发条件：#103 / #104 交付
 - **取代 / 更新关系**：ADR 0001 的隔离 Worker 决定沿用不变；本 ADR 对 ADR 0003（标题摘要来源）与 ADR 0004（命令注册来源）的改写随 #103 / #104 落地时在此记录。
+
+## 实施记录（#100，2026-12-02）
+
+> 依据 spec #98 的 ID01 / ID02、US03 / US08 / US09，调度员裁决（P5 / P9 / P10）与「三种时序」实证；证据见 `docs/acceptance/pi-session/ACCEPTANCE.md`。
+
+- **登记先于一切（ID01）**：Pi 会话创建阶段不发任何事件，第一条事件来自应用生命周期登记（`sessions` 落库）之后的发送；事件泵在 `engine.process` 之前有登记守卫（`SessionStore.hasRegistered`）——未登记、已删除、已归档会话的 Skill 观察不进证据链（运行时事件的「创建窗口期放行」语义不变）。
+- **Pi 进 tracker 来源词表**：需求卡入口创建的 Pi 会话要落关联事件（`link`），事件的 `cli` 取自 `TRACKER_CLI_BY_APP`；该映射此前按 `string` 键入、没有 `pi`，#99 把 `pi` 加进 `CliKind` 时编译器带不出这一处，结果以 `cli=null` 落事件被 tracker 拒绝（会话已建成、关联失败）。#100 起 tracker `CLIS` 与 `trackerCliSchema` 增 `pi`（词表只增不删），`TRACKER_CLI_BY_APP` 改为按 `CliKind | "pty"` 键完备（`CliKind` 再扩员即编译错）。
+- **「已接受 / 已落盘」判定点**：`sendTurn` 的「已提交」= 运行时已接受（`prompt()` 的 `preflightResult("started")`）且用户消息已落盘（该用户消息 `message_end` 之后；SDK 在此刻同步写入会话文件，文件只在首条 user / assistant 消息落盘时创建）。SDK 先持久化用户消息、再发首个模型请求，所以「会话文件不存在」⇒ 首条未被接受且尚未发出任何模型请求。判定实现在 `packages/cli-host/src/pi/prompt-acceptance.ts`。
+- **首条回执丢失不重跑（ID01）**：`sendTurn` 以非 `AdapterError` 失败（= 回执不可信，典型是 Worker 在登记后、IPC 响应前死亡）时，Main 按已登记身份查 Pi 会话文件是否存在（`SessionProcesses.hasPersistedHistory`；生产装配 `createHostedSessionProcesses`）——存在则保留登记行并置断开（恢复入口可读回历史），不回滚、不重发；不存在、或 adapter 明确拒绝（`AdapterError` = 未接受）则沿用「终止 + 删行」回滚，不留空壳会话。
+- **Pi 会话目录与身份（细化 D-04）**：历史文件 = `<userData>/pi-sessions/<ISO 时间戳（: 与 . 换成 -）>_<Pi 会话 id>.jsonl`，`nativeSessionId` = Pi 会话 id = `toPiSessionId(应用会话 id)`；定位规则单源在 `packages/cli-host/src/pi/session-file.ts`（Main 的落盘探针与 Worker 的历史读回共用），读回时校验会话头 id 与登记身份一致。
+- **只读查看历史（US09，P10）**：`packages/cli-host/src/pi/session-history.ts` 自己读文件，用 SDK 纯函数 `parseSessionEntries` + `buildSessionProjection` 取活动分支，投影为现有 `ChatEvent`（助手文本 / 工具卡，`seq` 从 1 起单调、合并键由条目 id 派生）与 `TranscriptEvent`（user / assistant 双视角，经验提取用）；不对历史调用 `SessionManager.open()`，旧版本文件只在内存里按 SDK 迁移规则升级。读不回按具体原因拒绝：文件不存在 / 不是有效会话文件（空文件、缺会话头、身份不一致）/ 版本高于当前支持 / 无法读取——不返回空历史冒充。渲染端：断开的 Pi 会话被选中即自动只读读回（只发 `session:readHistory`，不启动 Agent、不调模型），「恢复会话」只重连、不重读历史。
+- **恢复（US09）**：`resume` 以 `SessionManager.open` 续接同一会话文件（Pi 继续作为唯一写者往后追加），seq 接在只读投影之后；模型取已登记的选择（`AdoptSessionInput.model`，#101 接 DB 列），否则取会话文件记录的最后一次 `model_change`；网关不可用 / 模型已不可用 / 历史读不回时明确拒绝，不回退到别的模型。重启收养（`adoptSession`）只登记断开态，不自动重发任何消息；没有结果的工具调用由 SDK 在下一次请求里补「No result provided」，不重新执行。
+- **Worker 失联（ID02，US08）**：Main 侧 `worker-loss` 把未归档、非断开的结构化会话统一置 `disconnected` 并经 `session:event`（新增 `disconnected` 成员）通知渲染端（恢复入口 = 断开态）；`CliHostClient` 为每代 Worker 编号，已退出代次迟到的 event / log / 响应一律丢弃；失联后的下一条命令按需重建 Worker——重建前先等上一代的 Job 残留终止完成（新旧 Worker 进同一个命名 Job，迟到的终止会把新 Worker 一并杀掉），重建后先把未归档会话重新收养为断开态再投递命令；全量 `dispose` 在 Worker 已退出时立即完成，退出序列不再挂在已死进程上。渲染端按 DB 行状态登记恢复会话（应用重启后 Main 已收养为断开态；渲染端单独重载时在线会话不再被误显示为断开）。
+- **已接受的实现限制**
+  - shortcut: 只读历史不显示用户消息——历史投影沿用 ChatEvent 13 成员冻结契约（ADR 0003，无 user 成员），读回的时间线只有助手 / 工具条目，用户提问只在 `TranscriptEvent`（经验提取）里可见；在线期间本地回显的用户气泡不受影响；复查触发条件：用户反馈重启后的历史视图缺少自己的提问，或 ADR 0003 的 ChatEvent 契约重开
+  - shortcut: 删除会话不清理其专用历史文件（沿用「删除会话不删原生历史文件」的既有语义）；复查触发条件：专用目录体积成为问题
+  - shortcut: 所选模型已不在目录时，断开的 Pi 会话无法恢复也无法重选模型（`session:setModel` 对断开会话拒绝）——会话级模型持久化与断开态重选归 #101；复查触发条件：#101 交付

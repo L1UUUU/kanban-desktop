@@ -521,6 +521,7 @@ describe("link 拒绝原因直达呈现（三类，#20）", () => {
     skillConflicts: [],
     skillConflictDismissed: false,
     resumeState: { phase: "idle" },
+    historyState: null,
   });
 
   const card = {

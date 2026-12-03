@@ -1,12 +1,13 @@
 // 用途：session-lifecycle 密封测试（issue #70 C2，A 类）—— 归档/取消归档/删除三编排的顺序与幂等/中止语义、SessionProcesses seam 分派（真 SQLite tmp 直连 store + fake procs + 固定时钟）；#60×#62 墓碑复活语义经 remove+重插钉住；arch C12 起 create 侧编排直测（成功路径/失败回滚走「终止+删行」尾部/标题派生条件）
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { AdapterError, type AdoptSessionInput, type CreateSessionInput } from "@kanban/cli-host";
+import { AdapterError, FakeAdapter, resolvePiPaths, type AdoptSessionInput, type CliAdapter, type CreateSessionInput } from "@kanban/cli-host";
+import type { CliKind } from "@kanban/ipc-schema";
 import { openDatabase, type SqliteDb } from "./db";
 import { SessionStore, type SessionRecord } from "./session-store";
-import { createSessionLifecycle, type SessionProcesses } from "./session-lifecycle";
+import { createAdapterSessionProcesses, createHostedSessionProcesses, createSessionLifecycle, type SessionProcesses } from "./session-lifecycle";
 import type { LogFn, LogLevel } from "./logger";
 import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
@@ -59,6 +60,8 @@ function makeProcs(
     sendFirst?: number;
     sendPlainError?: boolean;
     spawnFirst?: number;
+    /** 持久历史探针回报「首条已落盘」（模拟 Worker 在首条落盘后、回执到达前死亡） */
+    persistedHistory?: boolean;
   } = {},
 ) {
   const calls: string[] = [];
@@ -114,6 +117,8 @@ function makeProcs(
             adopted.push(input);
             if (fails.adopt) throw new Error("登记失败（注入）");
           },
+    // #100 持久历史探针：按注入回报（缺省 = 无持久历史 → 未落盘）
+    hasPersistedHistory: () => fails.persistedHistory === true,
     // arch C11 全量形态：lifecycle 编排不消费（退出序列专用），fake 仅记录保持接口完整
     disposeAll: async () => {
       calls.push("dispose-all");
@@ -461,5 +466,57 @@ describe("onTerminalEvent PTY 终端事件写入口（#58/#62，#70 Step3）", (
     sessions.insert(makeRecord({ ...tty("tty-retry"), status: "idle" })); // 渲染端同 id 重试重建占位行
     expect(lifecycle.onTerminalEvent("tty-retry", "started")).toBe(true); // 重建即活终端，迟到守卫不再命中
     expect(sessions.get("tty-retry")).toMatchObject({ status: "idle" });
+  });
+});
+
+// ========== #100 首条消息回执丢失（ID01：首条已落盘读回已有记录、禁止重跑） ==========
+describe("首条消息回执丢失（#100 / ID01）", () => {
+  const create = (lifecycle: ReturnType<typeof makeLifecycle>["lifecycle"], cli: CliKind = "pi") =>
+    lifecycle.createStructuredSession({ cli, cwd: "C:\repo", projectId: "p-1", model: "fake/model-a", firstMessage: "首条" });
+
+  it("sendTurn 以非 AdapterError 失败（Worker 在登记后、IPC 响应前死亡）且首条已落盘：保留登记行、置 disconnected、返回 ok；不终止、不删行、不重发", async () => {
+    const { sessions, calls, logs, lifecycle } = makeLifecycle({ sendFirst: 1, sendPlainError: true, persistedHistory: true });
+    const r = await create(lifecycle);
+    expect(r).toMatchObject({ ok: true, sessionId: "s-1" });
+    expect(sessions.get("s-1")).toMatchObject({ id: "s-1", cli: "pi", nativeSessionId: "native-1", status: "disconnected" });
+    expect(calls).not.toContain("terminate:s-1:structured");
+    expect(calls.filter((c) => c.startsWith("send:"))).toHaveLength(1); // 恰发送一次：不重跑
+    expect(logs.entries.some((e) => e.message.includes("保留会话记录"))).toBe(true);
+  });
+
+  it("回执丢失但首条未落盘：按既有语义回滚（受控终止 → 删行 → 错误形状带 rolledBackSessionId）——不留空壳会话", async () => {
+    const { sessions, calls, lifecycle } = makeLifecycle({ sendFirst: 1, sendPlainError: true, persistedHistory: false });
+    const r = await create(lifecycle);
+    expect(r).toMatchObject({ ok: false, error: { code: "E_INTERNAL", message: "boom（注入）", rolledBackSessionId: "s-1" } });
+    expect(sessions.get("s-1")).toBeNull();
+    expect(calls).toContain("terminate:s-1:structured");
+  });
+
+  it("adapter 明确拒绝（AdapterError = 运行时未接受）：即使探针回报已落盘也回滚——未接受即未落盘", async () => {
+    const { sessions, lifecycle } = makeLifecycle({ sendFirst: 1, persistedHistory: true });
+    const r = await create(lifecycle);
+    expect(r).toMatchObject({ ok: false, error: { code: "E_INTERNAL", rolledBackSessionId: "s-1" } });
+    expect(sessions.get("s-1")).toBeNull();
+  });
+});
+
+describe("createHostedSessionProcesses 持久历史探针（#100 / ID01）", () => {
+  it("Pi 会话在专用目录有会话文件 → 已落盘；没有文件 / 非 Pi 运行时 / 无 nativeSessionId → 未落盘", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "kb-probe-"));
+    const sessionsDir = resolvePiPaths(tmp).sessionsDir;
+    mkdirSync(sessionsDir, { recursive: true });
+    writeFileSync(join(sessionsDir, "2026-12-02T10-00-00-000Z_s-with-file.jsonl"), "", "utf8");
+    const procs = createHostedSessionProcesses(new FakeAdapter() as unknown as CliAdapter, { spawn: () => ({ ok: true, label: "pwsh", shell: "pwsh", cwd: "C:\\" }), write: () => ({ ok: true }), kill: () => undefined, killAll: () => undefined }, tmp);
+    try {
+      expect(procs.hasPersistedHistory({ id: "a", cli: "pi", nativeSessionId: "s-with-file" })).toBe(true);
+      expect(procs.hasPersistedHistory({ id: "b", cli: "pi", nativeSessionId: "s-no-file" })).toBe(false);
+      expect(procs.hasPersistedHistory({ id: "c", cli: "pi", nativeSessionId: null })).toBe(false);
+      expect(procs.hasPersistedHistory({ id: "d", cli: "claude", nativeSessionId: "s-with-file" })).toBe(false);
+      // 通用分派（无探针）恒未落盘
+      const generic = createAdapterSessionProcesses(new FakeAdapter() as unknown as CliAdapter, { spawn: () => ({ ok: true, label: "pwsh", shell: "pwsh", cwd: "C:\\" }), write: () => ({ ok: true }), kill: () => undefined, killAll: () => undefined });
+      expect(generic.hasPersistedHistory({ id: "a", cli: "pi", nativeSessionId: "s-with-file" })).toBe(false);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

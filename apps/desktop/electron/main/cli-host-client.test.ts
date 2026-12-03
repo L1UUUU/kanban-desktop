@@ -13,7 +13,15 @@ vi.mock("electron", () => ({
 // Job guard 断言用：若替身形态误拉起 guard，spawn 可观察（真实 child_process 不在本测试图内使用）
 vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
 
+import { AdapterError } from "@kanban/cli-host";
+import type { AdapterEvent } from "@kanban/ipc-schema";
+import { TrackerEngine } from "@kanban/tracker";
 import { spawn } from "node:child_process";
+import { createAdapterEventHandler } from "./adapter-events";
+import { openDatabase } from "./db";
+import { createShutdownOrchestrator } from "./shutdown";
+import { SessionStore } from "./session-store";
+import { createAdapterSessionProcesses } from "./session-lifecycle";
 import { buildWorkerEnv, CliHostClient, type UtilityProcessLike } from "./cli-host-client";
 
 /** 记录型替身 proc：捕获 postMessage/kill 与 message/exit/spawn 监听器，供测试按消息协议驱动 */
@@ -262,5 +270,241 @@ describe("CliHostClient worker 退出处置（#54 spec #52 F 节 M2）", () => {
     b.proc.emitExit(1);
     await new Promise((r) => setTimeout(r, 20));
     expect(jobTerminator).not.toHaveBeenCalled();
+  });
+});
+
+describe("CliHostClient Worker 失联与代次（#100 / ID02）", () => {
+  /** 多代次工作台：fork 按序返回 procs 里的替身（不足时补新替身）；收集 onWorkerExit / onWorkerStart / onWorkerLog 调用 */
+  function multiBench(extra: { fullDisposeWaitMs?: number } = {}) {
+    const procs: FakeProc[] = [];
+    const exits: Array<{ code: number; signal: string | null }> = [];
+    const starts: number[] = [];
+    const workerLogs: string[] = [];
+    const client = new CliHostClient({
+      workerPath: "unused-with-fake-fork",
+      dataDir: "unused",
+      ...(extra.fullDisposeWaitMs !== undefined ? { fullDisposeWaitMs: extra.fullDisposeWaitMs } : {}),
+      fork: () => {
+        const proc = new FakeProc();
+        procs.push(proc);
+        return proc;
+      },
+      onWorkerExit: (info) => exits.push({ code: info.code, signal: info.signal ?? null }),
+      onWorkerStart: (generation) => {
+        starts.push(generation);
+      },
+      onWorkerLog: (_kind, detail) => workerLogs.push(detail),
+    });
+    return { client, procs, exits, starts, workerLogs, proc: () => procs.at(-1)! };
+  }
+
+  /** 替身 worker 应答一条命令（按 posted 的最后一条回 ok） */
+  function replyOk(proc: FakeProc, result: unknown = undefined): void {
+    const posted = proc.posted.at(-1) as { id: number };
+    proc.emitWorkerMessage({ id: posted.id, ok: true, result });
+  }
+
+  it("意外退出通知 Main（onWorkerExit 带退出码 / 信号），且先于在途命令的 reject；预期停机不通知", async () => {
+    const b = multiBench();
+    const exitsSeenAtReject: number[] = [];
+    const pending = b.client.readHistory("s1").catch(() => {
+      exitsSeenAtReject.push(b.exits.length);
+      return null;
+    });
+    b.proc().emitExit(1, null);
+    await pending;
+    expect(b.exits).toEqual([{ code: 1, signal: null }]);
+    expect(exitsSeenAtReject).toEqual([1]); // Main 已先于命令 reject 得知失联（可先把受影响会话置断开，再让编排处理回执丢失）
+
+    const b2 = multiBench({ fullDisposeWaitMs: 10 });
+    await b2.client.dispose();
+    b2.proc().emitExit(0);
+    expect(b2.exits).toEqual([]);
+  });
+
+  it("失联后旧代次迟到的消息一律丢弃：事件不进订阅者、日志不进 onWorkerLog（失联前的消息照常）", () => {
+    const b = multiBench();
+    const events: unknown[] = [];
+    b.client.subscribe((e) => events.push(e));
+    // 失联前：事件与日志照常送达
+    b.proc().emitWorkerMessage({ event: { type: "session_status", sessionId: "s1", seq: 1, at: "x", status: "idle" } });
+    b.proc().emitWorkerMessage({ log: { kind: "stderr", detail: "before exit" } });
+    b.proc().emitExit(1);
+    // 迟到：杀之前已排队的增量 / 审批请求 / 日志
+    b.proc().emitWorkerMessage({ event: { type: "message_delta", sessionId: "s1", seq: 9, at: "x", itemId: "m", partId: "text", delta: "late" } });
+    b.proc().emitWorkerMessage({ event: { type: "approval_requested", sessionId: "s1", seq: 10, at: "x", requestId: "r", itemId: "t", command: "c", suggestions: [] } });
+    b.proc().emitWorkerMessage({ log: { kind: "stderr", detail: "late log" } });
+    expect(events).toEqual([{ type: "session_status", sessionId: "s1", seq: 1, at: "x", status: "idle" }]);
+    expect(b.workerLogs).toEqual(["before exit"]);
+  });
+
+  it("失效 Worker 迟到的 Skill 观察不进证据链：已登记会话（登记守卫会放行）在 Worker 失联后发来的 verified 观察经代次守卫丢弃——不进 tracker、不转发 renderer", () => {
+    const b = multiBench();
+    const db = openDatabase(":memory:");
+    const sessions = new SessionStore(db);
+    sessions.insert({ id: "s-reg", kind: "structured", cli: "codex", nativeSessionId: null, projectId: null, title: "t", cwd: "C:\\repo", permMode: "auto", lastActiveAt: null, archivedAt: null });
+    const engine = new TrackerEngine(db);
+    engine.restore();
+    const forwarded: AdapterEvent[] = [];
+    b.client.subscribe(createAdapterEventHandler({ sessions, engine, send: (e) => forwarded.push(e) }));
+    const observation = (eventId: string): AdapterEvent => ({
+      eventId,
+      kind: "skill",
+      sessionId: "s-reg",
+      cli: "codex",
+      skill: "design-feature",
+      stage: null,
+      requirementId: null,
+      occurredAt: "2026-12-02T10:00:00.000Z",
+      receivedAt: "2026-12-02T10:00:00.000Z",
+      seq: 1,
+      evidenceLevel: "verified",
+      source: "hook-test",
+    });
+    // 失联前：已登记会话的观察照常进证据链并转发
+    b.proc().emitWorkerMessage({ event: observation("sk-before") });
+    expect(engine.store.snapshotTables().stageEventCount).toBe(1);
+    b.proc().emitExit(1);
+    // 迟到：杀之前已排队的 Skill 观察（Worker 已死，这个回合不可能再被确认）
+    b.proc().emitWorkerMessage({ event: observation("sk-late") });
+    expect(engine.store.snapshotTables().stageEventCount).toBe(1); // 不进证据链
+    expect(forwarded.map((e) => (e as { eventId: string }).eventId)).toEqual(["sk-before"]);
+    db.close();
+  });
+
+  it("失联后下一条命令按需重建 Worker（新代次）：先等 onWorkerStart（Main 借此重新收养会话）再投递命令；命令发到新进程，旧进程不再被写入", async () => {
+    const b = multiBench();
+    const old = b.proc();
+    old.emitExit(1);
+    const postedToOld = old.posted.length;
+
+    const p = b.client.readHistory("s1");
+    await vi.waitFor(() => expect(b.procs).toHaveLength(2));
+    await vi.waitFor(() => expect(b.starts).toEqual([2]));
+    // 重建后才投递：命令在新进程上，旧进程没有新报文
+    const fresh = b.proc();
+    expect(fresh).not.toBe(old);
+    expect(old.posted).toHaveLength(postedToOld);
+    await vi.waitFor(() => expect(fresh.posted).toHaveLength(1));
+    replyOk(fresh, []);
+    await expect(p).resolves.toEqual([]);
+  });
+
+  it("重建后旧代次再发来消息（事件 / 响应）：仍丢弃，不串代；新代次的事件正常送达", async () => {
+    const b = multiBench();
+    const events: unknown[] = [];
+    b.client.subscribe((e) => events.push(e));
+    const old = b.proc();
+    old.emitExit(1);
+    const p = b.client.readHistory("s1");
+    await vi.waitFor(() => expect(b.proc().posted).toHaveLength(1));
+    old.emitWorkerMessage({ event: { type: "session_status", sessionId: "s1", seq: 1, at: "x", status: "idle" } });
+    const posted = b.proc().posted.at(-1) as { id: number };
+    b.proc().emitWorkerMessage({ id: posted.id, ok: true, result: [] });
+    await expect(p).resolves.toEqual([]);
+    b.proc().emitWorkerMessage({ event: { type: "session_status", sessionId: "s1", seq: 2, at: "x", status: "idle" } });
+    expect(events).toEqual([{ type: "session_status", sessionId: "s1", seq: 2, at: "x", status: "idle" }]);
+  });
+
+  it("失联后 dispose() 立即返回：不向已死进程投递停机报文、不空等超时（退出序列不挂起）", async () => {
+    const b = multiBench({ fullDisposeWaitMs: 60_000 }); // 若空等会超时失败
+    b.proc().emitExit(1);
+    const started = Date.now();
+    await b.client.dispose();
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(b.proc().posted.some((m) => (m as { shutdown?: unknown }).shutdown !== undefined)).toBe(false);
+    expect(b.procs).toHaveLength(1); // 退出序列不触发重建
+  });
+
+  it("应用退出中（全量 dispose 之后）不再重建 Worker：命令立即以「已退出」拒绝", async () => {
+    const b = multiBench({ fullDisposeWaitMs: 10 });
+    await b.client.dispose();
+    await expect(b.client.readHistory("s1")).rejects.toThrow(/已退出/);
+    expect(b.procs).toHaveLength(1);
+  });
+
+  it("重建过程中新 Worker 又退出：在途命令被拒绝（不悬挂），onWorkerExit 再次通知", async () => {
+    const b = multiBench();
+    b.proc().emitExit(1);
+    const p = b.client.readHistory("s1");
+    const rejection = expect(p).rejects.toThrow(/已退出/);
+    await vi.waitFor(() => expect(b.procs).toHaveLength(2));
+    b.proc().emitExit(1);
+    await rejection;
+    expect(b.exits).toEqual([
+      { code: 1, signal: null },
+      { code: 1, signal: null },
+    ]);
+  });
+
+  it("Worker 失联导致的拒绝不是 AdapterError（回执不可信，与 adapter 明确拒绝区分开）", async () => {
+    const b = multiBench();
+    const p = b.client.sendTurn({ sessionId: "s1", text: "x" });
+    const rejection = p.catch((err: unknown) => err);
+    b.proc().emitExit(1);
+    const err = await rejection;
+    expect(err).toBeInstanceOf(Error);
+    expect(err).not.toBeInstanceOf(AdapterError);
+  });
+});
+
+describe("失联后的退出序列（#100：Worker 被硬杀后应用常规退出不挂起）", () => {
+  it("会话已由失联处理置断开 → 退出序列不向已死 Worker 发命令、不重建 Worker、不空等；有限等待上限设得很大也能立即完成", async () => {
+    const procs: FakeProc[] = [];
+    const client = new CliHostClient({
+      workerPath: "unused-with-fake-fork",
+      dataDir: "unused",
+      fullDisposeWaitMs: 60_000, // 若空等 / 重建会超时失败
+      fork: () => {
+        const proc = new FakeProc();
+        procs.push(proc);
+        return proc;
+      },
+    });
+    const sessions = new SessionStore(openDatabase(":memory:"));
+    sessions.insert({ id: "s-1", kind: "structured", cli: "pi", nativeSessionId: "s-1", projectId: null, title: "t", cwd: "C:\\repo", permMode: "auto", lastActiveAt: null, archivedAt: null, status: "disconnected" });
+    procs[0].emitExit(1); // Worker 失联；失联处理（worker-loss）已把会话置断开
+    const postedBefore = procs[0].posted.length;
+    const procsSeam = createAdapterSessionProcesses(client, { spawn: () => ({ ok: true, label: "x", shell: "x", cwd: "x" }), write: () => ({ ok: true }), kill: () => undefined, killAll: () => undefined });
+    const shutdown = createShutdownOrchestrator({ procs: procsSeam, sessions, graceMs: 60_000, notifyShutdown: () => undefined, sleep: (ms) => new Promise((r) => setTimeout(r, ms)) });
+    const started = Date.now();
+    await shutdown.begin("test-quit");
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(procs).toHaveLength(1); // 退出序列不触发重建
+    expect(procs[0].posted).toHaveLength(postedBefore); // 没有任何命令发向已死 Worker
+  });
+});
+
+describe("重建等待 Job 残留终止（#100：新 Worker 不得被同名的 Job 终止误杀）", () => {
+  it("意外退出后 Job 终止器尚未完成时到达的命令：先等终止器完成再 fork 新 Worker（终止器完成前不重建）", async () => {
+    const procs: FakeProc[] = [];
+    let releaseTerminate!: () => void;
+    const jobTerminator = vi.fn(
+      (_jobName: string) =>
+        new Promise<boolean>((resolve) => {
+          releaseTerminate = () => resolve(true);
+        }),
+    );
+    const client = new CliHostClient({
+      workerPath: "unused-with-fake-fork",
+      dataDir: "unused",
+      jobName: "kanban-clihost-test",
+      jobTerminator,
+      fork: () => {
+        const proc = new FakeProc();
+        procs.push(proc);
+        return proc;
+      },
+    });
+    procs[0].emitExit(1); // Worker 意外退出 → Job 残留终止器（在途）+ 在途命令被拒
+    const p = client.readHistory("s1");
+    await vi.waitFor(() => expect(jobTerminator).toHaveBeenCalledTimes(1));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(procs).toHaveLength(1); // 终止器未完成：不 fork（否则新 Worker 会进入同名 Job 被一并终止）
+    releaseTerminate();
+    await vi.waitFor(() => expect(procs).toHaveLength(2));
+    await vi.waitFor(() => expect(procs[1].posted).toHaveLength(1));
+    procs[1].emitWorkerMessage({ id: (procs[1].posted[0] as { id: number }).id, ok: true, result: [] });
+    await expect(p).resolves.toEqual([]);
   });
 });

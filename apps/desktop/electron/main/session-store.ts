@@ -140,6 +140,13 @@ export class SessionStore {
     return this.deletedIds.has(id) || this.get(id)?.archivedAt != null;
   }
 
+  /** 登记守卫（#100 / ID01、ID02）：应用会话身份登记后才转发业务事件——只有「已登记（sessions 有行）、未归档、未删除」的会话返回 true；
+   *  未知 id 返回 false（与运行时事件 shouldDropEvents 的创建窗口期放行不同：业务事件只会由登记之后的发送产生，不存在窗口期） */
+  hasRegistered(id: string): boolean {
+    const row = this.get(id);
+    return row !== null && row.archivedAt == null && !this.deletedIds.has(id);
+  }
+
   /** ChatEvent 落库收口（#70 C2，事件泵唯一写入口）：迟到守卫（墓碑/归档行 → "dropped"，调用方不得转发/进 tracker）+
    *  session_status 写状态 / turn_started 写活跃时间（at 由调用方给，与原接线同取当前时刻）；其余 ChatEvent（session_error 等，#41）只吃守卫判定零写入 */
   applyEvent(ev: ChatEvent, at: string): "dropped" | "applied" {

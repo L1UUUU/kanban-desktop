@@ -6,15 +6,17 @@
 // issue #71 搭车：SessionView 族类型已 type-only 搬移 session-view.ts（单源），此处 re-export 保持既有 import 不变（过渡期）
 // arch C6：SessionView 为判别联合（kind=structured/pty），wire→view 转换单点在 session-view.ts（parseWireCli/sessionViewFromWire）
 import type { ChatEvent, CliKind, IpcRequest, IpcResult, PermMode, SessionRow, SessionStatus } from "@kanban/ipc-schema";
+import { isSessionBusy } from "@kanban/ipc-schema";
 import { createScopedLogger } from "../../lib/logger";
 import { TerminalDraftController, type OpenDraftOptions, type TerminalDraftCreated, type TerminalDraftSnapshot } from "../terminal/terminal-draft";
-import type { AssistantItem, ChatActionError, SessionView, StructuredSessionView, ToolItem } from "./session-view";
+import type { AssistantItem, ChatActionError, HistoryState, SessionView, StructuredSessionView, ToolItem } from "./session-view";
 import { blankStructuredView, parseWireCli, sessionViewFromWire } from "./session-view";
 
 export type {
   AssistantItem,
   ChatActionError,
   ChatItem,
+  HistoryState,
   PendingApproval,
   PtySessionView,
   ResumeState,
@@ -197,15 +199,20 @@ export class ChatStore {
     this.changed();
   }
 
-  /** 重启恢复：按 DB 行登记历史会话（状态统一显示断开；不激活） */
+  /**
+   * 重启恢复：按 DB 行登记历史会话（不激活）。状态以 DB 行为准——应用重启后 Main 已把会话收养为断开态；
+   * 渲染端单独重载（Main 仍在运行）时行是在线状态，不误显示为断开；状态缺失保守按断开。
+   * 断开的 Pi 会话标记「只读历史待读回」：被选中时自动读回已保存内容（#100 / US09）。
+   */
   registerRestored(row: SessionRow): void {
+    const status = row.status ?? "disconnected";
     this.sessions.set(
       row.id,
       sessionViewFromWire({
         sessionId: row.id,
         cli: row.cli,
         title: row.title ?? "历史会话",
-        status: "disconnected",
+        status,
         permMode: row.permMode ?? "auto",
         // DB 无 model 列：恢复会话模型为空（undefined），chip 显示由显示层派生默认名（不写 store，issue #77）
         model: undefined,
@@ -217,6 +224,8 @@ export class ChatStore {
         skillConflicts: [],
       }),
     );
+    const view = this.sessions.get(row.id);
+    if (view?.kind === "structured" && view.cli === "pi" && status === "disconnected") view.historyState = "unloaded";
     this.changed();
   }
 
@@ -430,11 +439,36 @@ export class ChatStore {
     this.changed();
   }
 
-  /** #42：恢复引导条进入「恢复中」（resume 发出后不可中断，D1；结构化专属——PTY 无恢复路径） */
+  /** #42：恢复引导条进入「恢复中」（resume 发出后不可中断，D1；结构化专属——PTY 无恢复路径）；同时取消尚未完成的只读历史读回（恢复后历史以实时流为准） */
   markResuming(id: string): void {
     const s = this.sessions.get(id);
     if (!s || s.kind !== "structured") return;
     s.resumeState = { phase: "resuming" };
+    s.historyState = null;
+    this.changed();
+  }
+
+  /**
+   * #100 / ID02：Main 侧判定会话已断开（Worker 失联通知，session:event disconnected）——收起流式态与运行中工具、清审批、
+   * 状态置断开并回到待恢复（恢复入口）；此前正在运行 / 等待审批的会话附退出原因到错误卡。已产生的内容保留，不自动重发。
+   */
+  markDisconnected(id: string, message: string): void {
+    const s = this.sessions.get(id);
+    if (!s || s.kind !== "structured") return;
+    const wasBusy = isSessionBusy(s.status);
+    this.finalizeLiveItems(s);
+    s.pendingApproval = null;
+    s.status = "disconnected";
+    s.resumeState = { phase: "idle" };
+    if (wasBusy) s.lastError = { code: "E_SESSION_EXIT", message };
+    this.changed();
+  }
+
+  /** #100：只读历史读回状态推进（待读回 / 读回中 / 读不回 / 已读回；结构化专属） */
+  setHistoryState(id: string, state: HistoryState): void {
+    const s = this.sessions.get(id);
+    if (!s || s.kind !== "structured") return;
+    s.historyState = state;
     this.changed();
   }
 

@@ -134,6 +134,18 @@ describe("useArchivedSessions：取消归档（session:unarchive）", () => {
     expect(result.current.error).toBeNull();
   });
 
+  it("取消归档后回到列表的是断开态（进程已在归档时终止；Main 的 unarchive 置 disconnected 并清归档标记），不是归档列表里的旧状态行", async () => {
+    // 归档列表里的行状态是归档前的快照（此处 idle）；回默认列表后须显示「已断开」+ 恢复入口
+    const { transport } = makeTransport({ results: { "session:archivedList": [{ ok: true, sessions: [R1] }], "session:unarchive": [{ ok: true }] } });
+    const restored: SessionRow[] = [];
+    const { result } = renderHook(() => useArchivedSessions(transport, (row) => restored.push(row)));
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.rows).toHaveLength(1));
+    act(() => result.current.unarchive(R1));
+    await waitFor(() => expect(restored).toHaveLength(1));
+    expect(restored[0]).toMatchObject({ id: "r1", status: "disconnected", archivedAt: null });
+  });
+
   it("失败（ok:false）：错误文案直达 message、行保留、不回调、留痕 scope=chat", async () => {
     const sink = logSink();
     try {

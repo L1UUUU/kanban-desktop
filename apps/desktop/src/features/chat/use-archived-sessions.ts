@@ -68,7 +68,9 @@ export function useArchivedSessions(
           const r = await t.invoke({ channel: "session:unarchive", sessionId: row.id });
           if (r.ok) {
             setRows((prev) => (prev ? prev.filter((x) => x.id !== row.id) : prev));
-            onRestoredRef.current?.(row);
+            // 回默认列表的是断开态：进程已在归档时终止，Main 的 unarchive 已把行置 disconnected 并清归档标记
+            //（归档列表里的行是归档前的状态快照，不能原样带回——store 按 DB 行状态登记，#100）
+            onRestoredRef.current?.({ ...row, archivedAt: null, status: "disconnected" });
           } else {
             setError({ code: r.error.code, message: `取消归档失败：${r.error.message}` });
             log.error("取消归档失败", { sessionId: row.id });

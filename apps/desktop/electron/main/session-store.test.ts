@@ -333,3 +333,19 @@ describe("isSessionBusy / isStructuredProcessAlive 谓词（arch C11 单点）",
     expect(isStructuredProcessAlive(undefined)).toBe(false);
   });
 });
+
+// ========== #100 登记守卫（ID01 / ID02） ==========
+describe("SessionStore.hasRegistered（#100 登记守卫）", () => {
+  it("已登记且未归档 = true；未知 id / 已归档 / 已删除 = false", () => {
+    const store = makeStore();
+    expect(store.hasRegistered("ghost")).toBe(false); // 未登记：业务事件不得生效
+    store.insert(makeRecord({ id: "s-live" }));
+    expect(store.hasRegistered("s-live")).toBe(true);
+    store.insert(makeRecord({ id: "s-arch" }));
+    store.archive("s-arch", "2026-12-02T08:00:00.000Z");
+    expect(store.hasRegistered("s-arch")).toBe(false);
+    store.insert(makeRecord({ id: "s-gone" }));
+    store.delete("s-gone");
+    expect(store.hasRegistered("s-gone")).toBe(false);
+  });
+});

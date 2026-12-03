@@ -45,6 +45,20 @@ export interface CliHostClientOptions {
   jobName?: string | null;
   /** Worker 意外退出后终止其 Job 内残留进程的执行器（#99：工具子进程在 Worker 单独死亡时会活到应用退出）；缺省 terminateNamedJob */
   jobTerminator?: (jobName: string) => Promise<boolean>;
+  /** Worker 意外退出（崩溃 / 被外杀）时的 Main 侧通知（#100 / ID02：失联处理——受影响会话置断开并给出恢复入口）；在在途命令被 reject 之前同步调用；预期停机不通知 */
+  onWorkerExit?: (info: WorkerExitInfo) => void;
+  /** Worker 启动 / 失联后重建完成时的回调（#100：Main 借此把未归档结构化会话重新收养为断开态，恢复入口才可用）；触发重建的那条命令等它完成后再投递 */
+  onWorkerStart?: (generation: number) => void | Promise<void>;
+}
+
+/** Worker 意外退出的描述（onWorkerExit 载荷） */
+export interface WorkerExitInfo {
+  /** 退出码 */
+  code: number;
+  /** 终止信号（无则 null） */
+  signal: string | null;
+  /** 退出的 Worker 代次（从 1 起，每次 fork 递增） */
+  generation: number;
 }
 
 /** utilityProcess 结构面（#54：真实 UtilityProcess 结构兼容；测试注入替身实现同一接口） */
@@ -62,6 +76,14 @@ export interface UtilityProcessLike {
 /** Worker Job 名（宿主 main pid 派生；e2e 的命名 Job 查询用同一规则） */
 export function jobNameForPid(mainPid: number): string {
   return `kanban-clihost-${mainPid}`;
+}
+
+/**
+ * Worker 不可用导致的命令拒绝（#100）：普通 Error 而非 AdapterError——「回执不可信，命令可能已执行」要与 adapter 的明确拒绝
+ *（AdapterError：运行时已判定未接受）区分开；首条消息的回滚判定据此决定回滚还是按已登记身份读回。
+ */
+function workerExitedError(detail: string): Error {
+  return new Error(`CliHost worker 已退出：${detail}`);
 }
 
 /**
@@ -133,6 +155,14 @@ export class CliHostClient implements CliAdapter {
   private readonly fullDisposeWaitMs: number;
   /** #54（spec #52 F 节 M2）：dispose() 起始置位——此后的 worker 退出（含超时 kill 强杀）均为预期停机，不按崩溃误报 */
   private expectingShutdown = false;
+  /** Worker 代次（每次 fork 递增）：消息只接受当前代次且 Worker 在线时的；已退出代次迟到的消息一律丢弃 */
+  private generation = 0;
+  /** 当前代次 Worker 是否在线（exit 之后为 false；下一条命令触发按需重建） */
+  private live = false;
+  /** 进行中的重建（多个并发命令共用同一次） */
+  private starting: Promise<void> | null = null;
+  /** 进行中的 Job 残留终止（Worker 意外退出后触发）；重建 Worker 前等它完成，新 Worker 才不会被同名 Job 的终止误杀 */
+  private terminating: Promise<void> | null = null;
   private readonly pending = new Map<number | string, { resolve: (v: unknown) => void; reject: (e: Error) => void; summary: string }>();
   private readonly handlers = new Set<(event: AdapterEvent) => void>();
   private readonly log: (kind: LogKind, detail: string) => void;
@@ -141,23 +171,14 @@ export class CliHostClient implements CliAdapter {
   private readonly jobName: string | null;
   private readonly jobTerminator: (jobName: string) => Promise<boolean>;
 
-  constructor(options: CliHostClientOptions) {
+  constructor(private readonly options: CliHostClientOptions) {
     this.log = options.log ?? (() => {});
     this.workerLog = options.onWorkerLog ?? (() => {});
     this.fullDisposeWaitMs = options.fullDisposeWaitMs ?? 3000;
     // Job 只绑真实 utilityProcess：注入 fork 替身时不绑（无 OS 进程、也免测试拉起 powershell），除非测试显式给定 jobName 以驱动退出收尾分支
     this.jobName = options.jobName !== undefined ? options.jobName : process.platform === "win32" && !options.fork ? jobNameForPid(process.pid) : null;
     this.jobTerminator = options.jobTerminator ?? terminateNamedJob;
-    // fork 注入 seam（#54）：缺省 env 传参 + 真实 utilityProcess（与重构前行为一致）
-    this.proc = options.fork ? options.fork(options) : forkUtilityProcess(options);
-    this.proc.on("message", (msg: unknown) => this.onMessage(msg));
-    this.proc.on("exit", (code, signal) => this.onWorkerExit(code, signal));
-    if (this.jobName && !options.fork) {
-      // Electron 44 实测：fork() 返回瞬间 pid 尚未就绪（异步 spawn），同 tick 读取会把 "-MemberPid undefined"
-      // 传给 guard → PS 参数绑定失败 exit 1，Job 布防从未生效（每次启动告警）；等 spawn 事件 pid 必就绪后再拉起
-      if (this.proc.pid !== undefined) this.attachJobGuard();
-      else this.proc.on("spawn", () => this.attachJobGuard());
-    }
+    this.proc = this.startWorker(); // fork 注入 seam（#54）：缺省 env 传参 + 真实 utilityProcess（与重构前行为一致）
   }
 
   /**
@@ -219,20 +240,25 @@ export class CliHostClient implements CliAdapter {
       await this.send({ kind: "dispose", payload: input });
       return;
     }
-    // 全量有序停机：worker 内 shutdown（停止新命令→dispose 全部 adapter→有限等待）→ 等 worker 实际退出，超时 kill 兜底（Job Object 覆盖强杀场景）
+    // 全量有序停机：worker 内 shutdown（停止新命令→dispose 全部→有限等待）→ 等 worker 实际退出，超时 kill 兜底（Job Object 覆盖强杀场景）
     this.expectingShutdown = true; // #54（spec #52 F 节 M2）：预期停机置位在先——超时后的无条件强杀非零退出不误报
+    // Worker 已退出（#100）：没有可发的停机报文、也没有可等的退出——直接完成，退出序列不挂在已死的进程上
+    if (!this.live) return;
+    const proc = this.proc;
     try {
-      this.proc.postMessage({ shutdown: { reason: "dispose" } });
+      proc.postMessage({ shutdown: { reason: "dispose" } });
       await new Promise<void>((resolve) => {
         const done = (): void => {
           clearTimeout(timer);
           resolve();
         };
         const timer = setTimeout(done, this.fullDisposeWaitMs);
-        this.proc.on("exit", done);
+        proc.on("exit", done);
       });
     } finally {
-      this.proc.kill();
+      // 停机序列之后 Worker 不再可用：不等 exit 事件到达就置为离线（kill 与 exit 事件之间到达的命令不得再投递）
+      this.live = false;
+      proc.kill();
     }
   }
 
@@ -258,18 +284,87 @@ export class CliHostClient implements CliAdapter {
   /**
    * 命令往返单入口（issue #73）：wire 报文 {kind,payload}，按 kind 返回 ReturnOf<K>（worker 回传方法返回值本身，无解包 cast）。
    * 旧 `Parameters<typeof Object>[0] extends never` 绕行 hack 随 wire 类型化删除。
+   * Worker 在线：同步投递（wire 往返的既有时序不变）；已退出：下一条命令触发按需重建，重建完成后投递；应用退出中不重建。
    */
   private send<K extends HostCommand["kind"]>(cmd: HostCommand & { kind: K }): Promise<ReturnOf<K>> {
     const id = this.nextId++;
     const p = new Promise<unknown>((resolve, reject) => {
       // #54：pending 存白名单摘要（全部命令形状经此单入口，提取不丢字段）
       this.pending.set(id, { resolve, reject, summary: summarizeCommand(cmd) });
-      this.proc.postMessage({ id, cmd });
+      if (this.live) this.proc.postMessage({ id, cmd });
+      else void this.dispatchAfterRestart(id, cmd);
     });
     return p as Promise<ReturnOf<K>>;
   }
 
-  private onMessage(msg: unknown): void {
+  /** Worker 已退出时的投递：等按需重建完成（含 Main 的会话重新收养）后再发；退出中 / 重建中又退出 → 以「已退出」拒绝 */
+  private async dispatchAfterRestart(id: number, cmd: HostCommand): Promise<void> {
+    if (!this.expectingShutdown) {
+      try {
+        await this.ensureWorker();
+      } catch (err) {
+        this.rejectCommand(id, err instanceof Error ? err : new Error(String(err)));
+        return;
+      }
+    }
+    if (!this.live) {
+      this.rejectCommand(id, workerExitedError("应用正在退出或重建后再次退出"));
+      return;
+    }
+    this.proc.postMessage({ id, cmd });
+  }
+
+  /**
+   * 按需重建 Worker（#100）：并发命令共用同一次。fork 之前先等上一代 Worker 的 Job 残留终止完成——新旧 Worker 进同一个命名 Job，
+   * 终止器（异步的 PowerShell）迟到时会把刚起来的新 Worker 一并杀掉；新代次启动后先等 Main 的 onWorkerStart（会话重新收养），
+   * 完成前不投递触发重建的命令。
+   */
+  private ensureWorker(): Promise<void> {
+    if (!this.starting) {
+      this.starting = Promise.resolve()
+        .then(async () => {
+          if (this.terminating) {
+            await this.terminating;
+            this.terminating = null;
+          }
+          this.startWorker();
+          await this.options.onWorkerStart?.(this.generation);
+        })
+        .finally(() => {
+          this.starting = null;
+        });
+    }
+    return this.starting;
+  }
+
+  /** fork 一代新 Worker 并接线：消息与退出监听绑定代次（旧代次的消息一律丢弃）；真实 utilityProcess 另绑 Job guard */
+  private startWorker(): UtilityProcessLike {
+    const generation = ++this.generation;
+    const proc = this.options.fork ? this.options.fork(this.options) : forkUtilityProcess(this.options);
+    this.proc = proc;
+    this.live = true;
+    proc.on("message", (msg: unknown) => this.onMessage(generation, msg));
+    proc.on("exit", (code, signal) => this.onWorkerExit(generation, code, signal));
+    if (this.jobName && !this.options.fork) {
+      // Electron 44 实测：fork() 返回瞬间 pid 尚未就绪（异步 spawn），同 tick 读取会把 "-MemberPid undefined"
+      // 传给 guard → PS 参数绑定失败 exit 1，Job 布防从未生效（每次启动告警）；等 spawn 事件 pid 必就绪后再拉起
+      if (proc.pid !== undefined) this.attachJobGuard(proc);
+      else proc.on("spawn", () => this.attachJobGuard(proc));
+    }
+    return proc;
+  }
+
+  /** 结算一条命令的拒绝（在途命令已因 Worker 退出被批量 reject 时此处为 no-op） */
+  private rejectCommand(id: number, err: Error): void {
+    const p = this.pending.get(id);
+    if (!p) return;
+    this.pending.delete(id);
+    p.reject(err);
+  }
+
+  private onMessage(generation: number, msg: unknown): void {
+    // 代次守卫（#100 / ID02）：只接受当前代次且在线的 Worker 发来的消息；已退出代次迟到的 event / log / 响应一律丢弃
+    if (generation !== this.generation || !this.live) return;
     const m = msg as { id?: number | string; ok?: boolean; result?: unknown; error?: { code: string; message: string }; event?: AdapterEvent; log?: { kind: string; detail: string } };
     // #54（spec #52 B 节）：{log} 判别须先于事件分支与无 id 分支，否则被静默丢弃；未注入分派目标（Logger 未就绪）即丢弃不抛错
     if (m.log !== undefined) {
@@ -292,24 +387,32 @@ export class CliHostClient implements CliAdapter {
     }
   }
 
-  /** #54（spec #52 F 节）：worker 退出处置 —— pending 批量 reject 并汇总一条（不刷屏）；仅「非预期停机且退出码非零或由信号终止」记 worker-exit error（level 由 Main 映射表判） */
-  private onWorkerExit(code: number, signal?: string | null): void {
+  /**
+   * worker 退出处置（#54 spec #52 F 节）：pending 批量 reject 并汇总一条（不刷屏）；仅「非预期停机且退出码非零或由信号终止」记 worker-exit error。
+   * #100：意外退出时先通知 Main 失联（onWorkerExit：受影响会话置断开、给出恢复入口），再 reject 在途命令——
+   * 编排拿到「回执丢失」时会话已是断开态；被旧代次取代的退出不再处理。
+   */
+  private onWorkerExit(generation: number, code: number, signal?: string | null): void {
+    if (generation !== this.generation) return;
+    this.live = false;
     const summaries = [...this.pending.values()].map((p) => p.summary);
-    const err = new Error(`CliHost worker 已退出：code=${code}`);
-    for (const [, p] of this.pending) p.reject(err);
-    this.pending.clear();
     const crashed = !this.expectingShutdown && (code !== 0 || (signal != null && signal !== ""));
     if (crashed) {
       const tail = summaries.length > 0 ? `；中止 ${summaries.length} 条进行中命令：${summaries.join("；")}` : "";
       this.log("worker-exit", `CliHost worker 意外退出（code=${code}${signal ? `，signal=${signal}` : ""}）${tail}`);
+      this.options.onWorkerExit?.({ code, signal: signal ?? null, generation });
     } else if (summaries.length > 0) {
       this.log("worker-exit-pending", `CliHost worker 退出，中止 ${summaries.length} 条进行中命令：${summaries.join("；")}`);
     }
+    // 在途命令批量 reject：普通 Error（非 AdapterError）= 回执不可信
+    const exited = workerExitedError(`code=${code}`);
+    for (const [, p] of this.pending) p.reject(exited);
+    this.pending.clear();
     // #99：Worker 单独死亡（崩溃 / 被外杀）时它留下的工具子进程不会随它退出——Job 句柄由 guard 持到宿主死亡才关；
     // 这里主动终止该 Job 的残留成员，不让命令进程活到应用退出（预期停机走 dispose 的受控终止，不在此列）
     if (!this.expectingShutdown && this.jobName) {
       const jobName = this.jobName;
-      void this.jobTerminator(jobName).then(
+      this.terminating = this.jobTerminator(jobName).then(
         (terminated) => this.log("job-guard", `Worker 已退出，${terminated ? "已终止其 Job 内残留进程" : "其 Job 内无残留进程"}（${jobName}）`),
         (err) => this.log("job-guard", `终止 Worker Job 残留进程失败（${jobName}）：${err instanceof Error ? err.message : String(err)}`),
       );
@@ -317,7 +420,7 @@ export class CliHostClient implements CliAdapter {
   }
 
   /** Windows Job Object：把 worker pid 绑进 KILL_ON_JOB_CLOSE job，guard 等 main pid 死亡后退出（宿主任何方式死亡→OS 全灭 CLI 子孙进程，无孤儿） */
-  private attachJobGuard(): void {
+  private attachJobGuard(proc: UtilityProcessLike): void {
     try {
       const script = path.join(tmpdir(), "kanban-job-guard.ps1");
       // UTF-8 无 BOM 写入（脚本 ASCII-only：PS 5.1 对无 BOM 文件按 ANSI 解析，ASCII 内容两种解析等价）
@@ -331,7 +434,7 @@ export class CliHostClient implements CliAdapter {
           "-File",
           script,
           "-MemberPid",
-          String(this.proc.pid),
+          String(proc.pid),
           "-TargetPid",
           String(process.pid),
           "-JobName",

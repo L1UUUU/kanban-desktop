@@ -1,9 +1,11 @@
 // 用途：Pi 运行时 Adapter（#99 隔离入口，CliKind "pi"）—— 把 Kanban 统一的 CliAdapter / CliDirectory 契约落到内嵌的 Pi SDK：
-// 会话 = 一个 Pi AgentSession（历史落 Kanban 自有目录）；回合状态机 = TurnKernel（kernel.emit 是 ChatEvent 唯一出口）；
+// 会话 = 一个 Pi AgentSession（历史落 Kanban 自有目录 <dataDir>/pi-sessions，Pi 是唯一写者）；回合状态机 = TurnKernel（kernel.emit 是 ChatEvent 唯一出口）；
 // 工具执行前的单一拦截点 = ToolGate（经资源加载器的内联扩展挂到 SDK 的 tool_call）；模型来源 = PiGatewayConfig（唯一 provider）。
-// 本票范围外的能力是显式的「未实现」语义：listCommands 恒空、summarizeTitle 恒 null、readTranscript 恒空、resume 明确报未接通（#100/#103/#104）。
+// 会话身份 / 历史 / 恢复（#100，ID01）：创建阶段不发事件（登记先于一切）；sendTurn 返回 = 运行时已接受且用户消息已落盘（prompt-acceptance）；
+// 断开会话的历史按已登记的 Pi 会话 id 只读读回（session-history），resume 续接同一会话文件（session-runtime）。
+// 本票范围外的能力是显式的「未实现」语义：listCommands 恒空、summarizeTitle 恒 null（#103 / #104）。
 import { mkdirSync } from "node:fs";
-import type { AgentSession, AgentSessionEvent, ModelRuntime } from "@earendil-works/pi-coding-agent";
+import type { AgentSession, AgentSessionEvent, ModelRuntime, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { AdapterEvent, ChatEvent, ChatEventSeed, CommandEntry, LogKind, ModelEntry, PermMode, TranscriptEvent } from "@kanban/ipc-schema";
 import {
   AdapterError,
@@ -31,19 +33,18 @@ import {
 } from "./gateway-config";
 import { PI_SDK_PACKAGE, loadPiSdk, type PiSdk } from "./load-sdk";
 import { PI_ABORTED_TOOL_TEXT, classifyPiError, describeToolCall, summarizeArgs, toolResultText } from "./pi-events";
+import { submitPrompt } from "./prompt-acceptance";
 import { resolvePiPaths, toPiSessionId, type PiPaths } from "./session-store";
-import { createPiResourceLoader, createPiSettings } from "./session-resources";
-import { ToolGate, createAskAlwaysPolicy, operationKey, type ToolCallRequest, type ToolPolicy } from "./tool-gate";
+import { loadPiHistory } from "./session-history";
+import { openPiSession, type PiModel } from "./session-runtime";
+import { ToolGate, operationKey, type ApprovalBridge, type ToolCallRequest, type ToolPolicy } from "./tool-gate";
 import { KernelApproval, TurnKernel, type TurnState } from "../turn-kernel";
 
-/** 启用的 Pi 工具集（P6）：read / edit / write / bash，Windows 另加 powershell；不启用 grep / find（执行期会联网下载二进制）与 ls */
-const PI_TOOL_NAMES: string[] = process.platform === "win32" ? ["read", "edit", "write", "bash", "powershell"] : ["read", "edit", "write", "bash"];
-
-/** 能力面（#99 的诚实声明）：resume 未接通（#100）、Skill 信号未接（#103）、一次性摘要未接（#104）、无法枚举工具子进程 pid */
+/** 能力面：Skill 信号未接（#103）、一次性摘要未接（#104）、无法枚举工具子进程 pid；resume / readHistory 自 #100 起接通 */
 const PI_CAPABILITIES: AdapterCapabilities = {
   approval: true,
   interrupt: true,
-  resume: false,
+  resume: true,
   readHistory: true,
   skillSignal: false,
   adoptSession: true,
@@ -61,8 +62,11 @@ interface PiApproval extends KernelApproval {
 /** 会话状态：TurnState 回合字段（内核单源持有）+ Pi 会话专属字段 */
 interface SessionState extends TurnState<PiApproval> {
   cwd: string;
-  model: string;
+  /** 已登记的模型选择（完整 ID）；未登记为 null（断开会话恢复时取会话文件记录的最后一次选择） */
+  model: string | null;
   permMode: PermMode;
+  /** Pi 会话 id（= sessions.native_session_id；专用历史文件按它定位） */
+  nativeSessionId: string | null;
   /** Pi 会话句柄（adoptSession 登记的断开会话为 null） */
   pi: AgentSession | null;
   unsubscribe: () => void;
@@ -144,6 +148,7 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       cwd: init.cwd,
       model: init.model,
       permMode: init.permMode ?? "auto",
+      nativeSessionId: toPiSessionId(sessionId),
       pi: null,
       unsubscribe: () => {},
       gate: null,
@@ -158,17 +163,18 @@ export class PiAdapter implements CliAdapter, CliDirectory {
       pendingApprovals: new Map(),
     };
     mkdirSync(this.paths.sessionsDir, { recursive: true });
-    await this.openPiSession(s, sdk, piModel);
+    // 新建：会话管理器指定 Pi 会话 id（= nativeSessionId），历史文件由 Pi 在首条消息落盘时创建
+    await this.attachPiSession(s, sdk, piModel, sdk.SessionManager.create(s.cwd, this.paths.sessionsDir, { id: s.nativeSessionId! }));
     this.sessions.set(sessionId, s);
-    this.emit(s, { type: "session_status", status: "idle" });
-    return { sessionId, nativeSessionId: s.pi!.sessionId, model: init.model };
+    // 登记先于一切（ID01）：创建阶段不发任何事件——会话行由应用生命周期登记后才对外生效，第一条事件来自登记后的发送
+    return { sessionId, nativeSessionId: s.nativeSessionId, model: init.model };
   }
 
   async sendTurn(input: SendTurnInput): Promise<void> {
     const s = this.requireLive(input.sessionId);
-    // 不变量 1：立即返回「已提交」，内容一律经事件流；不变量 6：忙态由内核排队，当前回合结束后续发
+    // 不变量 1：只表达「已提交」（= 运行时已接受且用户消息已落盘，判定点见 prompt-acceptance），内容一律经事件流；不变量 6：忙态由内核排队，当前回合结束后续发
     if (this.kernel.enqueueIfBusy(s, input.text)) return;
-    this.startTurn(s, input.text);
+    await this.startTurn(s, input.text);
   }
 
   async interruptTurn(sessionId: string): Promise<void> {
@@ -194,32 +200,72 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     entry.resolve(input.decision !== "deny");
   }
 
-  /** 历史快照 = 本进程内的事件日志（与实时流同键同 seq，不变量 4）；跨重启的历史读回由 #100 接入 */
+  /**
+   * 历史快照：在线会话 = 本进程内的事件日志（与实时流同键同 seq，不变量 4）；
+   * 断开会话（重启收养 / Worker 失联后重新收养）= 按已登记身份（Pi 会话 id）只读读回专用历史（session-history），
+   * 不启动 Agent、不调模型、不写历史；读不到按具体原因拒绝，不返回空历史冒充。
+   */
   async readHistory(sessionId: string): Promise<ChatEvent[]> {
     const s = this.requireSession(sessionId);
-    return [...s.log];
+    if (s.pi) return [...s.log];
+    const load = loadPiHistory(await this.loadSdk(), this.paths.sessionsDir, s.sessionId, s.nativeSessionId ?? "");
+    if (!load.ok) throw new AdapterError("E_INTERNAL", load.message);
+    return load.history.events;
   }
 
-  /** 双视角转录（#104 的经验提取用）：#99 未接通，恒空 */
+  /**
+   * 双视角转录（经验提取的数据源）：同样只读自已保存的会话文件（在线会话也是——用户消息只落在历史里）。
+   * 尚无历史文件返回空数组（没保存过对话的诚实结果）；文件损坏 / 版本不支持明确拒绝，不冒充完整。
+   */
   async readTranscript(sessionId: string): Promise<TranscriptEvent[]> {
-    this.requireSession(sessionId);
-    return [];
+    const s = this.requireSession(sessionId);
+    const load = loadPiHistory(await this.loadSdk(), this.paths.sessionsDir, s.sessionId, s.nativeSessionId ?? "");
+    if (load.ok) return load.history.transcript;
+    if (load.reason === "not-found") return [];
+    throw new AdapterError("E_INTERNAL", load.message);
   }
 
-  /** 恢复（重启后续聊）：#100 接入，这里以明确错误占位，不假实现 */
+  /**
+   * 恢复（US09：模型可用后从这条 Kanban 会话继续）。在线会话只复位回空闲；断开会话按已登记身份读回历史，
+   * 以会话里记录的模型（或已登记的选择）续接同一会话文件——Pi 继续作为唯一写者往后追加。恢复本身不发任何消息、不重做任何工具动作
+   *（SDK 对没有结果的工具调用只在下一次请求里补「No result provided」，不重新执行）；网关不可用 / 模型已不可用 / 历史读不回 → 明确拒绝。
+   */
   async resume(sessionId: string): Promise<void> {
-    this.requireSession(sessionId);
-    throw new AdapterError("E_INTERNAL", "Pi 会话的跨重启恢复尚未接通（历史已保存在应用目录，恢复入口由后续版本提供）");
+    const s = this.requireSession(sessionId);
+    if (s.pi) {
+      this.kernel.resetForResume(s);
+      this.emit(s, { type: "session_status", status: "idle" });
+      return;
+    }
+    const sdk = await this.loadSdk();
+    const load = loadPiHistory(sdk, this.paths.sessionsDir, s.sessionId, s.nativeSessionId ?? "");
+    if (!load.ok) throw new AdapterError("E_INTERNAL", `无法恢复会话：${load.message}`);
+    const model = s.model ?? load.history.model;
+    if (!model) throw new AdapterError("E_INTERNAL", "无法恢复会话：没有已登记的模型选择，会话历史里也没有记录");
+    const gateway = this.requireGateway();
+    const models = await this.refreshCatalog(sdk, gateway);
+    if (!models.some((m) => m.id === model)) {
+      throw new AdapterError("E_INTERNAL", `无法恢复会话，模型不可用：${model}（目录里没有这个完整 ID，或资料不足）`);
+    }
+    const piModel = this.runtime!.getModel(gateway.providerId, model);
+    if (!piModel) throw new AdapterError("E_INTERNAL", `无法恢复会话，模型不可用：${model}`);
+    // 续接既有会话文件；只读投影作为事件日志前缀——此后的实时事件与快照同键、seq 续接（不变量 4）
+    await this.attachPiSession(s, sdk, piModel, sdk.SessionManager.open(load.path, this.paths.sessionsDir, s.cwd));
+    s.model = model;
+    s.log = load.history.events;
+    s.seq = load.history.events.at(-1)?.seq ?? 0;
+    this.emit(s, { type: "session_status", status: "idle" });
   }
 
-  /** 应用重启收养：登记断开会话（无 Pi 句柄；readHistory 为空日志，resume 见上） */
+  /** 应用重启收养 / Worker 失联后重新收养：登记断开会话（无 Pi 句柄；历史可只读读回，resume 续接）——不发任何模型请求，不重发任何消息 */
   async adoptSession(input: AdoptSessionInput): Promise<void> {
     if (this.sessions.has(input.sessionId)) throw new AdapterError("E_INTERNAL", `会话已存在：${input.sessionId}`);
     const s: SessionState = {
       sessionId: input.sessionId,
       cwd: input.cwd,
-      model: input.model ?? "",
+      model: input.model ?? null,
       permMode: input.permMode ?? "auto",
+      nativeSessionId: input.nativeSessionId || null,
       pi: null,
       unsubscribe: () => {},
       gate: null,
@@ -306,36 +352,23 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     return models;
   }
 
-  /** 建隔离的 Pi 会话：内存设置 + 限定资源加载器（内联工具拦截点）+ 专用会话目录 + 显式模型（不做初始回退） */
-  private async openPiSession(s: SessionState, sdk: PiSdk, piModel: ReturnType<ModelRuntime["getModel"]> & object): Promise<void> {
-    const settingsManager = createPiSettings(sdk);
-    const gate = new ToolGate({
-      policy: this.options.policy ?? createAskAlwaysPolicy(),
-      bridge: { request: (call, signal) => this.requestApproval(s, call, signal) },
-      getMode: () => s.permMode,
-    });
-    const resourceLoader = createPiResourceLoader(sdk, {
-      cwd: s.cwd,
-      agentDir: this.paths.agentDir,
-      settingsManager,
-      extensionFactories: [gate.extension()],
-    });
-    await resourceLoader.reload();
-    const sessionManager = sdk.SessionManager.create(s.cwd, this.paths.sessionsDir, { id: toPiSessionId(s.sessionId) });
-    const { session } = await sdk.createAgentSession({
+  /** 把装配好的 Pi 会话接到本会话状态上（新建与续接共用；装配细节见 session-runtime），并订阅事件流 */
+  private async attachPiSession(s: SessionState, sdk: PiSdk, piModel: PiModel, sessionManager: SessionManager): Promise<void> {
+    const bridge: ApprovalBridge = { request: (call, signal) => this.requestApproval(s, call, signal) };
+    const handle = await openPiSession(sdk, {
       cwd: s.cwd,
       agentDir: this.paths.agentDir,
       model: piModel,
       modelRuntime: this.runtime!,
-      settingsManager,
-      resourceLoader,
       sessionManager,
-      tools: PI_TOOL_NAMES,
+      getMode: () => s.permMode,
+      ...(this.options.policy ? { policy: this.options.policy } : {}),
+      bridge,
+      ...(this.options.log ? { log: this.options.log } : {}),
     });
-    await session.bindExtensions({ onError: (e) => this.options.log?.("pi-error", `Pi 扩展事件处理失败：${JSON.stringify(e)}`) });
-    s.gate = gate;
-    s.pi = session;
-    s.unsubscribe = session.subscribe((ev) => this.onPiEvent(s, ev));
+    s.gate = handle.gate;
+    s.pi = handle.session;
+    s.unsubscribe = handle.session.subscribe((ev) => this.onPiEvent(s, ev));
   }
 
   /** 审批桥：发 approval_requested + waiting，挂起直到 resolveApproval 或本轮取消 */
@@ -360,16 +393,20 @@ export class PiAdapter implements CliAdapter, CliDirectory {
 
   /* ---------------- 内部：回合与事件映射 ---------------- */
 
-  private startTurn(s: SessionState, text: string): void {
+  /**
+   * 开启回合：发 running / turn_started，等运行时接受本条消息并把用户消息落盘后返回（「已接受 / 已落盘」判定点，ID01）。
+   * 接受前被拒（SDK 校验失败 / 被当内部命令处理 / 未落盘即结束）：回合以明确失败收口并 reject——首条消息据此回滚登记，不留空壳会话；不重放。
+   */
+  private async startTurn(s: SessionState, text: string): Promise<void> {
     this.kernel.beginTurn(s);
     s.failure = null;
     this.emit(s, { type: "session_status", status: "running" });
     this.emit(s, { type: "turn_started", turnId: `t-${globalThis.crypto.randomUUID().slice(0, 8)}` });
-    // prompt 在回合结束时 resolve；被 SDK 拒绝（模型 / 鉴权校验失败）时以明确失败收口，不重放
-    void s.pi!.prompt(text).catch((err: unknown) => {
-      s.failure = err instanceof Error ? err.message : String(err);
-      this.settle(s, "failed");
-    });
+    const outcome = await submitPrompt(s.pi!, text);
+    if (outcome.accepted) return;
+    s.failure = outcome.reason;
+    this.settle(s, "failed");
+    throw new AdapterError("E_INTERNAL", outcome.reason);
   }
 
   /** Pi 事件 → ChatEvent（经内核 emit：seq 单调、写日志、广播） */
@@ -421,7 +458,10 @@ export class PiAdapter implements CliAdapter, CliDirectory {
         s.stream = null;
         s.blocked.clear();
       },
-      sendQueuedTurn: (next) => this.startTurn(s, next),
+      // 续发的排队消息：失败已经 session_error 收口，这里只吞掉 startTurn 的 reject（不产生未处理的拒绝）
+      sendQueuedTurn: (next) => {
+        void this.startTurn(s, next).catch(() => undefined);
+      },
     });
   }
 
@@ -443,10 +483,10 @@ export class PiAdapter implements CliAdapter, CliDirectory {
     return s;
   }
 
-  /** 活性查证：不存在 → E_SESSION_NOT_FOUND；已断开（adopt 的占位会话）→ E_INTERNAL */
+  /** 活性查证：不存在 → E_SESSION_NOT_FOUND；已断开（收养的会话尚未 resume）→ E_INTERNAL */
   private requireLive(sessionId: string): SessionState {
     const s = this.requireSession(sessionId);
-    if (!s.pi) throw new AdapterError("E_INTERNAL", "Pi 会话已断开（恢复尚未接通），请新建会话");
+    if (!s.pi) throw new AdapterError("E_INTERNAL", "Pi 会话已断开，请先恢复会话再发送");
     return s;
   }
 }

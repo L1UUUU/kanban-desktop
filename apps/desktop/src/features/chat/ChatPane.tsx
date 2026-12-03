@@ -1,4 +1,4 @@
-// 用途：中央聊天区 —— 会话级 banner 栈（冲突条 spec I-4 / 同名 skill 条 #21 / 恢复引导条 #42，自上而下）+ 消息流 + 审批卡 + 取消/错误卡（#46 ErrorBanner 五卡）+ composer（flex 列：banner + 1fr 消息 + auto composer；无会话时降级占位）
+// 用途：中央聊天区 —— 会话级 banner 栈（冲突条 spec I-4 / 同名 skill 条 #21 / 恢复引导条 #42，自上而下）+ 只读历史读回提示（#100）+ 消息流 + 审批卡 + 取消/错误卡（#46 ErrorBanner 五卡）+ composer（flex 列：banner + 1fr 消息 + auto composer；无会话时降级占位）
 import { useEffect, useRef } from "react";
 import type { ApprovalDecision } from "@kanban/ipc-schema";
 import type { StructuredSessionView } from "./chat-store";
@@ -8,13 +8,16 @@ import { ApprovalCard } from "./components/ApprovalCard";
 import { Composer, type ComposerActions } from "./components/Composer";
 import { COMPOSER_PLACEHOLDER } from "./components/ComposerTextarea";
 import { ErrorBanner } from "./components/ErrorBanner";
+import { HistoryNotice } from "./components/HistoryNotice";
 import { MessageList } from "./components/MessageList";
 import { ResumeBanner } from "./components/ResumeBanner";
 
 export interface ChatPaneActions extends ComposerActions {
   onResolveApproval(decision: ApprovalDecision): void;
-  /** 断开会话「读取原生历史并恢复」（#9） */
+  /** 断开会话「读取原生历史并恢复」（#9）；Pi 会话为「恢复会话」只重连（#100） */
   onResume(sessionId: string): void;
+  /** #100：断开 Pi 会话的历史读不回后的「重试」——重新只读读回 */
+  onRetryHistory(sessionId: string): void;
   /** #21：关闭同名 skill 冲突提示条（仅隐藏不影响会话） */
   onDismissSkillConflict(sessionId: string): void;
   /** #46：错误卡「知道了」清除会话 lastError（仅隐藏） */
@@ -106,11 +109,17 @@ export function ChatPane({
       {session.status === "disconnected" ? (
         // #42 恢复引导条（会话级 banner 最下层，spec G 叠加顺序）：断开会话顶部常驻三态入口，
         // 移除消息流底部弱入口（顶部条为唯一常驻入口；错误卡动作是同一动作的快捷方式，D4）
+        // #100：Pi 会话的历史在选中时已只读读回（读回提示条在下方），恢复条只负责重连
         <ResumeBanner
+          mode={session.cli === "pi" ? "resume-only" : "read-then-resume"}
           title={session.title}
           resumeState={session.resumeState}
           onResume={() => actions.onResume(session.sessionId)}
         />
+      ) : null}
+      {session.historyState === "loading" || (session.historyState !== null && session.historyState !== "unloaded") ? (
+        // #100 / US09：只读历史读回中 / 读不回（具体原因 + 重试）
+        <HistoryNotice state={session.historyState} onRetry={() => actions.onRetryHistory(session.sessionId)} />
       ) : null}
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         <MessageList items={session.items} cli={session.cli} />

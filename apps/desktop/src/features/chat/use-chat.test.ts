@@ -9,6 +9,7 @@ import type { ChatTransport } from "../../lib/kanban-api";
 import { ChatStore, type ChatStoreDeps } from "./chat-store";
 import type { DraftSession, StructuredSessionView } from "./chat-store";
 import type { TerminalDraftSnapshot } from "../terminal/terminal-draft";
+import { loadHistoryChain } from "./history-chain";
 import { openSessionDraftAction, renameSessionChain, resolveSessionCwd, resumeChain, setModelChain, subscribeSessionEvents, type SessionDraftEnv } from "./use-chat";
 
 /** 最小构造依赖（PTY 草稿 IPC 链路 stub；互斥矩阵经 store 快照断言，不驱动终端创建） */
@@ -376,4 +377,153 @@ describe("subscribeSessionEvents（session:event 轻通道订阅，#95 / ADR 000
     };
     expect(() => subscribeSessionEvents(store, legacy)).not.toThrow();
   });
+});
+
+// ========== #100 断开 Pi 会话：读历史与重连拆开（US09）；Worker 失联通知（US08 / ID02） ==========
+describe("断开 Pi 会话：读历史与重连拆开（#100 / US09）", () => {
+  /** 断开的 Pi 会话（重启后按 DB 行登记） */
+  function storeWithRestoredPi(): ChatStore {
+    const store = new ChatStore(MIN_DEPS);
+    store.registerRestored({
+      id: "s-pi",
+      kind: "structured",
+      cli: "pi",
+      nativeSessionId: "s-pi",
+      projectId: null,
+      title: "Pi 历史会话",
+      cwd: null,
+      permMode: "auto",
+      status: "disconnected",
+      lastActiveAt: null,
+      createdAt: "2026-12-02T00:00:00.000Z",
+      archivedAt: null,
+      dirIdentity: "none",
+      worktreeName: null,
+    });
+    return store;
+  }
+  const PI_HISTORY: ChatEvent[] = [
+    { type: "turn_started", sessionId: "s-pi", seq: 1, at: "2026-12-02T01:00:00Z", turnId: "e1" },
+    { type: "message_delta", sessionId: "s-pi", seq: 2, at: "2026-12-02T01:00:01Z", itemId: "e2", partId: "text", delta: "已保存的回复" },
+    { type: "message_completed", sessionId: "s-pi", seq: 3, at: "2026-12-02T01:00:02Z", itemId: "e2", partId: "text" },
+    { type: "turn_completed", sessionId: "s-pi", seq: 4, at: "2026-12-02T01:00:03Z" },
+  ];
+
+  it("loadHistoryChain：只发 session:readHistory（不重连、不拉模型目录）；读回中 → 快照重建 → 已读回；会话仍是断开态", async () => {
+    const store = storeWithRestoredPi();
+    const { transport, requests } = makeTransport({ "session:readHistory": { ok: true, events: PI_HISTORY } });
+    await loadHistoryChain(store, transport, "s-pi");
+    expect(requests.map((r) => r.channel)).toEqual(["session:readHistory"]);
+    const s = structured(store, "s-pi");
+    expect(s.items).toEqual([expect.objectContaining({ kind: "assistant", text: "已保存的回复" })]);
+    expect(s.historyState).toBeNull();
+    expect(s.status).toBe("disconnected");
+    expect(s.resumeState).toEqual({ phase: "idle" });
+  });
+
+  it("读不回：historyState 带具体原因（Main 给的原文：文件不存在 / 不是有效会话文件 / 版本不支持），不以空历史冒充、会话保持断开", async () => {
+    for (const reason of ["会话历史文件不存在（Pi 会话 s-pi）", "会话历史文件不是有效的 Pi 会话文件", "会话历史文件版本（v99）高于当前支持的版本"]) {
+      const store = storeWithRestoredPi();
+      const { transport } = makeTransport({ "session:readHistory": { ok: false, error: { code: "E_INTERNAL", message: reason } } });
+      await loadHistoryChain(store, transport, "s-pi");
+      expect(structured(store, "s-pi").historyState).toEqual({ failed: reason });
+      expect(structured(store, "s-pi").status).toBe("disconnected");
+    }
+  });
+
+  it("transport 抛异常：同样落到读不回（原因 = 异常原文），不悬挂", async () => {
+    const store = storeWithRestoredPi();
+    const transport: ChatTransport = {
+      invoke: () => Promise.reject(new Error("桥已断开")),
+      onEvent: () => () => undefined,
+      onTerminalEvent: () => () => undefined,
+      onTrackerEvent: () => () => undefined,
+    };
+    await loadHistoryChain(store, transport, "s-pi");
+    expect(structured(store, "s-pi").historyState).toEqual({ failed: "桥已断开" });
+  });
+
+  it("读回在途时用户点了恢复：迟到的读回结果不覆盖视图（恢复后历史以实时流为准）", async () => {
+    const store = storeWithRestoredPi();
+    let release!: (r: IpcResult) => void;
+    const requests: IpcRequest[] = [];
+    const transport: ChatTransport = {
+      invoke: (req) => {
+        requests.push(req);
+        return new Promise<IpcResult>((resolve) => {
+          release = resolve;
+        });
+      },
+      onEvent: () => () => undefined,
+      onTerminalEvent: () => () => undefined,
+      onTrackerEvent: () => () => undefined,
+    };
+    const loading = loadHistoryChain(store, transport, "s-pi");
+    expect(structured(store, "s-pi").historyState).toBe("loading");
+    store.markResuming("s-pi"); // 用户点「恢复会话」
+    release({ ok: true, events: PI_HISTORY });
+    await loading;
+    expect(structured(store, "s-pi").items).toHaveLength(0); // 迟到快照被丢弃
+    expect(structured(store, "s-pi").historyState).toBeNull();
+  });
+
+  it("resumeChain 对 Pi 会话只重连（session:resume），不再读历史——视图里本地回显的用户消息不会被重读的快照清掉", async () => {
+    const store = storeWithRestoredPi();
+    store.applySnapshot("s-pi", PI_HISTORY); // 选中时已只读读回
+    store.appendUserMessage("s-pi", "失联前发出的消息"); // 本地回显（ChatEvent 无用户消息成员）
+    const { transport, requests } = makeTransport({ "session:resume": { ok: true } });
+    await resumeChain(store, transport, "s-pi");
+    expect(requests.map((r) => r.channel)).toEqual(["session:resume"]);
+    const s = structured(store, "s-pi");
+    expect(s.items.map((i) => i.kind)).toEqual(["assistant", "user"]);
+    expect(s.resumeState).toEqual({ phase: "resuming" });
+  });
+
+  it("Pi 会话恢复失败：进失败态（原因 / 重试 / 复制详情沿用既有三态）；已读回的历史仍可查看", async () => {
+    const store = storeWithRestoredPi();
+    store.applySnapshot("s-pi", PI_HISTORY);
+    const { transport } = makeTransport({ "session:resume": { ok: false, error: { code: "E_INTERNAL", message: "模型网关不可达" } } });
+    await resumeChain(store, transport, "s-pi");
+    expect(structured(store, "s-pi")).toMatchObject({ status: "disconnected", resumeState: { phase: "failed", code: "E_INTERNAL", message: "模型网关不可达" } });
+    expect(structured(store, "s-pi").items).toHaveLength(1);
+  });
+});
+
+describe("subscribeSessionEvents disconnected 成员（#100：Worker 失联通知）", () => {
+  it("disconnected 事件 → 会话退出运行、收起审批与流式态、附原因；未知会话 no-op", () => {
+    const store = new ChatStore(MIN_DEPS);
+    store.registerSession({ sessionId: "s-run", cli: "pi", title: "t", permMode: "auto" });
+    // 实时流先行状态：运行中 + 流式增量（与 Worker 侧事件顺序一致）
+    store.applyEvent({ type: "session_status", sessionId: "s-run", seq: 0, at: "x", status: "running" });
+    store.applyEvent({ type: "turn_started", sessionId: "s-run", seq: 1, at: "x", turnId: "t1" });
+    store.applyEvent({ type: "message_delta", sessionId: "s-run", seq: 2, at: "x", itemId: "m", partId: "text", delta: "流到一半" });
+    const { transport, emit } = makeSessionEventTransportFor();
+    const off = subscribeSessionEvents(store, transport);
+    emit({ type: "disconnected", sessionId: "s-ghost", message: "x" });
+    emit({ type: "disconnected", sessionId: "s-run", message: "会话运行时意外退出（exit 1），会话已断开" });
+    off();
+    const s = store.getSession("s-run");
+    expect(s).toMatchObject({ status: "disconnected", lastError: { code: "E_SESSION_EXIT", message: "会话运行时意外退出（exit 1），会话已断开" } });
+    expect(s?.kind === "structured" && s.items[0]).toMatchObject({ kind: "assistant", streaming: false, text: "流到一半" });
+  });
+
+  /** 捕获订阅 handler 的 transport 替身（与上一套同形，本套内联） */
+  function makeSessionEventTransportFor(): { transport: ChatTransport; emit: (event: unknown) => void } {
+    let handler: ((event: SessionEventWire) => void) | null = null;
+    return {
+      transport: {
+        invoke: () => Promise.resolve({ ok: true } satisfies IpcResult),
+        onEvent: () => () => undefined,
+        onTerminalEvent: () => () => undefined,
+        onTrackerEvent: () => () => undefined,
+        onSessionEvent: (h) => {
+          handler = h;
+          return () => {
+            handler = null;
+          };
+        },
+      },
+      emit: (event) => handler?.(event as SessionEventWire),
+    };
+  }
 });

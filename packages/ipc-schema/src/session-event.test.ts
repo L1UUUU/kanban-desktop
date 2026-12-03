@@ -23,8 +23,21 @@ describe("sessionEventSchema（#95 session:event 轻通道）", () => {
     expect(() => sessionEventSchema.parse({ sessionId: "s-1", title: "t" })).toThrow(); // 缺判别字段
   });
 
-  it("契约形状冻结：成员类型仅 title（新增成员须扩 discriminatedUnion 并回归本套）", () => {
+  it("契约形状冻结：成员类型为 title 与 disconnected（新增成员须扩 discriminatedUnion 并回归本套）", () => {
     const shape = sessionEventSchema.options.map((o) => o.shape.type.value);
-    expect(shape).toEqual(["title"]);
+    expect(shape).toEqual(["title", "disconnected"]);
+  });
+});
+
+describe("sessionEventSchema disconnected 成员（#100 / ID02：Main 侧判定会话已断开——Worker 失联）", () => {
+  it("合法 disconnected 事件通过校验：会话 id + 给用户看的原因", () => {
+    const event = { type: "disconnected", sessionId: "s-1", message: "会话运行时意外退出，会话已断开" };
+    expect(sessionEventSchema.parse(event)).toEqual(event);
+  });
+
+  it("缺 message / 空 message / 缺 sessionId 被拒绝", () => {
+    expect(() => sessionEventSchema.parse({ type: "disconnected", sessionId: "s-1" })).toThrow();
+    expect(() => sessionEventSchema.parse({ type: "disconnected", sessionId: "s-1", message: "" })).toThrow();
+    expect(() => sessionEventSchema.parse({ type: "disconnected", message: "x" })).toThrow();
   });
 });
