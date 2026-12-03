@@ -14,6 +14,7 @@ export function RequirementCard({
   active = false,
   onJumpToSession,
   originTitle = null,
+  visibleSessionIds,
 }: {
   card: RequirementCardRow;
   onOpen?: (card: RequirementCardRow) => void;
@@ -21,6 +22,8 @@ export function RequirementCard({
   onJumpToSession?: (sessionId: string) => void;
   /** #103：发起会话标题（按钮提示用） */
   originTitle?: string | null;
+  /** 当前可见会话 id 集合：只有发起会话可见时才渲染回跳按钮（退役 CLI 旧会话 / 已归档会话不渲染死按钮） */
+  visibleSessionIds?: ReadonlySet<string>;
   /** 行内重命名提交（#84：与详情面板同一控制器动作 → kanban:rename 事件流）；返回 null=成功、错误文案=失败（标题回滚 + 行内提示） */
   onRename?: (requirementId: string, title: string) => Promise<string | null>;
   /** 进入行内编辑（悬浮编辑按钮点击；建卡即命名由父层 editing 驱动） */
@@ -33,8 +36,8 @@ export function RequirementCard({
   active?: boolean;
 }) {
   const basis = formatStageBasis(card.stageBasis);
-  // #103（DECISIONS H）：发起会话 = 触发该 Skill 观察的会话（自动建卡时记下）；它已不在关联列表里 / 手动建的卡没有标识 → 不提供回跳
-  const originSessionId = originSessionOf(card);
+  // #103（DECISIONS H）：发起会话须仍在关联列表里且属于当前可见会话集合；未传可见集合时保守不渲染回跳按钮
+  const originSessionId = visibleSessionIds ? originSessionOf(card, visibleSessionIds) : null;
   // verified 徽标判据：当前阶段依据为 skill 信号且证据等级 verified（uncertain 由 tracker 独立维护）
   const verified = card.stageBasis?.kind === "skill" && card.stageBasis.evidenceLevel === "verified";
 

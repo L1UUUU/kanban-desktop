@@ -27,10 +27,10 @@ const SESSIONS: SessionView[] = [
 ];
 
 describe("需求卡（原型 F8）：可信调用建的卡可返回实际发起会话", () => {
-  it("带发起会话标识且该会话仍关联：卡片出现「返回发起会话」，点击回到发起会话（不是后来关联的会话），不触发打开详情", () => {
+  it("带发起会话标识且该会话仍关联并可见：卡片出现「返回发起会话」，点击回到发起会话（不是后来关联的会话），不触发打开详情", () => {
     const onJumpToSession = vi.fn();
     const onOpen = vi.fn();
-    render(<RequirementCard card={CARD} onOpen={onOpen} onJumpToSession={onJumpToSession} originTitle="做登录页" />);
+    render(<RequirementCard card={CARD} onOpen={onOpen} onJumpToSession={onJumpToSession} originTitle="做登录页" visibleSessionIds={new Set(["s-origin", "s-later"])} />);
     const button = screen.getByTestId("card-jump-origin");
     expect(button.textContent).toBe("↩ 返回发起会话");
     expect(button.getAttribute("title")).toContain("做登录页");
@@ -39,14 +39,20 @@ describe("需求卡（原型 F8）：可信调用建的卡可返回实际发起�
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it("发起会话不在当前可见会话集合中（如退役 CLI 旧会话）：卡片不渲染「返回发起会话」", () => {
+    render(<RequirementCard card={CARD} onJumpToSession={vi.fn()} visibleSessionIds={new Set(["s-later"])} />);
+    expect(screen.queryByTestId("card-jump-origin")).toBeNull();
+  });
+
   it("发起会话已解除关联、手动建的卡（无标识）、没有跳转动作上下文：不显示该入口", () => {
-    const { unmount } = render(<RequirementCard card={{ ...CARD, sessions: ["s-later"] }} onJumpToSession={vi.fn()} />);
+    const visible = new Set(["s-origin", "s-later"]);
+    const { unmount } = render(<RequirementCard card={{ ...CARD, sessions: ["s-later"] }} onJumpToSession={vi.fn()} visibleSessionIds={visible} />);
     expect(screen.queryByTestId("card-jump-origin")).toBeNull();
     unmount();
-    render(<RequirementCard card={{ ...CARD, originSessionId: null, sessions: [] }} onJumpToSession={vi.fn()} />);
+    render(<RequirementCard card={{ ...CARD, originSessionId: null, sessions: [] }} onJumpToSession={vi.fn()} visibleSessionIds={visible} />);
     expect(screen.queryByTestId("card-jump-origin")).toBeNull();
     cleanup();
-    render(<RequirementCard card={CARD} />);
+    render(<RequirementCard card={CARD} visibleSessionIds={visible} />);
     expect(screen.queryByTestId("card-jump-origin")).toBeNull();
   });
 });
@@ -77,5 +83,12 @@ describe("详情面板关联区（原型 F8b）：发起会话有标识，一键
     expect(screen.queryByTestId("detail-jump-origin")).toBeNull();
     expect(screen.queryAllByTestId("related-origin-badge")).toEqual([]);
     expect(screen.getAllByTestId("related-jump")).toHaveLength(2);
+  });
+
+  it("发起会话不在当前可见会话列表（如退役 CLI 旧会话）：不渲染「返回发起会话」，其它可见会话照常可跳", () => {
+    const a = actions();
+    render(<RelatedSessionsArea card={CARD} sessions={[SESSIONS[1]]} actions={a} />);
+    expect(screen.queryByTestId("detail-jump-origin")).toBeNull();
+    expect(screen.getAllByTestId("related-jump")).toHaveLength(1);
   });
 });

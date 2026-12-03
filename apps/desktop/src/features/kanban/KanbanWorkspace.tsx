@@ -29,6 +29,7 @@ export function KanbanWorkspace({
   for (const card of cards) columns[stageToColumn(card.stage)].push(card);
   // 详情面板数据源：activeRequirementId 对应卡（行随 tracker 推送实时更新；删除/消失即卸载面板）
   const activeCard = kanban?.requirements.find((r) => r.id === kanban.activeRequirementId) ?? null;
+  const visibleSessionIds = new Set((related?.sessions ?? []).map((s) => s.sessionId));
   const openCard = onOpenRequirement ?? ((card: RequirementCardRow) => kanban?.setActive(card.id));
   // 行内编辑中的卡片 id（#84：悬浮编辑按钮置位；建卡即命名由「＋」handler 以 create 透传的新需求 id 置位）
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -85,9 +86,10 @@ export function KanbanWorkspace({
                   onRename={kanban ? (id, title) => kanban.rename(id, title) : undefined}
                   onStartEdit={() => setEditingId(card.id)}
                   onEndEdit={() => setEditingId((cur) => (cur === card.id ? null : cur))}
-                  // #103：回到实际发起会话（跳转动作与详情面板共用）
+                  // #103：回到实际发起会话（跳转动作与详情面板共用；只对当前可见会话渲染）
                   onJumpToSession={related?.actions?.onJumpToSession}
                   originTitle={related?.sessions?.find((s) => s.sessionId === card.originSessionId)?.title ?? null}
+                  visibleSessionIds={visibleSessionIds}
                 />
               ))}
             </div>

@@ -38,8 +38,9 @@ export function RelatedSessionsArea({ card, sessions = [], sessionToReq = {}, ac
   // link 拒绝原因（null=无待展示；成功关联即清除）
   const [rejectReason, setRejectReason] = useState<string | null>(null);
 
-  // #103（DECISIONS H / 原型 F8b）：发起会话 = 触发该 Skill 观察的会话；已不在关联列表里（被解除关联）时按现有「关联会话」列表处理
-  const originSessionId = originSessionOf(card);
+  // #103（DECISIONS H / 原型 F8b）：发起会话须仍在关联列表里且在当前可见会话中；已解除关联或不可见（退役 CLI / 已归档）时不提供回跳入口
+  const visibleSessionIds = new Set(sessions.map((s) => s.sessionId));
+  const originSessionId = originSessionOf(card, visibleSessionIds);
 
   if (!actions) {
     // 无动作上下文（#19 占位形态保持）
