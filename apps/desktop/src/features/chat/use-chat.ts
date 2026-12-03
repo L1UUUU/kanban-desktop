@@ -165,11 +165,18 @@ export function openSessionDraftAction(env: SessionDraftEnv, input: OpenSessionD
     });
     return { ok: true, replaced };
   }
-  // 模型继承当前 composer 选定值：优先当前草稿（被替换的同类），其次当前激活会话（权限档位不继承，草稿内自选）
+  // 模型继承当前 composer 选定值：优先当前草稿（被替换的同类），其次当前激活会话（权限档位不继承，草稿内自选）；
+  // #101（裁决 B）：Pi 草稿不继承、不自动选默认模型——新草稿的模型为空，chip「选择模型」，用户手选后才能发
   const snap = store.getSnapshot();
   const activeSession = snap.activeId ? store.getSession(snap.activeId) : undefined;
   const inheritModel =
-    snap.draft?.kind === "structured" ? snap.draft.data.model : activeSession?.kind === "structured" ? activeSession.model : undefined;
+    input.cli === "pi"
+      ? undefined
+      : snap.draft?.kind === "structured"
+        ? snap.draft.data.model
+        : activeSession?.kind === "structured"
+          ? activeSession.model
+          : undefined;
   const replaced = store.openDraft({ cli: input.cli, cwd, projectId, requirementId: input.requirementId, model: inheritModel });
   return { ok: true, replaced };
 }
@@ -422,6 +429,9 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       resumeSession: async (sessionId) => {
         if (!transport) return;
         await resumeChain(store, transport, sessionId);
+        // #101（裁决 E）：Pi 会话重连后刷新目录——所选模型是否仍在目录要按最新目录判定；刷新不改变已选模型、不代发消息
+        const session = store.getSession(sessionId);
+        if (session?.kind === "structured" && session.cli === "pi" && session.cwd) void models.refresh("pi", session.cwd);
       },
       reloadHistory: (sessionId) => {
         if (transport) void loadHistoryChain(store, transport, sessionId);
@@ -449,7 +459,7 @@ export function useChatController(transport: ChatTransport | null, deps: ChatCon
       renameSession: (sessionId, title): Promise<ChatActionError | null> =>
         transport ? renameSessionChain(store, transport, sessionId, title) : Promise.resolve(transportUnavailable()),
     };
-  }, [transport, store, resolveCwd, onNotice, commands]);
+  }, [transport, store, models, resolveCwd, onNotice, commands]);
 
   const activeSession = snap.activeId ? (store.getSession(snap.activeId) ?? null) : null;
   // 草稿判别联合（arch C8）：store 单属主快照直出，中央区路由两分支的数据源

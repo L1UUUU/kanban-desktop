@@ -54,6 +54,8 @@ export const sessionRowSchema = z.object({
   titleSource: titleSourceSchema.optional(),
   cwd: z.string().nullable(),
   permMode: permModeSchema.nullable(),
+  /** #101：会话的已选模型完整 ID（DB sessions.model；仅登记过选择的行携带，渲染端重启恢复据此原样恢复、不自动换模型） */
+  model: z.string().nullable().optional(),
   status: sessionStatusSchema.nullable(),
   lastActiveAt: z.string().nullable(),
   /** 创建时间（DB created_at 直读；#64 自动归档基准回落源、#86 启动自动选中「全部无活跃时间取最新创建」数据源） */

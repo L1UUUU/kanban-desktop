@@ -214,8 +214,8 @@ export class ChatStore {
         title: row.title ?? "历史会话",
         status,
         permMode: row.permMode ?? "auto",
-        // DB 无 model 列：恢复会话模型为空（undefined），chip 显示由显示层派生默认名（不写 store，issue #77）
-        model: undefined,
+        // #101：行里登记的已选模型原样恢复（重启后不自动换模型）；没有登记的行仍为 undefined（chip 显示由显示层派生默认名，issue #77）
+        model: row.model ?? undefined,
         projectId: row.projectId,
         cwd: row.cwd,
         dirIdentity: row.dirIdentity,

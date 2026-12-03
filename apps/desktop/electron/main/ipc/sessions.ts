@@ -23,6 +23,8 @@ function toSessionRow(rec: SessionRecord): SessionRow {
     ...(rec.titleSource ? { titleSource: rec.titleSource } : {}), // review A1：标题来源回带（#94 验收）
     cwd: rec.cwd,
     permMode: rec.permMode,
+    // #101：已选模型完整 ID回带（仅登记过选择的行；旧库存量行与未登记行为 null 不带键，保持既有 wire 形状）
+    ...(rec.model ? { model: rec.model } : {}),
     status: rec.status ?? null,
     lastActiveAt: rec.lastActiveAt,
     createdAt: rec.createdAt ?? null,
@@ -148,10 +150,14 @@ export const sessionHandlers: SubChannelHandlers<SessionRequest, IpcResult, IpcD
     if (isSessionBusy(rec.status)) {
       return { ok: false, error: { code: "E_INTERNAL", message: "本轮进行中，结束后再切换" } };
     }
-    if (rec.status === "disconnected") {
+    // #101：Pi 会话断开时允许重选（空闲语义）——所选模型被移除后断开的会话否则既无法恢复也无法重选；adapter 只校验目录并登记选择，
+    // 恢复（resume）时用新的选择。其它 CLI 的断开会话沿用拒绝（恢复后可切换）
+    if (rec.status === "disconnected" && rec.cli !== "pi") {
       return { ok: false, error: { code: "E_INTERNAL", message: "会话已断开，恢复后可切换" } };
     }
     const r = await deps.adapter.setModel({ sessionId: req.sessionId, model: req.model });
+    // #101：切换成功即落库（重启后原样恢复选择；失败不落库——adapter 已拒绝，DB 保持旧值）
+    deps.sessions.updateModel(req.sessionId, r.model ?? req.model);
     return { ok: true, ...(r.model ? { model: r.model } : {}) }; // 生效模型回传（claude 为响应实际名，供 chip 回显）
   },
   "session:resolveApproval": async (req, deps) => {

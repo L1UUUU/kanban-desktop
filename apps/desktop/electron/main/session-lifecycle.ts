@@ -196,6 +196,8 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
         projectId: input.projectId ?? null,
         title,
         titleSource,
+        // #101：adapter 实际采用的模型随行落库（Pi = 所选完整 ID；codex = 探测结果）——重启恢复原样读回
+        model: model ?? null,
         cwd: input.cwd,
         permMode: input.permMode ?? "auto",
         lastActiveAt: null,
@@ -286,6 +288,8 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
           nativeSessionId: rec.nativeSessionId ?? "",
           cwd: rec.cwd ?? "",
           permMode: rec.permMode ?? undefined,
+          // #101：已登记的模型选择随收养传入（Pi 恢复时用；行里没有则由 adapter 取会话历史记录的模型）
+          model: rec.model ?? undefined,
           cli: rec.cli,
         });
       }
@@ -327,6 +331,8 @@ export function createSessionLifecycle(deps: SessionLifecycleDeps): SessionLifec
           nativeSessionId: r.nativeSessionId ?? "",
           cwd: r.cwd ?? "",
           permMode: r.permMode ?? undefined,
+          // #101：已登记的模型选择随收养传入——Pi 会话 resume 以它为准（否则取会话文件记录的最后一次 model_change）
+          model: r.model ?? undefined,
           cli: r.cli,
         };
         try {

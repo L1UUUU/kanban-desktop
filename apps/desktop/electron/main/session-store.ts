@@ -17,6 +17,8 @@ export interface SessionRecord {
   titleSource?: TitleSource;
   cwd: string | null;
   permMode: PermMode | null;
+  /** #101：会话的已选模型完整 ID（Pi 会话 = Magpie 目录 provider/model；其它 CLI 为创建 / 切换时 adapter 实际采用的模型）；null = 未登记 */
+  model?: string | null;
   /** 会话状态（INSERT 可省略——缺省落 idle，新建恒 idle；SELECT 读回恒非 undefined） */
   status?: SessionStatus | null;
   lastActiveAt: string | null;
@@ -38,7 +40,7 @@ export function isStructuredProcessAlive(status: SessionStatus | null | undefine
 }
 
 /** INSERT 列（created_at 走 DB 默认值不显式写入） */
-const COLS = "id, kind, cli, native_session_id, project_id, title, title_source, cwd, perm_mode, status, last_active_at, archived_at";
+const COLS = "id, kind, cli, native_session_id, project_id, title, title_source, model, cwd, perm_mode, status, last_active_at, archived_at";
 /** SELECT 列（INSERT 列 + created_at） */
 const SELECT_COLS = `${COLS}, created_at`;
 
@@ -57,7 +59,7 @@ export class SessionStore {
     this.db
       .prepare(
         // created_at：显式值优先（测试/回填），缺省回落 DB 同款默认表达式（保持新库直建与老路径时间格式一致）
-        `INSERT INTO sessions (${SELECT_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))`,
+        `INSERT INTO sessions (${SELECT_COLS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')))`,
       )
       .run(
         rec.id,
@@ -67,6 +69,7 @@ export class SessionStore {
         rec.projectId,
         rec.title,
         rec.titleSource ?? "default", // #94：缺省 default（v5 列 NOT NULL DEFAULT 同款决策收进 store）
+        rec.model ?? null, // #101：已选模型完整 ID；未登记为 null
         rec.cwd,
         rec.permMode,
         rec.status ?? "idle", // #70：缺省 idle——「新建恒 idle」决策收进 store（调用方不再传）
@@ -112,6 +115,11 @@ export class SessionStore {
   /** 活跃时间更新（turn_started 等事件到达时；#58 守卫：已归档行不写） */
   touch(id: string, at: string): void {
     this.db.prepare("UPDATE sessions SET last_active_at = ? WHERE id = ? AND archived_at IS NULL").run(at, id);
+  }
+
+  /** #101：会话已选模型落库（session:setModel 成功后；重启恢复原样读回、不自动换模型）；无行即 no-op */
+  updateModel(id: string, model: string): void {
+    this.db.prepare("UPDATE sessions SET model = ? WHERE id = ?").run(model, id);
   }
 
   /** 归档（#58）：写归档时间标记；幂等——重复归档保留首次时间（COALESCE） */
@@ -197,6 +205,7 @@ function rowToRecord(r: Record<string, unknown>): SessionRecord {
     titleSource: ((r.title_source as TitleSource | null) ?? "default"),
     cwd: (r.cwd as string | null) ?? null,
     permMode: (r.perm_mode as PermMode | null) ?? null,
+    model: (r.model as string | null) ?? null,
     status: (r.status as SessionStatus | null) ?? null,
     lastActiveAt: (r.last_active_at as string | null) ?? null,
     archivedAt: (r.archived_at as string | null) ?? null,
