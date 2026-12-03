@@ -48,6 +48,8 @@ export interface TestGatewayOptions {
   chat?: ChatScript;
   /** 流式增量之间的间隔 ms（缺省 0；需要观察「流式中」界面态时调大） */
   chunkDelayMs?: number;
+  /** 监听端口（缺省随机分配；给定端口用于模拟「网关在同一地址关闭后重启」——应用侧的网关地址不用变） */
+  port?: number;
 }
 
 /** 运行中的测试网关 */
@@ -256,7 +258,7 @@ export async function startTestGateway(options: TestGatewayOptions = {}): Promis
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => resolve());
+    server.listen(options.port ?? 0, "127.0.0.1", () => resolve());
   });
   const address = server.address();
   const port = typeof address === "object" && address ? address.port : 0;

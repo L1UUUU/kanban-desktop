@@ -1,0 +1,8 @@
+{
+  "mainPid": 40116,
+  "workerPid": 40624,
+  "chatRequestsAtLoss": 1,
+  "chatRequestsAfterRecovery": 1,
+  "chatRequestsAfterUserSend": 2,
+  "sessionFiles": 1
+}

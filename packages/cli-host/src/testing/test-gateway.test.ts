@@ -241,3 +241,16 @@ describe("测试辅助端点", () => {
     expect(rest).toContain("finish_reason\":\"stop");
   });
 });
+
+describe("指定端口启动（#100：模拟网关在同一地址重启）", () => {
+  it("port 选项：在给定端口监听；关闭后可在同一端口重新启动（应用侧的网关地址不变即可恢复）", async () => {
+    const first = await start();
+    const port = first.port;
+    await first.close();
+    const again = await start({ port });
+    opened.splice(opened.indexOf(first), 1);
+    expect(again.port).toBe(port);
+    expect(again.baseUrl).toBe(first.baseUrl);
+    expect(((await (await fetch(`${again.baseUrl}/v1/models`)).json()) as { data: unknown[] }).data).toHaveLength(1);
+  });
+});

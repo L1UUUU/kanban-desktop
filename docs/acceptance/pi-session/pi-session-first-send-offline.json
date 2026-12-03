@@ -1,0 +1,11 @@
+{
+  "createResult": {
+    "ok": false,
+    "error": {
+      "code": "E_INTERNAL",
+      "message": "模型网关不可达（http://127.0.0.1:56885）：fetch failed"
+    }
+  },
+  "sessionRows": 0,
+  "sessionFiles": 0
+}
