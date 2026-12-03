@@ -1,0 +1,151 @@
+  Tab(pid=42972) 0x4A0: present|type=0|pipe=0|serverEnd=0
+  Tab(pid=42972) 0x4B0: present|type=0|pipe=0|serverEnd=0
+  Tab(pid=42972) 0x4C0: present|type=0|pipe=0|serverEnd=0
+  Tab(pid=42972) 0x868: absent
+  guard(pid=40192) 0x498: present|type=3|pipe=1|serverEnd=0
+  guard(pid=40192) 0x4A0: present|type=3|pipe=1|serverEnd=0
+  guard(pid=40192) 0x4B0: present|type=3|pipe=1|serverEnd=0
+  guard(pid=40192) 0x4C0: present|type=3|pipe=1|serverEnd=0
+  guard(pid=40192) 0x868: present|type=3|pipe=1|serverEnd=0
+  launcher(cmd)(pid=47552) 0x498: present|type=3|pipe=1|serverEnd=0
+  launcher(cmd)(pid=47552) 0x4A0: present|type=3|pipe=1|serverEnd=0
+  launcher(cmd)(pid=47552) 0x4B0: present|type=3|pipe=1|serverEnd=0
+  launcher(cmd)(pid=47552) 0x4C0: present|type=3|pipe=1|serverEnd=0
+  launcher(cmd)(pid=47552) 0x868: present|type=3|pipe=1|serverEnd=0
+  JOB(main) JOBS|owner=14372|
+  JOB(guard) JOBS|owner=40192|
+  close #1: {"resolved":true,"elapsedMs":409}
+  death: ready|main|1796289798322
+  death: ready|guard|1796289798334
+  death: ready|launcher|1796289798334
+  death: dead|main|+379ms|exit=0x00000000
+  death: dead|guard|+399ms|exit=0x00000000
+  death: dead|launcher|+405ms|exit=0x00000000
+  launcher event: launcher exit(event)@+388
+  launcher event: launcher close(event)@+389
+  hooks: {"lifecycle":["hook-installed@+-33233","before-quit@+13","before-quit@+29","window-closed@+52","will-quit@+53","process-exit(code=0)@+55","quit(exitCode=0)@+58"],"lastHeartbeat":{"rel":-62,"metrics":"Browser:14372,GPU:17192,Utility(network.mojom.NetworkService):45204,Utility(node.mojom.NodeService):46372,Tab:42972"}}
+  stderr +23: [err] Debugger ending on ws://127.0.0.1:57152/6de668bb-15ae-4a8e-8392-d8349ad5b07d
+  stderr +24: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +27: [out] [2026-12-03T17:23:18.813+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=13ms
+[qhp-p1b] === guard-suspend === pids={"main":47544,"GPU":19072,"Utility(network.mojom.NetworkService)":33804,"Utility(node.mojom.NodeService)":2536,"Tab":46144,"guard":41268,"launcher(cmd)":44676}
+  standin pid=0 mode=- checks=null
+  JOB(main) JOBS|owner=47544|
+  close #1: {"resolved":false,"elapsedMs":8029}
+  death: ready|main|1796289822945
+  death: ready|guard|1796289822974
+  death: ready|launcher|1796289822974
+  hooks: {"lifecycle":["hook-installed@+-22923","before-quit@+128","before-quit@+154","window-closed@+185","will-quit@+190","process-exit(code=0)@+195","quit(exitCode=0)@+201"],"lastHeartbeat":{"rel":136,"metrics":"Browser:47544,GPU:19072,Utility(network.mojom.NetworkService):33804,Utility(node.mojom.NodeService):2536,Tab:46144"}}
+  stderr +180: [out] [2026-12-03T17:23:43.937+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=24ms
+  stderr +188: [err] Debugger ending on ws://127.0.0.1:54889/3e6368d5-ff03-437d-bca0-6f4641901a76
+  stderr +188: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  after release: {"releaseNote":"resumed [41268] ","releaseToSettledMs":null,"settled":false}
+[qhp-p1b] === standin-guard-like-plain === ERROR: EPERM, Permission denied: \\?\%TEMP%\kanban-qhp-43540-67c006b266c44.ps1 '\\?\%TEMP%\kanban-qhp-43540-67c006b266c44.ps1'
+[qhp-p1b] === standin-guard-like-suspended === pids={"main":26096,"GPU":46400,"Utility(network.mojom.NetworkService)":44240,"Utility(node.mojom.NodeService)":19056,"Tab":41252,"guard":43852,"launcher(cmd)":39448}
+  standin pid=41144 mode=guard-like checks=["standin(pid=41144) 0x4C4: present|type=3|pipe=1|serverEnd=0","standin(pid=41144) 0x5C0: present|type=3|pipe=1|serverEnd=0","standin(pid=41144) 0x614: present|type=3|pipe=1|serverEnd=0","standin(pid=41144) 0x620: present|type=3|pipe=1|serverEnd=0","standin(pid=41144) 0x868: present|type=3|pipe=1|serverEnd=0"]
+  JOB(main) JOBS|owner=26096|
+  close #1: {"resolved":true,"elapsedMs":504}
+  death: ready|main|1796289926362
+  death: ready|guard|1796289926372
+  death: ready|launcher|1796289926372
+  death: ready|standin|1796289926372
+  death: dead|main|+469ms|exit=0x00000000
+  death: dead|guard|+488ms|exit=0x00000000
+  death: dead|launcher|+494ms|exit=0x00000000
+  death: dead|standin|+501ms|exit=0x00000000
+  launcher event: launcher exit(event)@+480
+  launcher event: launcher close(event)@+481
+  hooks: {"lifecycle":["hook-installed@+-24182","before-quit@+8","before-quit@+22","window-closed@+49","will-quit@+51","process-exit(code=0)@+53","quit(exitCode=0)@+56"],"lastHeartbeat":{"rel":-3,"metrics":"Browser:26096,GPU:46400,Utility(network.mojom.NetworkService):44240,Utility(node.mojom.NodeService):19056,Tab:41252"}}
+  stderr +16: [err] Debugger ending on ws://127.0.0.1:50671/eea48232-2e98-452e-a6ed-ff1c3556a1e8
+  stderr +16: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +19: [out] [2026-12-03T17:25:26.758+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=11ms
+[qhp-p1b] === standin-all-ignore-plain === pids={"main":15900,"GPU":44900,"Utility(network.mojom.NetworkService)":40468,"Utility(node.mojom.NodeService)":45192,"Tab":26792,"guard":41260,"launcher(cmd)":42796}
+  standin pid=30052 mode=all-ignore checks=["standin(pid=30052) 0x4D4: present|type=3|pipe=1|serverEnd=0","standin(pid=30052) 0x538: present|type=3|pipe=1|serverEnd=0","standin(pid=30052) 0x5C0: present|type=3|pipe=1|serverEnd=0","standin(pid=30052) 0x640: present|type=3|pipe=1|serverEnd=0","standin(pid=30052) 0x868: present|type=3|pipe=1|serverEnd=0"]
+  JOB(main) JOBS|owner=15900|
+  close #1: {"resolved":true,"elapsedMs":262}
+  death: ready|main|1796289946640
+  death: ready|guard|1796289946653
+  death: ready|launcher|1796289946653
+  death: ready|standin|1796289946653
+  death: dead|main|+241ms|exit=0x00000000
+  death: dead|guard|+255ms|exit=0x00000000
+  death: dead|launcher|+258ms|exit=0x00000000
+  death: dead|standin|+261ms|exit=0x00000000
+  launcher event: launcher exit(event)@+245
+  launcher event: launcher close(event)@+245
+  hooks: {"lifecycle":["hook-installed@+-15712","before-quit@+6","before-quit@+17","window-closed@+32","will-quit@+34","process-exit(code=0)@+36","quit(exitCode=0)@+39"],"lastHeartbeat":{"rel":-15,"metrics":"Browser:15900,GPU:44900,Utility(network.mojom.NetworkService):40468,Utility(node.mojom.NodeService):45192,Tab:26792"}}
+  stderr +14: [err] Debugger ending on ws://127.0.0.1:59021/75f36937-3201-45c7-9214-249dd158a674
+  stderr +14: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +14: [out] [2026-12-03T17:25:47.033+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=8ms
+[qhp-p1b] === standin-all-ignore-suspended === pids={"main":37244,"GPU":29192,"Utility(network.mojom.NetworkService)":16080,"Utility(node.mojom.NodeService)":44680,"Tab":44124,"guard":47636,"launcher(cmd)":44708}
+  standin pid=24064 mode=all-ignore checks=["standin(pid=24064) 0x65C: present|type=3|pipe=1|serverEnd=0","standin(pid=24064) 0x694: present|type=3|pipe=1|serverEnd=0","standin(pid=24064) 0x6AC: present|type=3|pipe=1|serverEnd=0","standin(pid=24064) 0x6B4: present|type=3|pipe=1|serverEnd=0","standin(pid=24064) 0x868: present|type=3|pipe=1|serverEnd=0"]
+  JOB(main) JOBS|owner=37244|
+  close #1: {"resolved":true,"elapsedMs":486}
+  death: ready|main|1796289972920
+  death: ready|guard|1796289972947
+  death: ready|launcher|1796289972947
+  death: ready|standin|1796289972947
+  death: dead|main|+481ms|exit=0x00000000
+  death: dead|guard|+504ms|exit=0x00000000
+  death: dead|launcher|+510ms|exit=0x00000000
+  death: dead|standin|+516ms|exit=0x00000000
+  launcher event: launcher exit(event)@+484
+  launcher event: launcher close(event)@+485
+  hooks: {"lifecycle":["hook-installed@+-24369","before-quit@+8","before-quit@+32","window-closed@+52","will-quit@+56","process-exit(code=0)@+59","quit(exitCode=0)@+64"],"lastHeartbeat":{"rel":-63,"metrics":"Browser:37244,GPU:29192,Utility(network.mojom.NetworkService):16080,Utility(node.mojom.NodeService):44680,Tab:44124"}}
+  stderr +19: [err] Debugger ending on ws://127.0.0.1:62489/428daacd-ed98-4ad3-af05-5036e5203460
+  stderr +19: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +20: [out] [2026-12-03T17:26:13.499+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=12ms
+[qhp-p1b] === standin-default-pipe-plain === pids={"main":25944,"GPU":43396,"Utility(network.mojom.NetworkService)":33924,"Utility(node.mojom.NodeService)":12248,"Tab":40420,"guard":29616,"launcher(cmd)":46152}
+  standin pid=44088 mode=default-pipe checks=["standin(pid=44088) 0x520: present|type=3|pipe=1|serverEnd=0","standin(pid=44088) 0x5A0: present|type=3|pipe=1|serverEnd=0","standin(pid=44088) 0x5AC: present|type=3|pipe=1|serverEnd=0","standin(pid=44088) 0x698: present|type=3|pipe=1|serverEnd=0","standin(pid=44088) 0x868: present|type=3|pipe=1|serverEnd=0"]
+  JOB(main) JOBS|owner=25944|
+  close #1: {"resolved":true,"elapsedMs":446}
+  death: ready|main|1796289996278
+  death: ready|guard|1796289996289
+  death: ready|launcher|1796289996289
+  death: ready|standin|1796289996289
+  death: dead|main|+410ms|exit=0x00000000
+  death: dead|guard|+421ms|exit=0x00000000
+  death: dead|launcher|+425ms|exit=0x00000000
+  death: dead|standin|+429ms|exit=0x00000000
+  launcher event: launcher exit(event)@+415
+  launcher event: launcher close(event)@+416
+  hooks: {"lifecycle":["hook-installed@+-18942","before-quit@+7","before-quit@+17","window-closed@+41","will-quit@+44","process-exit(code=0)@+46","quit(exitCode=0)@+48"],"lastHeartbeat":{"rel":-76,"metrics":"Browser:25944,GPU:43396,Utility(network.mojom.NetworkService):33924,Utility(node.mojom.NodeService):12248,Tab:40420"}}
+  stderr +17: [err] Debugger ending on ws://127.0.0.1:55983/c5ea1ca0-4dad-480f-989f-50cedc74290e
+  stderr +17: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +17: [out] [2026-12-03T17:26:36.732+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=9ms
+[qhp-p1b] === standin-default-pipe-suspended === pids={"main":46076,"GPU":40488,"Utility(network.mojom.NetworkService)":41828,"Utility(node.mojom.NodeService)":39312,"Tab":25376,"guard":48084,"launcher(cmd)":45856}
+  standin pid=24736 mode=default-pipe checks=["standin(pid=24736) 0x758: present|type=3|pipe=1|serverEnd=0","standin(pid=24736) 0x760: present|type=3|pipe=1|serverEnd=0","standin(pid=24736) 0x768: present|type=3|pipe=1|serverEnd=0","standin(pid=24736) 0x770: present|type=3|pipe=1|serverEnd=0","standin(pid=24736) 0x868: present|type=3|pipe=1|serverEnd=0"]
+  JOB(main) JOBS|owner=46076|
+  close #1: {"resolved":true,"elapsedMs":324}
+  death: ready|main|1796290019686
+  death: ready|guard|1796290019710
+  death: ready|launcher|1796290019710
+  death: ready|standin|1796290019710
+  death: dead|main|+293ms|exit=0x00000000
+  death: dead|guard|+311ms|exit=0x00000000
+  death: dead|launcher|+316ms|exit=0x00000000
+  death: dead|standin|+321ms|exit=0x00000000
+  launcher event: launcher exit(event)@+304
+  launcher event: launcher close(event)@+305
+  hooks: {"lifecycle":["hook-installed@+-21741","before-quit@+7","before-quit@+17","window-closed@+32","will-quit@+34","process-exit(code=0)@+35","quit(exitCode=0)@+39"],"lastHeartbeat":{"rel":1,"metrics":"Browser:46076,GPU:40488,Utility(network.mojom.NetworkService):41828,Utility(node.mojom.NodeService):39312,Tab:25376"}}
+  stderr +14: [err] Debugger ending on ws://127.0.0.1:64638/6e722097-4425-4377-aa1a-4aa2a2e0b3f8
+  stderr +14: [err] For help, see: https://nodejs.org/learn/getting-started/debugging
+  stderr +14: [out] [2026-12-03T17:27:00.234+08:00] [info] (lifecycle) 退出序列完成：settled=true sessions=1 elapsed=8ms
+  x  1 e2e\_quit-hang-p1b.spec.ts:374:5 › issue #109 P1b：主进程退出时谁被连带终止、谁持有启动管道（空载） (4.3m)
+  1) e2e\_quit-hang-p1b.spec.ts:374:5 › issue #109 P1b：主进程退出时谁被连带终止、谁持有启动管道（空载） ────────────────────
+    Error: EPERM, Permission denied: \\?\%TEMP%\kb-qhp-scratch-HkLumR '\\?\%TEMP%\kb-qhp-scratch-HkLumR'
+      530 |   }
+      531 |
+    > 532 |   rmSync(scratch, { recursive: true, force: true });
+          |         ^
+      533 |   if (REPORT_PATH) {
+      534 |     mkdirSync(resolve(REPORT_PATH, ".."), { recursive: true });
+      535 |     writeFileSync(REPORT_PATH, JSON.stringify(report, null, 2), "utf8");
+        at C:\project2\kb98\t109\apps\desktop\e2e\_quit-hang-p1b.spec.ts:532:9
+    Error Context: test-results\_quit-hang-p1b-issue-109-P1b：主进程退出时谁被连带终止、谁持有启动管道（空载）\error-context.md
+  1 failed
+    e2e\_quit-hang-p1b.spec.ts:374:5 › issue #109 P1b：主进程退出时谁被连带终止、谁持有启动管道（空载） ─────────────────────
+C:\project2\kb98\t109\apps\desktop:
+ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @kanban/desktop@0.1.0 test:e2e:no-build: `node ../../scripts/e2e-background.mjs -- playwright test "_quit-hang-p1b"`
+Exit status 1
+ ELIFECYCLE  Command failed with exit code 1.
+exit=1
