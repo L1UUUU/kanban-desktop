@@ -265,6 +265,20 @@ describe("CliHostClient worker 退出处置（#54 spec #52 F 节 M2）", () => {
     await vi.waitFor(() => expect(b.logKinds.some(([k, d]) => k === "job-guard" && d.includes("已终止其 Job 内残留进程"))).toBe(true));
   });
 
+  it("Job 残留终止失败（reject 携带 stderr）：日志记「终止 Worker Job 残留进程失败」而非「无残留」", async () => {
+    const jobTerminator = vi.fn(async () => {
+      throw new Error("PowerShell 终止 Job 异常输出（code=1：Access is denied）");
+    });
+    const b = bench(true, undefined, { jobName: "kanban-clihost-fail", jobTerminator });
+    b.proc.emitExit(1);
+    await vi.waitFor(() =>
+      expect(
+        b.logKinds.some(([k, d]) => k === "job-guard" && d.includes("终止 Worker Job 残留进程失败") && d.includes("Access is denied")),
+      ).toBe(true),
+    );
+    expect(b.logKinds.some(([, d]) => d.includes("无残留进程"))).toBe(false);
+  });
+
   it("#99 预期停机的 Worker 退出不终止 Job（受控终止已覆盖；超时强杀亦不误触发）", async () => {
     const jobTerminator = vi.fn(async () => true);
     const b = bench(true, 10, { jobName: "kanban-clihost-test", jobTerminator });

@@ -3,9 +3,6 @@
 // 修正记录（#45 实证发现）：`$info.B.LimitFlags = …` 是 PS 5.1 嵌套 struct 赋值经典静默无效（读取 $info.B 副本上改，改动随副本丢弃）——guard 不再崩溃但 KILL_ON_JOB_CLOSE 从未布防，强杀宿主后 CLI 子孙进程全部存活（本机实证：JobObjectBasicLimitInformation 读回 LimitFlags=0x0，job 销毁后成员存活）。修法：先取副本改完再整体拷回（$__b = $info.B; $__b.LimitFlags = …; $info.B = $__b）；修正后实证 LimitFlags=0x2000、job 销毁成员全灭。门控 e2e force-kill-job 按 job 名查询 LimitFlags+成员清单作回归。
 // #99 起附「按名终止 Job 成员」脚本与执行器：Worker 单独意外死亡时收尾它留下的工具子进程（guard 只在宿主死亡时关句柄）
 import { spawn } from "node:child_process";
-import { writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 /** ASCII-only 防 PS5.1 ANSI 解析坑（无 BOM 文件被 PS 5.1 按 ANSI 解析，ASCII 内容两种解析等价） */
 export const JOB_GUARD_PS = [
   "param(",
@@ -74,23 +71,64 @@ export const JOB_TERMINATE_PS = [
   "Write-Output 'TERMINATED'",
 ].join("\n");
 
+/** 构造 -EncodedCommand 载荷：把 JobName 经 UTF-8 Base64 传入脚本块，避免临时 .ps1 落盘与命令行引号转义风险 */
+function encodeJobTerminateCommand(jobName: string): string {
+  const b64Name = Buffer.from(jobName, "utf8").toString("base64");
+  const script = `& {\n${JOB_TERMINATE_PS}\n} -JobName ([System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${b64Name}')))`;
+  return Buffer.from(script, "utf16le").toString("base64");
+}
+
+/** stderr 留档里只保留可定位的行：去掉 PowerShell 的 CLIXML 进度噪声（Add-Type 会输出一段序列化进度流）与空行 */
+function meaningfulStderr(raw: string): string {
+  return raw
+    .replace(/#< CLIXML[\s\S]*?(?=\r?\n(?!<)|$)/g, "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l !== "" && !/^<Objs\b/.test(l))
+    .join("\n")
+    .slice(-500);
+}
+
 /**
  * 终止命名 Job 内的全部成员（Job Object 只在宿主死亡时才由 guard 关句柄；Worker 单独意外死亡时它留下的子进程会一直活到应用退出）。
- * 返回是否实际执行了终止（Job 名已消失 → false）；任何失败只返回 false，由调用方记日志。
+ * 返回是否实际执行了终止（TERMINATED → true；Job 名已消失 NOTFOUND → false）；
+ * 任何启动失败、非零退出或异常输出均携带 stderr reject，供调用方区分「无残留」与「终止失败」。
  */
 export async function terminateNamedJob(jobName: string): Promise<boolean> {
-  const script = join(tmpdir(), `kanban-job-terminate-${process.pid}.ps1`);
-  writeFileSync(script, `${JOB_TERMINATE_PS}\n`, "utf8");
-  return new Promise<boolean>((resolve) => {
-    const proc = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-JobName", jobName], {
-      stdio: ["ignore", "pipe", "ignore"],
+  const encoded = encodeJobTerminateCommand(jobName);
+  return new Promise<boolean>((resolve, reject) => {
+    const proc = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded], {
+      stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
     });
     let out = "";
+    let stderrTail = "";
+    let settled = false;
     proc.stdout?.on("data", (d: Buffer) => {
       out += d.toString("utf8");
     });
-    proc.on("error", () => resolve(false));
-    proc.on("exit", (code) => resolve(code === 0 && out.includes("TERMINATED")));
+    proc.stderr?.on("data", (d: Buffer) => {
+      stderrTail = (stderrTail + d.toString("utf8")).slice(-500);
+    });
+    proc.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(`启动 PowerShell 终止 Job 失败：${err.message}`));
+    });
+    proc.on("exit", (code) => {
+      if (settled) return;
+      settled = true;
+      if (code === 0 && out.includes("TERMINATED")) {
+        resolve(true);
+        return;
+      }
+      if (code === 0 && out.includes("NOTFOUND")) {
+        resolve(false);
+        return;
+      }
+      const tail = meaningfulStderr(stderrTail);
+      const stdoutNote = out.trim() ? `，stdout=${out.trim().slice(0, 120)}` : "";
+      reject(new Error(`PowerShell 终止 Job 异常输出（code=${code ?? "null"}${tail ? `：${tail}` : ""}${stdoutNote}）`));
+    });
   });
 }
