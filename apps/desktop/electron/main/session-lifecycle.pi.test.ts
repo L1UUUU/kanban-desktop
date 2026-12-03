@@ -2,7 +2,7 @@
 // 真 SessionStore（SQLite）+ 真 createSessionLifecycle + 真事件泵 + 真 CliHostClient（注入 fork 替身）+ 真 CliHost + 真 PiAdapter（真实 SDK）
 // + 进程内测试网关。Worker 由桥接替身承载：worker→main 的消息经桥转发，可随时「硬杀」（停止转发并触发 exit），
 // 用来精确落在「首条尚未写入」「首条已写入但回执丢失」「已收到回执后 Worker 退出」三种时序的边界上。不碰真实模型。
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -29,6 +29,7 @@ import { SessionStore } from "./session-store";
 import type { PtyHost } from "./pty-host";
 import { createHostedSessionProcesses, createSessionLifecycle, type SessionLifecycle } from "./session-lifecycle";
 import { createWorkerLossHandler } from "./worker-loss";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 const SAVED_ENV_KEYS = ["KANBAN_TEST_GATEWAY_URL", "KANBAN_DISABLE_CODEX", "KANBAN_DISABLE_CLAUDE", "KANBAN_DISABLE_OPENCODE"] as const;
 const savedEnv = Object.fromEntries(SAVED_ENV_KEYS.map((k) => [k, process.env[k]]));
@@ -39,7 +40,7 @@ const gateways: TestGateway[] = [];
 afterEach(async () => {
   for (const db of dbs.splice(0)) db.close();
   await Promise.all(gateways.splice(0).map((g) => g.close()));
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const root of roots.splice(0)) rmTmpDir(root);
   for (const k of SAVED_ENV_KEYS) {
     if (savedEnv[k] === undefined) delete process.env[k];
     else process.env[k] = savedEnv[k];

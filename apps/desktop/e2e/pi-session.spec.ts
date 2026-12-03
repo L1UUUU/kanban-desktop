@@ -11,6 +11,7 @@ import { join, resolve } from "node:path";
 import { DEFAULT_MODEL_ID, REPLIES, hangUntilReleased, scriptSequence, startTestGateway, textStream, usableModelEntry, type ChatScript, type TestGateway } from "@kanban/cli-host/testing";
 import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { snapshotProcesses } from "./helpers/job-object";
+import { closeApp } from "./helpers/close-app";
 import { rmBestEffort } from "./helpers/rm-best-effort";
 
 test.setTimeout(180_000);
@@ -114,7 +115,7 @@ test("① 会话跑一轮 → 正常退出 → 重开：选中即只读查看历
     const reply = REPLIES.streamedReply.join("");
     await expect(first.win.getByText(reply)).toBeVisible({ timeout: 30_000 });
     await waitBadge(first.win, "空闲");
-    await first.app.close();
+    await closeApp(first.app, { requireCleanExit: true });
 
     // 网关关闭后重开（同一 userData，网关地址不变但此刻没有服务）
     const historyFile = join(userData, "pi-sessions", sessionFiles(userData)[0]);
@@ -165,7 +166,7 @@ test("① 会话跑一轮 → 正常退出 → 重开：选中即只读查看历
       await gw2.close();
     }
   } finally {
-    if (second) await second.close().catch(() => undefined);
+    if (second) await closeApp(second).catch(() => undefined);
     await gw.close().catch(() => undefined);
     await rmBestEffort(repoRoot);
     await rmBestEffort(userData);
@@ -218,7 +219,7 @@ test("② 运行中硬杀 Worker：界面给出明确状态与恢复入口、不
       JSON.stringify({ mainPid, workerPid: worker.pid, chatRequestsAtLoss: 1, chatRequestsAfterRecovery: 1, chatRequestsAfterUserSend: 2, sessionFiles: sessionFiles(userData).length }, null, 2),
     );
   } finally {
-    await app.close().catch(() => undefined);
+    await closeApp(app).catch(() => undefined);
     await gw.close();
     await rmBestEffort(repoRoot);
     await rmBestEffort(userData);
@@ -253,7 +254,7 @@ test("③ 首条发送时网关不可用：创建被明确拒绝（原因可定�
     await expect(win.locator("aside").getByText("新会话 · Pi", { exact: true })).toHaveCount(0);
     writeArtifact(ARCHIVE_DIR, "pi-session-first-send-offline.json", JSON.stringify({ createResult: r.created, sessionRows: r.rows.length, sessionFiles: 0 }, null, 2));
   } finally {
-    await app.close().catch(() => undefined);
+    await closeApp(app).catch(() => undefined);
     await rmBestEffort(repoRoot);
     await rmBestEffort(userData);
   }

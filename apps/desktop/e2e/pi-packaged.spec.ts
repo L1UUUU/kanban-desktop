@@ -318,7 +318,8 @@ test("Worker 被硬杀后，它启动的长跑命令及子进程已收尾（Main
     await waitForCondition(() => processesWithMarker(marker).length === 0, 30_000, "Worker 硬杀后长跑命令及其子进程已收尾");
     expect(await electronMainPid(app)).toBe(mainPid); // 应用仍在运行：收尾不是宿主死亡带来的
     expect(queryNamedJob(jobName)).not.toBeNull(); // Job 仍在（宿主未死）：成员被 Main 主动终止，不是 guard 关句柄
-    // 收尾：Worker 失联后应用的常规退出序列会卡住（失联处理归 #100），这里让 Main 直接 app.exit——宿主死亡 → guard 关句柄 → Job 销毁
+    // 收尾：让 Main 直接 app.exit——宿主死亡 → guard 关句柄 → Job 销毁。本用例只断言到「失联后 Main 主动终止 Job 残留成员、应用仍存活」，
+    // 失联后的常规退出序列不在这里走（失联处置的整机验收——会话置断开、恢复入口、恢复后可继续——见 pi-session.spec.ts 用例 ②）
     await app.evaluate(({ app }) => app.exit(0)).catch(() => undefined);
     hostExited = true;
     await waitForCondition(() => queryNamedJob(jobName) === null, 30_000, "我方命名 Job 随宿主退出销毁");

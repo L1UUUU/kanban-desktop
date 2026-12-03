@@ -1,5 +1,5 @@
 // 用途：session-lifecycle 密封测试（issue #70 C2，A 类）—— 归档/取消归档/删除三编排的顺序与幂等/中止语义、SessionProcesses seam 分派（真 SQLite tmp 直连 store + fake procs + 固定时钟）；#60×#62 墓碑复活语义经 remove+重插钉住；arch C12 起 create 侧编排直测（成功路径/失败回滚走「终止+删行」尾部/标题派生条件）
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -516,7 +516,7 @@ describe("createHostedSessionProcesses 持久历史探针（#100 / ID01）", () 
       const generic = createAdapterSessionProcesses(new FakeAdapter() as unknown as CliAdapter, { spawn: () => ({ ok: true, label: "pwsh", shell: "pwsh", cwd: "C:\\" }), write: () => ({ ok: true }), kill: () => undefined, killAll: () => undefined });
       expect(generic.hasPersistedHistory({ id: "a", cli: "pi", nativeSessionId: "s-with-file" })).toBe(false);
     } finally {
-      rmSync(tmp, { recursive: true, force: true });
+      rmTmpDir(tmp);
     }
   });
 });

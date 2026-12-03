@@ -1,5 +1,5 @@
 // 用途：Worker 失联处理的密封测试（#100 / ID02、US08）—— 真 SQLite store + 通知收集器：意外退出后受影响的结构化会话统一置断开并逐条通知 renderer
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,6 +7,7 @@ import type { SessionEventWire } from "@kanban/ipc-schema";
 import { openDatabase, type SqliteDb } from "./db";
 import { SessionStore, type SessionRecord } from "./session-store";
 import { createWorkerLossHandler } from "./worker-loss";
+import { rmTmpDir } from "../../tests/rm-tmp-dir";
 
 let tmpRoot = "";
 let db: SqliteDb | null = null;
@@ -14,7 +15,7 @@ afterEach(() => {
   db?.close();
   db = null;
   if (tmpRoot) {
-    rmSync(tmpRoot, { recursive: true, force: true });
+    rmTmpDir(tmpRoot);
     tmpRoot = "";
   }
 });
