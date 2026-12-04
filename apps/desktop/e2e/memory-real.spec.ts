@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { shot, writeArtifact } from "./helpers/acceptance-artifacts";
 import { closeApp } from "./helpers/close-app";
-import { discoverLocalMagpie, launchRealApp, magpieRuntimeInfo, resolveRealModelId } from "./helpers/real-magpie";
+import { discoverLocalMagpie, launchRealApp, listedPiSessionModels, magpieRuntimeInfo, piSessionModels, resolveRealModelId } from "./helpers/real-magpie";
 import { rmBestEffort } from "./helpers/rm-best-effort";
 
 const REAL = process.env.KANBAN_REAL_E2E === "1";
@@ -89,6 +89,14 @@ test("真实最小集（Pi + Magpie，TD05）：需求卡建 Pi 会话 → 手�
     await win.getByPlaceholder("输入消息，/ 开头触发 Skill…").fill("请用 read 工具读取 NOTES.md，然后用两句话总结其中的构建和编码约定，不要做其他事。");
     await win.getByRole("button", { name: "发送 ➤" }).click();
     await expect(win.locator("aside").getByText("空闲", { exact: true }).first()).toBeVisible({ timeout: 180_000 });
+
+    // TD05 核对：落库会话行与 Pi 专用历史文件的 model_change 均等于白名单解析出的完整 ID（不换模型、不走其它 provider）
+    const listed = await listedPiSessionModels(win);
+    expect(listed.length).toBeGreaterThanOrEqual(1);
+    expect(listed.every((row) => row.model === modelId)).toBe(true);
+    const persistedModels = piSessionModels(userData);
+    expect(persistedModels.length).toBeGreaterThanOrEqual(1);
+    expect(persistedModels.every((m) => m.provider === "magpie" && m.modelId === modelId)).toBe(true);
 
     // ③ 提取前指纹基线（Pi 专用会话历史 + NOTES.md）
     const prePrints = fingerprintPiAndNotes(userData, repoDir);
